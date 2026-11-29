@@ -1,3 +1,9 @@
+/-
+Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The ClusterFactorization contributors
+-/
+
 module
 
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
@@ -28,11 +34,13 @@ structure IsSmoothCycle (rays : Array (ℤ × ℤ)) : Prop where
 
 /-- A validated integer presentation of the ray cycle. -/
 structure Fan where
+  /-- The rays in their supplied cyclic order. -/
   rays : Array (ℤ × ℤ)
   smoothCycle : IsSmoothCycle rays
 
 namespace Fan
 
+/-- The first failed condition when validating a ray cycle. -/
 inductive InputError
   | tooFewRays
   | nonprimitiveRay

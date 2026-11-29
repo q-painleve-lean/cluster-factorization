@@ -1,3 +1,9 @@
+/-
+Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The ClusterFactorization contributors
+-/
+
 module
 
 public import ClusterFactorization.Lattice.Coordinates
@@ -14,6 +20,7 @@ public section
 
 namespace ClusterFactorization.PresentationShape
 
+/-- The auxiliary lattice coordinates of a presentation, before boundary contraction. -/
 abbrev LatticeCoordinates (p : PresentationShape) := p.fan.Coordinates p.labels.size
 
 /-- The exceptional class of an interior label in the auxiliary lattice. -/
