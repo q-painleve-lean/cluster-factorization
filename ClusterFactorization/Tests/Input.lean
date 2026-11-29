@@ -67,6 +67,21 @@ public def ClusterFactorization.Tests.checkInputs : Except String Unit := do
       | .error .labelOutOfRange => true
       | _ => false
 
+  check "Star subdivision at the first and closing edges" <|
+    match Fan.validate #[(1, 0), (0, 1), (-1, 0), (0, -1)] with
+      | .error _ => false
+      | .ok f =>
+        let first := f.starSubdivide f.first
+        let last := f.starSubdivide ((finRotate f.rays.size).symm f.first)
+        let firstInserted := finRotate first.rays.size first.first
+        let lastInserted := (finRotate last.rays.size).symm last.first
+        match first.unstarSubdivide firstInserted, last.unstarSubdivide lastInserted with
+        | .ok firstBack, .ok lastBack =>
+          first.rays == #[(1, 0), (1, 1), (0, 1), (-1, 0), (0, -1)] &&
+            last.rays == #[(1, 0), (0, 1), (-1, 0), (0, -1), (1, -1)] &&
+            firstBack.rays == f.rays && lastBack.rays == f.rays
+        | _, _ => false
+
   -- The two retained rays of the square fan have the hyperbolic Gram matrix.
   check "Hyperbolic Gram matrix on the square" <|
     match Fan.validate #[(1, 0), (0, 1), (-1, 0), (0, -1)] with
