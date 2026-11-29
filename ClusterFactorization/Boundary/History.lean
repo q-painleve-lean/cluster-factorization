@@ -6,6 +6,8 @@ Authors: The ClusterFactorization contributors
 
 module
 
+public import Mathlib.Data.Fin.SuccPred
+
 import Mathlib.Data.List.Nodup
 import Mathlib.Data.List.Perm.Basic
 import Mathlib.Logic.Equiv.Fin.Rotate
@@ -70,7 +72,7 @@ private theorem weight_pos {n : ℕ} (c : Cycle n) {v : Vertex} (hv : v ∈ c.ve
   split at h <;> omega
 
 /-- Insert a vertex immediately after the edge's tail, keeping position zero fixed. -/
-def subdivide {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
+@[expose] def subdivide {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) : Cycle n where
   vertices := c.vertices.insertIdx (edge.val + 1) (c.insertedVertex edge)
   positive_length := by
@@ -104,6 +106,16 @@ def subdivide {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) :
     (c.subdivide hn edge).vertices.length = c.vertices.length + 1 :=
   List.length_insertIdx_of_le_length edge.isLt _
+
+/-- The position occupied by an old vertex after the subdivision. -/
+@[expose] def subdivideLift {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
+    (edge i : Fin c.vertices.length) : Fin (c.subdivide hn edge).vertices.length :=
+  finCongr (c.length_subdivide hn edge).symm (edge.succ.succAbove i)
+
+/-- The position occupied by the inserted boundary vertex. -/
+@[expose] def subdivideInserted {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
+    (edge : Fin c.vertices.length) : Fin (c.subdivide hn edge).vertices.length :=
+  finCongr (c.length_subdivide hn edge).symm edge.succ
 
 end Cycle
 

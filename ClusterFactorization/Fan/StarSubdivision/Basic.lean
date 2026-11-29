@@ -10,6 +10,7 @@ public import ClusterFactorization.Fan.Winding
 public import Mathlib.Data.Fin.Tuple.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The integer ray insertion for star subdivision
@@ -40,7 +41,8 @@ private theorem val_rotate {n : ℕ} (i : Fin n) :
   · simp [hi]
   · simp [hi, Nat.succ_lt_succ (Fin.val_lt_last hi)]
 
-private theorem val_skip {n : ℕ} (j k : Fin n) :
+/-- Inserting after `j` increases precisely the positions strictly after it. -/
+theorem succAbove_succ_val {n : ℕ} (j k : Fin n) :
     (j.succ.succAbove k).val = if k.val ≤ j.val then k.val else k.val + 1 := by
   by_cases h : k.val ≤ j.val
   · rw [Fin.succAbove_of_castSucc_lt _ _ (by exact Fin.lt_def.mpr (Nat.lt_succ_of_le h))]
@@ -48,23 +50,64 @@ private theorem val_skip {n : ℕ} (j k : Fin n) :
   · rw [Fin.succAbove_of_le_castSucc _ _ (by exact Fin.le_def.mpr (Nat.lt_of_not_ge h))]
     simp [h]
 
+private theorem add_mod_bounded {n a b : ℕ} (ha : a < n) (hb : b < n) :
+    (a + b) % n = if a + b < n then a + b else a + b - n := by
+  split
+  · exact Nat.mod_eq_of_lt (by omega)
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- Inserting the same edge in two cyclically aligned lists preserves the alignment of old
+positions. The new offset is the lifted position of the original start. -/
+theorem finCycle_succAbove_insert {n : ℕ} (edge k offset : Fin n) :
+    finCycle ((finCycle offset edge).succ.succAbove offset) (edge.succ.succAbove k) =
+      (finCycle offset edge).succ.succAbove (finCycle offset k) := by
+  let j := finCycle offset edge
+  have h₁ := (edge.succ.succAbove k).isLt
+  have h₂ := (j.succ.succAbove offset).isLt
+  apply Fin.ext
+  change ((edge.succ.succAbove k).val + (j.succ.succAbove offset).val) % (n + 1) =
+    (j.succ.succAbove (finCycle offset k)).val
+  rw [add_mod_bounded h₁ h₂]
+  simp only [succAbove_succ_val, j, finCycle_apply, Fin.val_add,
+    add_mod_bounded edge.isLt offset.isLt, add_mod_bounded k.isLt offset.isLt]
+  have hi := edge.isLt
+  have hk := k.isLt
+  have ho := offset.isLt
+  split_ifs <;> omega
+
+/-- Cyclic alignment carries the inserted position to the other inserted position. -/
+theorem finCycle_inserted {n : ℕ} (edge offset : Fin n) :
+    finCycle ((finCycle offset edge).succ.succAbove offset) edge.succ =
+      (finCycle offset edge).succ := by
+  let j := finCycle offset edge
+  have h₁ := edge.succ.isLt
+  have h₂ := (j.succ.succAbove offset).isLt
+  apply Fin.ext
+  change (edge.succ.val + (j.succ.succAbove offset).val) % (n + 1) = j.succ.val
+  rw [add_mod_bounded h₁ h₂]
+  simp only [succAbove_succ_val, j, finCycle_apply, Fin.val_add, Fin.val_succ,
+    add_mod_bounded edge.isLt offset.isLt]
+  have hi := edge.isLt
+  have ho := offset.isLt
+  split_ifs <;> omega
+
 private theorem rotate_skip_eq {n : ℕ} (j : Fin n) :
     finRotate (n + 1) (j.succ.succAbove j) = j.succ := by
   apply Fin.val_injective
-  simp only [val_rotate, val_skip, le_rfl, ite_true, Fin.val_succ]
+  simp only [val_rotate, succAbove_succ_val, le_rfl, ite_true, Fin.val_succ]
   simp [Nat.succ_lt_succ j.isLt]
 
 private theorem rotate_pivot {n : ℕ} (j : Fin n) :
     finRotate (n + 1) j.succ = j.succ.succAbove (finRotate n j) := by
   apply Fin.val_injective
-  simp only [val_rotate, val_skip, Fin.val_succ]
+  simp only [val_rotate, succAbove_succ_val, Fin.val_succ]
   split <;> split <;> simp_all
 
 private theorem rotate_skip_ne {n : ℕ} {j k : Fin n} (h : k ≠ j) :
     finRotate (n + 1) (j.succ.succAbove k) = j.succ.succAbove (finRotate n k) := by
   have hval : k.val ≠ j.val := fun heq => h (Fin.val_injective heq)
   apply Fin.val_injective
-  simp only [val_rotate, val_skip]
+  simp only [val_rotate, succAbove_succ_val]
   split <;> split <;> split <;> simp_all <;> omega
 
 /-- The new ray tuple. The inserted index is `j.succ`; `j.succ.succAbove`
@@ -268,11 +311,11 @@ private theorem eraseStarRayTuple (f : Fan) (j : Fin f.rays.size) :
     · rw [dite_eq_left (by omega), Array.getElem_ofFn]
       convert hk using 2
       apply Fin.val_injective
-      simp [val_skip, h]
+      simp [succAbove_succ_val, h]
     · rw [dite_eq_right (by omega), Array.getElem_ofFn]
       convert hk using 2
       apply Fin.val_injective
-      simp [val_skip, h]
+      simp [succAbove_succ_val, h]
 
 /-- Erasing the inserted ray restores the original array, including its starting ray. -/
 theorem starSubdivide_erase (f : Fan) (j : Fin f.rays.size) :

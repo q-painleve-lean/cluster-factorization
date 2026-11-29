@@ -72,6 +72,19 @@ public def ClusterFactorization.Tests.checkInputs : Except String Unit := do
     match { planePresentation with finalCycleMap := #[0, 2, 1] }.validateShape with
       | .error .noncyclicMap => true
       | _ => false
+  check "Decorated star subdivision of a shifted closing edge" <|
+    match { planePresentation with finalCycleMap := #[1, 2, 0] }.validateShape with
+      | .error _ => false
+      | .ok p =>
+        let q := p.starSubdivide ⟨p.cycle.vertices.length - 1, by
+          have := p.cycle.positive_length
+          omega⟩
+        let positions := (List.finRange q.cycle.vertices.length).map
+          (fun i => (q.rayOfVertex i).val)
+        q.fan.rays == #[(1, 0), (1, 1), (0, 1), (-1, -1)] &&
+          positions == [2, 3, 0, 1] &&
+          q.labels.map Fin.val == #[0, 0, 0, 2, 2, 2, 3, 3, 3] &&
+          decide (q.history.reverseInsertions = [⟨2, 0, 3⟩])
   check "Out-of-range label" <|
     match { planePresentation with labels := #[3] }.validateShape with
       | .error .labelOutOfRange => true
