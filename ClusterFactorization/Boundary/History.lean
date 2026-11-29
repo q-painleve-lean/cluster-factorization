@@ -16,13 +16,17 @@ public section
 
 namespace ClusterFactorization.Boundary
 
+/-- A boundary vertex with a persistent identifier and a total-transform weight. -/
 structure Vertex where
+  /-- The ID assigned when the vertex first appears. -/
   id : ℕ
+  /-- The coefficient of this vertex in the total transform of the minimal boundary. -/
   weight : ℕ
   deriving DecidableEq, Repr
 
 /-- A cycle with persistent vertex IDs. The original `n` vertices have weight one. -/
 structure Cycle (n : ℕ) where
+  /-- Vertices in cyclic order. The last edge returns to the first vertex. -/
   vertices : List Vertex
   positive_length : 0 < vertices.length
   ids_lt : ∀ v ∈ vertices, v.id < vertices.length
@@ -99,8 +103,11 @@ end Cycle
 
 /-- An insertion records both endpoints even when their IDs coincide. -/
 structure Insertion where
+  /-- The ID at the tail of the subdivided edge. -/
   tailId : ℕ
+  /-- The ID at the head of the subdivided edge. -/
   headId : ℕ
+  /-- The ID assigned to the inserted vertex. -/
   insertedId : ℕ
   deriving DecidableEq, Repr
 
@@ -124,6 +131,7 @@ def reverseInsertions {n : ℕ} {c : Cycle n} : History n c → List Insertion
     let (tail, head) := old.endpoints edge
     ⟨tail.id, head.id, old.vertices.length⟩ :: history.reverseInsertions
 
+/-- Errors raised when replaying the edge indices of a subdivision history. -/
 inductive InputError
   | emptyMinimalBoundary
   | badEdge (edge : ℕ)

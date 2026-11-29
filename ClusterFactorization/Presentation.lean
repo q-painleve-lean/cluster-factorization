@@ -14,22 +14,34 @@ public section
 
 namespace ClusterFactorization
 
+/-- Finite input data for a decorated fan with a specified boundary subdivision history. -/
 structure RawPresentation where
+  /-- Candidate primitive rays in positive cyclic order. -/
   rays : Array (ℤ × ℤ)
+  /-- The position of the ray carrying each interior label. -/
   labels : Array ℕ
+  /-- The number of components before the boundary subdivisions. -/
   n : ℕ
+  /-- The edge to subdivide at each step, indexed in the cycle at that step. -/
   nodeHistory : Array ℕ
+  /-- The ray position corresponding to each vertex position in the final cycle. -/
   finalCycleMap : Array ℕ
   deriving Repr
 
 /-- The rays, label positions and directed boundary history of a presentation. -/
 structure PresentationShape where
+  /-- The validated ray cycle. -/
   fan : Fan
+  /-- The ray carrying each interior label, with its index bounded by the ray count. -/
   labels : Array (Fin fan.rays.size)
+  /-- The number of components before the boundary subdivisions. -/
   n : ℕ
+  /-- The directed boundary cycle obtained by replaying the subdivisions. -/
   cycle : Boundary.Cycle n
+  /-- The subdivisions linking the minimal boundary to `cycle`. -/
   history : Boundary.History n cycle
   cycle_length : cycle.vertices.length = fan.rays.size
+  /-- The ray corresponding to the first vertex. This determines the cyclic correspondence. -/
   offset : Fin fan.rays.size
 
 /-- Match a position in the directed cycle to its ray. -/
@@ -40,6 +52,7 @@ def PresentationShape.rayOfVertex (p : PresentationShape) :
 
 namespace RawPresentation
 
+/-- Errors detected before computing the intersection lattice of a raw presentation. -/
 inductive ShapeError
   | fan (error : Fan.InputError)
   | labelOutOfRange

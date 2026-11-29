@@ -28,11 +28,13 @@ structure IsSmoothCycle (rays : Array (ℤ × ℤ)) : Prop where
 
 /-- A validated integer presentation of the ray cycle. -/
 structure Fan where
+  /-- The rays in their supplied cyclic order. -/
   rays : Array (ℤ × ℤ)
   smoothCycle : IsSmoothCycle rays
 
 namespace Fan
 
+/-- The first failed condition when validating a ray cycle. -/
 inductive InputError
   | tooFewRays
   | nonprimitiveRay
