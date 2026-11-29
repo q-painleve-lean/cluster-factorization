@@ -3,6 +3,7 @@ module
 public import ClusterFactorization.Fan.Cone
 public import ClusterFactorization.Lattice.Boundary
 public import ClusterFactorization.Lattice.Intersection
+public import ClusterFactorization.Lattice.KernelCoordinates
 
 /-!
 # Cluster factorization

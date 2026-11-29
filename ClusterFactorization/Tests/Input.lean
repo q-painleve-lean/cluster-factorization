@@ -6,6 +6,12 @@ import ClusterFactorization
 
 open ClusterFactorization
 
+/-- A zero leading pair followed by a negative pivot, then a coprime coefficient. -/
+private def kernelRow : Fin 4 → ℤ := ![0, 0, -6, 35]
+
+private def kernelCoordinates := Lattice.kernelCoordinates kernelRow
+  ⟨![0, 0, -6, -1], by decide⟩
+
 private def planeRays : Array (ℤ × ℤ) := #[(1, 0), (0, 1), (-1, -1)]
 
 private def planePresentation : RawPresentation where
@@ -20,6 +26,10 @@ private def check (name : String) (passed : Bool) : Except String Unit := do
 
 /-- Run the integer validation and coordinate examples. -/
 public def ClusterFactorization.Tests.checkInputs : Except String Unit := do
+  check "Extended Euclidean kernel coordinates" <|
+    let x := kernelCoordinates.symm ![2, -3, 8]
+    dotProduct kernelRow x.val == 0 && decide (kernelCoordinates x = ![2, -3, 8])
+
   -- Distinct primitive rays with every adjacent determinant equal to one can
   -- nevertheless wind twice.
   check "Double winding" <|

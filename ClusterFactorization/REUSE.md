@@ -9,13 +9,14 @@
 | `ClusterFactorization.Boundary.Cycle.subdivide`、`Boundary.History.validate` | `Mathlib.Data.List.Perm.Basic` の `List.perm_insertIdx` と `List.Perm.nodup_iff` で既存 ID の相異性を保存する。`List.insertIdx` は尾から一つ進んだ位置へ挿入し、`finRotate` で頭を求める。 |
 | `ClusterFactorization.Fan.quotientEquiv` | `Mathlib.LinearAlgebra.Isomorphisms` の `LinearMap.quotKerEquivOfSurjective` を使う。`Fan.reduce` の核が二つの座標文字の像であることを示し、最初の二本を消去した座標と一致させる。 |
 | `ClusterFactorization.Fan.gramMatrix_integralBasis`、`Fan.quotientIntegralEquiv_preserves_pairing` | `TauCeti.LinearAlgebra.IntegralLattice.Gram` の `TauCeti.IntegralLattice.gramMatrix_ofGramMatrix` と `TauCeti.LinearAlgebra.IntegralLattice.StandardCoordinates` の `TauCeti.IntegralLattice.ofGramMatrixBasisFunEquiv`、`form_ofGramMatrix_basisFun_intCast` を使う。`Fan.fullGram` の壁と交点の式はチャレンジ原稿の整数格子表示に従う。主因子関係を消すことと、基底の消去で交点形式が一致することを証明する。 |
+| `ClusterFactorization.Lattice.kernelCoordinates` | `Mathlib.Data.Int.GCD` の `Int.gcdA`、`Int.gcdB`、`Int.gcd_eq_gcd_ab` で隣り合う二列を縮約し、可逆な整数座標変換を構成する。立場の異なる整数行を別の型に再定義せず、`Mathlib.LinearAlgebra.Matrix.ToLin` の `dotProductBilin` の核に対する `LinearEquiv` を返す。 |
 
 ## 後続の比較候補
 
 | 責務 | 供給候補 | 最初の比較 |
 | --- | --- | --- |
 | 完備扇・星細分 | `TauCeti.Geometry.Toric.Algebraic.Fan.Basic` の `TauCeti.Toric.Fan.ofCones`・`isComplete_iff`、`Regular` の `TauCeti.Toric.Fan.isRegular_ofCones_iff`、`Fan.StarSubdivision` の `TauCeti.Toric.Fan.starSubdivisionAlong` | `ofCones` は生成錐どうしが共通面で交わることを仮定する。巡回列の検査条件からこれと全平面の被覆を導き、各隣接対の整数基底から正則性を示す。その比較を使って射線挿入と星細分を照合する。 |
-| 縮約後の座標 | `Mathlib.Data.Int.GCD` の `Int.gcdA`、`Int.gcdB`、`Int.gcd_eq_gcd_ab` と、`TauCeti.LinearAlgebra.IntegralLattice.Orthogonal.Splitting` の `TauCeti.IntegralLattice.isCompl_span_singleton_orthogonal_of_isUnit` | 後者は単位ノルム元の直交分解を証明する。座標の生成には拡張 Euclid 法で可逆な整数変換を計算し、その零成分の基底が直交補を張ることを示す。 |
+| 縮約後の座標 | `TauCeti.LinearAlgebra.IntegralLattice.Orthogonal.Splitting` の `TauCeti.IntegralLattice.isCompl_span_singleton_orthogonal_of_isUnit` | 単位ノルム元による直交分解を、`kernelCoordinates` で計算する縮約の座標と比較する。 |
 | 格子等長写像 | `TauCeti.LinearAlgebra.IntegralLattice.Isometry.Matrix` の `TauCeti.IntegralLattice.Isometry.toIsometryMatrices` | 異なる始域・終域の場合の型と、整数行列の検証との比較 |
 | 変異の基底変換 | `TauCeti.Algebra.Cluster.ExchangeMatrix.Factorization` の `TauCeti.matrixMutation_eq_mul` | 電荷の行列式、TauCeti の符号規約、引き戻しの合成順 |
 | 独立 X 変数上の語 | `TauCeti.Algebra.Cluster.YSeed.Word`、`TauCeti.Algebra.Cluster.CoefficientSemifield.Universal` の `TauCeti.QsfZero.toFractionRing_injective` | 操作列から得られる `Qsf` 上の置換と符号付き格子作用の比較 |
