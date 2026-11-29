@@ -164,6 +164,44 @@ theorem adjacentCone_inf_eq_bot (f : Fan) {i j : Fin f.rays.size}
   · exact not_mem_two_direction_intervals (fun k => f.direction (e k)) ordered _ h ha' hb' ha hb
   · exact not_mem_two_direction_intervals (fun k => f.direction (e k)) ordered _ h hb' ha' hb ha
 
+/-- Distinct adjacent cones do not contain one another. -/
+theorem adjacentCone_not_le (f : Fan) {j k : Fin f.rays.size} (hne : j ≠ k) :
+    ¬ f.adjacentCone j ≤ f.adjacentCone k := by
+  intro hle
+  let u := f.realRay j
+  let v := f.realRay (finRotate _ j)
+  let x := u + v
+  have hdet : u 0 * v 1 - u 1 * v 0 = 1 := f.realDet_adjacent j
+  have hx : x ∈ f.adjacentCone j := (f.mem_adjacentCone_iff_exists j x).2
+    ⟨1, 1, zero_le_one, zero_le_one, by simp [x, u, v]⟩
+  have hleft : u 0 * x 1 - u 1 * x 0 = 1 := by
+    change u 0 * (u 1 + v 1) - u 1 * (u 0 + v 0) = 1
+    linear_combination hdet
+  have hright : x 0 * v 1 - x 1 * v 0 = 1 := by
+    change (u 0 + v 0) * v 1 - (u 1 + v 1) * v 0 = 1
+    linear_combination hdet
+  have hmem : x ∈ f.adjacentCone j ⊓ f.adjacentCone k := ⟨hx, hle hx⟩
+  by_cases hnext : finRotate _ j = k
+  · subst k
+    rw [f.adjacentCone_inf_succ] at hmem
+    obtain ⟨t, -, ht⟩ := PointedCone.mem_hull_singleton.mp hmem
+    change t • v = x at ht
+    rw [← ht] at hright
+    change t * v 0 * v 1 - t * v 1 * v 0 = 1 at hright
+    ring_nf at hright
+    norm_num at hright
+  by_cases hprev : finRotate _ k = j
+  · rw [inf_comm, ← hprev, f.adjacentCone_inf_succ, hprev] at hmem
+    obtain ⟨t, -, ht⟩ := PointedCone.mem_hull_singleton.mp hmem
+    change t • u = x at ht
+    rw [← ht] at hleft
+    change u 0 * (t * u 1) - u 1 * (t * u 0) = 1 at hleft
+    ring_nf at hleft
+    norm_num at hleft
+  rw [f.adjacentCone_inf_eq_bot hne hnext hprev] at hmem
+  have hz : x = 0 := by simpa using hmem
+  simp [hz] at hleft
+
 private theorem adjacentCone_inf_isFaceOf_left (f : Fan) (i j : Fin f.rays.size) :
     (f.adjacentCone i ⊓ f.adjacentCone j).IsFaceOf (f.adjacentCone i) := by
   by_cases h : i = j
@@ -211,6 +249,29 @@ theorem isComplete_toToricFan (f : Fan) : f.toToricFan.IsComplete := by
   intro x
   obtain ⟨i, hi⟩ := f.exists_mem_adjacentCone x
   exact ⟨f.adjacentCone i, f.adjacentCone_mem_toToricFan i, hi⟩
+
+/-- A fan containing the cones of a complete ray-cycle fan is that same fan. -/
+theorem toToricFan_eq_of_cones_subset (f : Fan)
+    {Ψ : TauCeti.Toric.Fan ((Int.castAddHom ℝ).compLeft (Fin 2))}
+    (hsub : f.toToricFan.cones ⊆ Ψ.cones) : f.toToricFan = Ψ := by
+  let Φ := f.toToricFan
+  classical
+  apply TauCeti.Toric.Fan.ext
+  refine Set.Subset.antisymm hsub ?_
+  intro σ hσ
+  have htoric := Ψ.isToricCone hσ
+  let A := ToricRay.faceFinset (PointedCone.IsFaceOf.refl σ) htoric.fg
+  let x := ((Int.castAddHom ℝ).compLeft (Fin 2))
+    (∑ ρ ∈ A, primitiveGenerator Ψ.lattice htoric ρ)
+  have hx : x ∈ σ := by
+    dsimp only [x]
+    rw [map_sum]
+    exact Submodule.sum_mem _ fun ρ _ =>
+      ρ.val.isFaceOf.le (primitiveGenerator_mem Ψ.lattice htoric ρ)
+  obtain ⟨τ, hτ, hxt⟩ := (TauCeti.Toric.Fan.isComplete_iff Φ).1 f.isComplete_toToricFan x
+  have hle := htoric.le_of_isFaceOf_of_sum_primitiveGenerator_mem Ψ.lattice
+    (Ψ.inf_isFaceOf_left hσ (hsub hτ)) (show x ∈ σ ⊓ τ from ⟨hx, hxt⟩)
+  exact Φ.mem_of_isFaceOf hτ (Ψ.isFaceOf_of_le (hsub hτ) hσ (hle.trans inf_le_right))
 
 /-- The primitive generators of the one-dimensional cones of the fan are
 exactly the input lattice vectors. -/
