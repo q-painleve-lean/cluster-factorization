@@ -26,7 +26,8 @@ namespace ClusterFactorization.Fan
 open Matrix
 open scoped Matrix
 
-private def wallCoefficient (f : Fan) (i : Fin f.rays.size) : ℤ :=
+/-- The coefficient of a ray in the sum of its two neighbors. -/
+@[expose] def wallCoefficient (f : Fan) (i : Fin f.rays.size) : ℤ :=
   rayDet f.rays[(finRotate f.rays.size).symm i] f.rays[finRotate f.rays.size i]
 
 /-- The two neighbouring rays sum to a multiple of the middle ray. -/
@@ -47,7 +48,7 @@ private theorem wall (f : Fan) (i : Fin f.rays.size) :
       f.rays[finRotate f.rays.size i].2 * hp
 
 /-- The form on the free generators before imposing the character relations. -/
-def fullGram (f : Fan) (r : ℕ) : Matrix (Fin f.rays.size ⊕ Fin r) (Fin f.rays.size ⊕ Fin r) ℤ :=
+@[expose] def fullGram (f : Fan) (r : ℕ) : Matrix (Fin f.rays.size ⊕ Fin r) (Fin f.rays.size ⊕ Fin r) ℤ :=
   fun i j => match i, j with
   | .inl i, .inl j =>
     (if j = (finRotate f.rays.size).symm i then 1 else 0) +
