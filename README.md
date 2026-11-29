@@ -8,7 +8,7 @@
 lake exe cache get
 lake build --iofail ClusterFactorization DependencySmoke
 lake test
-lake exe check-imports ClusterFactorization Tests.Input scripts.DependencySmoke
+lake exe check-imports ClusterFactorization ClusterFactorization.Tests.Input scripts.DependencySmoke scripts.Test
 ```
 
 Mathlib のリビジョンは TauCeti の依存関係を通じて固定しています。`scripts.DependencySmoke` は着手時に確認する供給 API の import を集めたモジュールです。公開ルートやテストにモジュールを加えたら、該当するモジュールも `check-imports` の対象にします。
@@ -36,4 +36,22 @@ Mathlib のリビジョンは TauCeti の依存関係を通じて固定してい
 
 ## PR のレビュー
 
-各 PR に対応する仕様の節、公開する定理または API、供給 API、再現コマンドを添えます。レビューでは正しさ、再利用、差分の範囲、配置を確認します。特に、汎用の証明義務は具体例の成功とは別に確認し、現在の差分から導ける結論の範囲を記録します。実際に使った供給 API と比較結果は [REUSE.md](REUSE.md) に追記します。
+各 PR に対応する仕様の節、公開する定理または API、供給 API、再現コマンドを添えます。レビューでは正しさ、再利用、差分の範囲、配置を確認します。特に、汎用の証明義務は具体例の成功とは別に確認し、現在の差分から導ける結論の範囲を記録します。実際に使った供給 API と比較結果は [REUSE.md](ClusterFactorization/REUSE.md) に追記します。
+
+## 自動運用の設計
+
+`cluster-factorization` を独立した Git リポジトリと Lake パッケージとして運用します。[SPEC.md](SPEC.md) に定理の仮定・結論と受入基準を定義します。[作業一覧](roadmap/ClusterFactorization/README.md) は、その仕様を参照する作業 ID と着手順を管理します。
+
+### QPainleve と共通の運用
+
+既存の TauCetiWorker、TauCetiReview、TauCetiTools と実行ホストを使います。`tauceti.toml` の `repositories.content` と `repositories.roadmap` には同じ `cluster-factorization` リポジトリを指定します。`lean.roots` は `ClusterFactorization`、`roadmap.active_dir` は `roadmap` とし、Worker は `ClusterFactorization` 領域とその作業一覧を指定して起動します。レビューでは QPainleve と同じ正しさ、再利用、差分の範囲、配置の四観点を使います。
+
+定理や受入条件を改訂するときは、仕様と該当する作業項目を同じ PR で確認します。標準の `scope` が仕様・作業一覧・CI 設定を自動マージ対象の外に置きます。通常の実装 PR で更新するテストと再利用記録は `ClusterFactorization/` 以下に置きます。
+
+### 実行と完了
+
+最初の証明 PR で、Worker の着手、標準 CI、独立レビュー、マージ、次の項目の着手まで確認します。既定ブランチの CI では入力の実行例と §11.2 の検査を実行します。
+
+通常運用では、作者が CI やレビュー指摘を修正し、同じ head の CI と四項目の判定が揃うと既存の `auto-merge` がキューに入れます。Worker は対象ブランチのマージ記録と各項目の `needs` から次の仕事を選びます。仕様の変更が必要な問題は、欠けている補題または反例を記録して仕様改訂として扱います。
+
+完了の根拠は、`final-verification` のマージ記録と既定ブランチの受入 CI です。`factorize`、独立 replay、必須実行例、元の型のチャレンジ定理をそこでまとめて確認します。全項目が埋まると既存の Worker は自動着手する項目がなくなり、待機します。

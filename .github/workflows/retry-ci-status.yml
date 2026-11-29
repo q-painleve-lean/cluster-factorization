@@ -1,0 +1,34 @@
+name: Retry CI status publication
+
+# Replay retained statuses, and recover abandoned PR builds on the existing workflow.
+on:
+  workflow_run:
+    workflows: [pr-build]
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      source_run_id: {description: "Completed original build run", type: string, default: ""}
+      source_attempt: {description: "Original run attempt", type: string, default: "1"}
+
+permissions:
+  contents: read
+  actions: write
+  pull-requests: read
+  statuses: write
+
+jobs:
+  publish:
+    uses: q-painleve-lean/TauCetiTools/.github/workflows/retry-ci-status.yml@79213262f3bc8fb99fc96f8a7d180ab3fb59c4d7
+    with:
+      source_run_id: ${{ inputs.source_run_id || '' }}
+      source_attempt: ${{ inputs.source_attempt || '1' }}
+      tools_repository: q-painleve-lean/TauCetiTools
+      tools_ref: 79213262f3bc8fb99fc96f8a7d180ab3fb59c4d7
+      project_ref: ${{ github.workflow_sha }}
+    secrets:
+      CI_READ_APP_ID: ${{ secrets.CI_READ_APP_ID }}
+      CI_READ_APP_PRIVATE_KEY: ${{ secrets.CI_READ_APP_PRIVATE_KEY }}
+      CI_STATUS_APP_ID: ${{ secrets.CI_STATUS_APP_ID }}
+      CI_STATUS_APP_PRIVATE_KEY: ${{ secrets.CI_STATUS_APP_PRIVATE_KEY }}

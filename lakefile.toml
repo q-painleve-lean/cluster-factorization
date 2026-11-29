@@ -1,5 +1,6 @@
 name = "ClusterFactorization"
-defaultTargets = ["ClusterFactorization"]
+defaultTargets = ["ClusterFactorization", "DependencySmoke"]
+platformIndependent = true
 testDriver = "InputTests"
 
 [[require]]
@@ -9,6 +10,7 @@ rev = "3997526cddaa3108eb0ff76655db94f82aeb96cc"
 
 [[lean_lib]]
 name = "ClusterFactorization"
+globs = ["ClusterFactorization", "ClusterFactorization.*"]
 
 [[lean_lib]]
 name = "DependencySmoke"
@@ -16,8 +18,16 @@ roots = ["scripts.DependencySmoke"]
 
 [[lean_lib]]
 name = "InputTests"
-roots = ["Tests.Input"]
+roots = ["scripts.Test"]
 
 [[lean_exe]]
 name = "check-imports"
 root = "scripts.CheckImports"
+
+[[lean_exe]]
+name = "axioms"
+root = "scripts.Axioms"
+
+[[lean_exe]]
+name = "module-system"
+root = "scripts.ModuleSystem"

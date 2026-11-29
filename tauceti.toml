@@ -1,0 +1,73 @@
+# Canonical project configuration for the existing Tau Ceti tools.
+schema_version = 1
+
+[project]
+name = "ClusterFactorization"
+branch = "main"
+codeowners = ["@yuma-mizuno"]
+
+[repositories]
+content = "q-painleve-lean/cluster-factorization"
+roadmap = "q-painleve-lean/cluster-factorization"
+review = "q-painleve-lean/TauCetiReview"
+
+[lean]
+roots = ["ClusterFactorization"]
+
+[roadmap]
+active_dir = "roadmap"
+completed_dir = "Completed"
+
+[tools.tools]
+repo = "q-painleve-lean/TauCetiTools"
+ref = "79213262f3bc8fb99fc96f8a7d180ab3fb59c4d7"
+
+[tools.review]
+repo = "q-painleve-lean/TauCetiReview"
+ref = "692c51780c76777e8f6a00cc9ba2b876901f32e5"
+
+[review]
+rubrics = ["correctness", "reuse", "scope", "placement"]
+
+[merge]
+backend = "github-queue"
+checks = ["build", "bump-guard", "scope"]
+
+[[upstreams]]
+repo = "leanprover-community/mathlib4"
+package = "mathlib"
+branch = "master"
+update = false
+overlap = false
+upstream_destination = false
+
+[[upstreams]]
+repo = "TauCetiProject/TauCeti"
+package = "TauCeti"
+branch = "main"
+cache_artifact_url = "https://cache.taucetiproject.org/artifacts"
+cache_revision_url = "https://cache.taucetiproject.org/revisions"
+update = false
+overlap = false
+upstream_destination = false
+
+[features]
+archives = false
+ci_archive = false
+claims = false
+docs = false
+progress = false
+zulip = false
+fleet = false
+security_audit = false
+roadmap_authoring = false
+
+[services.github_state]
+mode = "off"
+
+[services.bors]
+mode = "off"
+
+[services.cache]
+mode = "off"
+ci_bundle = true
