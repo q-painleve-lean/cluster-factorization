@@ -1,3 +1,9 @@
+/-
+Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The ClusterFactorization contributors
+-/
+
 module
 
 public import ClusterFactorization.Fan.Basic
@@ -23,8 +29,10 @@ namespace Fan
 /-- Indices of the toric boundary generators retained in the standard basis. -/
 abbrev RemainingRay (f : Fan) := { i : Fin f.rays.size // 2 ≤ i.val }
 
+/-- Coefficients of the toric boundary and interior exceptional generators before taking relations. -/
 abbrev Generators (f : Fan) (r : ℕ) := (Fin f.rays.size ⊕ Fin r) → ℤ
 
+/-- Coordinates after eliminating the first two toric boundary generators. -/
 abbrev Coordinates (f : Fan) (r : ℕ) := (f.RemainingRay ⊕ Fin r) → ℤ
 
 /-- Character relations, using the two standard coordinate characters of `ℤ²`. -/
