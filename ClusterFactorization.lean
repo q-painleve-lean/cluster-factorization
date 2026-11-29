@@ -1,7 +1,6 @@
 module
 
-public import ClusterFactorization.Fan.Cone
-public import ClusterFactorization.Fan.Winding
+public import ClusterFactorization.Fan.Complete
 public import ClusterFactorization.Lattice.Boundary
 public import ClusterFactorization.Lattice.Intersection
 

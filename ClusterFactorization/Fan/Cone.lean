@@ -62,7 +62,7 @@ theorem isRegular_adjacentCone (f : Fan) (j : Fin f.rays.size) :
   simpa only [adjacentCone, Function.comp_def, f.adjacentBasis_apply] using h
 
 /-- An input ray viewed in the standard real plane. -/
-noncomputable def realRay (f : Fan) (j : Fin f.rays.size) : Fin 2 → ℝ :=
+@[expose] noncomputable def realRay (f : Fan) (j : Fin f.rays.size) : Fin 2 → ℝ :=
   ![(f.rays[j].1 : ℝ), (f.rays[j].2 : ℝ)]
 
 private theorem realAdjacentColumns_eq (f : Fan) (j : Fin f.rays.size) :
@@ -97,7 +97,8 @@ theorem mem_adjacentCone_iff_exists (f : Fan) (j : Fin f.rays.size) (x : Fin 2 �
       simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
       rfl⟩
 
-private theorem realDet_adjacent (f : Fan) (j : Fin f.rays.size) :
+/-- The real coordinate determinant of two adjacent rays equals one. -/
+theorem realDet_adjacent (f : Fan) (j : Fin f.rays.size) :
     let u := f.realRay j
     let v := f.realRay (finRotate f.rays.size j)
     u 0 * v 1 - u 1 * v 0 = 1 := by
@@ -179,5 +180,64 @@ theorem adjacentCone_inf_succ_isFaceOf (f : Fan) (j : Fin f.rays.size) :
       (PointedCone.isFaceOf_hull_image
         (f.linearIndependent_realAdjacent (finRotate f.rays.size j))
         (f.adjacentCone_eq_hull (finRotate f.rays.size j)) ({0} : Set (Fin 2)))
+
+/-- The input lattice vector in the standard ordered coordinates. -/
+@[expose] def intRay (f : Fan) (j : Fin f.rays.size) : Fin 2 → ℤ :=
+  ![f.rays[j].1, f.rays[j].2]
+
+private theorem cast_intRay (f : Fan) (j : Fin f.rays.size) :
+    ((Int.castAddHom ℝ).compLeft (Fin 2)) (f.intRay j) = f.realRay j := by
+  funext k
+  fin_cases k <;> rfl
+
+private theorem adjacentBasis_zero (f : Fan) (j : Fin f.rays.size) :
+    f.adjacentBasis j 0 = f.intRay j := by
+  rw [f.adjacentBasis_apply]
+  funext k
+  fin_cases k <;> rfl
+
+private theorem adjacentBasis_one (f : Fan) (j : Fin f.rays.size) :
+    f.adjacentBasis j 1 = f.intRay (finRotate _ j) := by
+  rw [f.adjacentBasis_apply]
+  funext k
+  fin_cases k <;> rfl
+
+private noncomputable def adjacentRayIndex (f : Fan) (j : Fin f.rays.size) :
+    ToricRay (f.adjacentCone j) ≃ Fin 2 :=
+  toricRayEquivOfLinearIndependent _ (f.linearIndependent_realAdjacent j) (f.adjacentCone_eq_hull j)
+
+/-- A primitive generator of every ray of an adjacent cone is one of its two input vectors. -/
+theorem exists_intRay_isPrimitiveGenerator (f : Fan) (j : Fin f.rays.size)
+    (ρ : ToricRay (f.adjacentCone j)) : ∃ k : Fin f.rays.size,
+    IsPrimitiveGenerator ((Int.castAddHom ℝ).compLeft (Fin 2)) ρ (f.intRay k) := by
+  let v : Fin 2 → (Fin 2 → ℝ) := ![f.realRay j, f.realRay (finRotate _ j)]
+  let a := f.adjacentRayIndex j ρ
+  have hmem : v a ∈ ρ := (apply_mem_iff_toricRayEquivOfLinearIndependent v
+    (f.linearIndependent_realAdjacent j) (f.adjacentCone_eq_hull j) ρ a).mpr rfl
+  have hprim := (f.adjacentBasis j).isPrimitive a
+  have two : ∀ m : Fin 2, m = 0 ∨ m = 1 := by decide
+  rcases two a with ha | ha
+  · rw [ha] at hmem hprim
+    rw [f.adjacentBasis_zero] at hprim
+    exact ⟨j, isPrimitiveGenerator_iff.mpr ⟨by simpa [f.cast_intRay, v] using hmem, hprim⟩⟩
+  · rw [ha] at hmem hprim
+    rw [f.adjacentBasis_one] at hprim
+    exact ⟨finRotate _ j,
+      isPrimitiveGenerator_iff.mpr ⟨by simpa [f.cast_intRay, v] using hmem, hprim⟩⟩
+
+/-- The first input vector of each adjacent cone generates one of its rays. -/
+theorem exists_adjacentRay_isPrimitiveGenerator (f : Fan) (j : Fin f.rays.size) :
+    ∃ ρ : ToricRay (f.adjacentCone j),
+      IsPrimitiveGenerator ((Int.castAddHom ℝ).compLeft (Fin 2)) ρ (f.intRay j) := by
+  let v : Fin 2 → (Fin 2 → ℝ) := ![f.realRay j, f.realRay (finRotate _ j)]
+  let ρ := (f.adjacentRayIndex j).symm 0
+  refine ⟨ρ, isPrimitiveGenerator_iff.mpr ⟨?_, ?_⟩⟩
+  · rw [f.cast_intRay]
+    change v 0 ∈ ρ
+    apply (apply_mem_iff_toricRayEquivOfLinearIndependent v
+      (f.linearIndependent_realAdjacent j) (f.adjacentCone_eq_hull j) ρ 0).mpr
+    exact ((f.adjacentRayIndex j).apply_symm_apply 0).symm
+  · rw [← f.adjacentBasis_zero]
+    exact (f.adjacentBasis j).isPrimitive 0
 
 end ClusterFactorization.Fan
