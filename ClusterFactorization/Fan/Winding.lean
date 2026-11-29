@@ -167,7 +167,7 @@ theorem exists_strictMono_direction (f : Fan) (𝕜 : Type*)
 /-- Strict order along the rotated cycle leaves no ray in the interior of
 any interval between successive rays, excluding the winding cut itself. -/
 theorem no_direction_between_successors (f : Fan) (𝕜 : Type*)
-    [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜] (cut : Fin f.rays.size) :
+    [Field 𝕜] [LinearOrder 𝕜] (cut : Fin f.rays.size) :
     let key (i : Fin f.rays.size) :=
       let u := f.rays[finCycle (finRotate _ cut) i]
       directionKey ((u.1 : 𝕜), (u.2 : 𝕜))
