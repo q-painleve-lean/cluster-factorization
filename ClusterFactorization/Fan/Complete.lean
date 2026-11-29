@@ -198,6 +198,13 @@ theorem adjacentCone_mem_toToricFan (f : Fan) (i : Fin f.rays.size) :
     f.adjacentCone i ∈ f.toToricFan.cones :=
   (TauCeti.Toric.Fan.subset_ofCones_cones _ _ _ _ _) ⟨i, rfl⟩
 
+/-- The cones of the generated fan are the faces of its adjacent cones. -/
+theorem mem_toToricFan_cones (f : Fan) {σ : PointedCone ℝ (Fin 2 → ℝ)} :
+    σ ∈ f.toToricFan.cones ↔ ∃ j, σ.IsFaceOf (f.adjacentCone j) := by
+  unfold toToricFan
+  rw [TauCeti.Toric.Fan.mem_ofCones_cones]
+  exact ⟨fun ⟨_, ⟨j, rfl⟩, h⟩ => ⟨j, h⟩, fun ⟨j, h⟩ => ⟨_, ⟨j, rfl⟩, h⟩⟩
+
 /-- The generated Tau Ceti fan is complete. -/
 theorem isComplete_toToricFan (f : Fan) : f.toToricFan.IsComplete := by
   apply (TauCeti.Toric.Fan.isComplete_iff _).mpr
@@ -221,10 +228,7 @@ theorem primitive_rays_toToricFan (f : Fan) (z : Fin 2 → ℤ) :
     rw [TauCeti.Toric.Fan.Ray.toCone_ofToricRay]
     exact hρ.mem
   · rintro ⟨ρ, hmem, hprim⟩
-    have hcone := ρ.val.property
-    unfold toToricFan at hcone
-    rw [TauCeti.Toric.Fan.mem_ofCones_cones] at hcone
-    obtain ⟨_, ⟨j, rfl⟩, hface⟩ := hcone
+    obtain ⟨j, hface⟩ := f.mem_toToricFan_cones.mp ρ.val.property
     let ray : ToricRay (f.adjacentCone j) := ⟨⟨ρ.val.val, hface⟩, ρ.property⟩
     have hgen : IsPrimitiveGenerator ((Int.castAddHom ℝ).compLeft (Fin 2)) ray z :=
       isPrimitiveGenerator_iff.mpr ⟨hmem, hprim⟩

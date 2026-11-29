@@ -173,6 +173,59 @@ theorem starSubdivide_size (f : Fan) (j : Fin f.rays.size) :
     (f.starSubdivide j).rays.size = f.rays.size + 1 := by
   rw [f.starSubdivide_rays j, Array.size_ofFn]
 
+/-- The position of an old ray after subdividing the edge at `j`. -/
+def starSubdivideLift (f : Fan) (j k : Fin f.rays.size) : Fin (f.starSubdivide j).rays.size :=
+  finCongr (f.starSubdivide_size j).symm (j.succ.succAbove k)
+
+/-- The position of the new ray in the subdivided cycle. -/
+def starSubdivideInserted (f : Fan) (j : Fin f.rays.size) : Fin (f.starSubdivide j).rays.size :=
+  finCongr (f.starSubdivide_size j).symm j.succ
+
+private theorem starSubdivide_get (f : Fan) (j : Fin f.rays.size)
+    (k : Fin (f.starSubdivide j).rays.size) :
+    (f.starSubdivide j).rays[k] = f.starRayTuple j (finCongr (f.starSubdivide_size j) k) :=
+  Array.getElem_ofFn _
+
+/-- Old ray vectors are carried unchanged to their lifted positions. -/
+theorem starSubdivide_get_lift (f : Fan) (j k : Fin f.rays.size) :
+    (f.starSubdivide j).rays[f.starSubdivideLift j k] = f.rays[k] := by
+  rw [starSubdivide_get]
+  exact f.starRayTuple_at_old j k
+
+/-- The inserted vector is the sum of the endpoints of the subdivided cone. -/
+theorem starSubdivide_get_inserted (f : Fan) (j : Fin f.rays.size) :
+    (f.starSubdivide j).rays[f.starSubdivideInserted j] = f.rays[j] + f.rays[finRotate _ j] := by
+  rw [starSubdivide_get]
+  exact f.starRayTuple_at_inserted j
+
+/-- An edge away from the inserted ray retains its successor. -/
+theorem starSubdivide_succ_lift (f : Fan) (j k : Fin f.rays.size) (h : k ≠ j) :
+    finRotate _ (f.starSubdivideLift j k) = f.starSubdivideLift j (finRotate _ k) := by
+  simp only [starSubdivideLift, ← finCongr_rotate, rotate_skip_ne h]
+
+/-- In the subdivided cycle the first endpoint is followed by the new ray. -/
+theorem starSubdivide_succ_edge (f : Fan) (j : Fin f.rays.size) :
+    finRotate _ (f.starSubdivideLift j j) = f.starSubdivideInserted j := by
+  simp only [starSubdivideLift, starSubdivideInserted, ← finCongr_rotate, rotate_skip_eq]
+
+/-- In the subdivided cycle the new ray is followed by the second endpoint. -/
+theorem starSubdivide_succ_inserted (f : Fan) (j : Fin f.rays.size) :
+    finRotate _ (f.starSubdivideInserted j) = f.starSubdivideLift j (finRotate _ j) := by
+  simp only [starSubdivideInserted, starSubdivideLift, ← finCongr_rotate, rotate_pivot]
+
+/-- A position in the new cycle is the inserted position or lifts an old position. -/
+theorem starSubdivide_eq_inserted_or_lift (f : Fan) (j : Fin f.rays.size)
+    (k : Fin (f.starSubdivide j).rays.size) :
+    k = f.starSubdivideInserted j ∨ ∃ l, k = f.starSubdivideLift j l := by
+  let e := finCongr (f.starSubdivide_size j)
+  suffices e k = j.succ ∨ ∃ l, e k = j.succ.succAbove l by
+    rcases this with h | ⟨l, h⟩
+    · exact .inl (e.eq_symm_apply.mpr h)
+    · exact .inr ⟨l, e.eq_symm_apply.mpr h⟩
+  induction e k using Fin.succAboveCases j.succ with
+  | x => exact .inl rfl
+  | p l => exact .inr ⟨l, rfl⟩
+
 private theorem eraseStarRayTuple (f : Fan) (j : Fin f.rays.size) :
     (Array.ofFn (f.starRayTuple j)).eraseIdx (j.val + 1)
       (by simp) = f.rays := by
@@ -235,29 +288,19 @@ theorem unstarSubdivide_sound {f : Fan} {q : Fin f.rays.size} {g : Fan}
 theorem unstarSubdivide_starSubdivide (f : Fan) (j : Fin f.rays.size) :
     (f.starSubdivide j).unstarSubdivide (finCongr (f.starSubdivide_size j).symm j.succ) = .ok f := by
   let g := f.starSubdivide j
-  let e : Fin g.rays.size ≃ Fin (f.rays.size + 1) := finCongr (f.starSubdivide_size j)
-  let q := e.symm j.succ
-  let next := finRotate g.rays.size
-  change g.unstarSubdivide q = .ok f
-  have hget (k : Fin g.rays.size) : g.rays[k] = f.starRayTuple j (e k) := by
-    exact Array.getElem_ofFn _
-  have hnext (k : Fin g.rays.size) : e (next k) = finRotate _ (e k) :=
-    finCongr_rotate _ k
-  have hprev : e (next.symm q) = (finRotate _).symm j.succ := by
-    apply (finRotate _).injective
-    rw [← hnext, Equiv.apply_symm_apply, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
-  have hpivot : (finRotate (f.rays.size + 1)).symm j.succ = j.succ.succAbove j := by
-    apply (finRotate _).injective
-    rw [Equiv.apply_symm_apply, rotate_skip_eq]
-  have hsum : g.rays[q] = g.rays[next.symm q] + g.rays[next q] := by
-    rw [hget, hget, hget, hprev, hnext, Equiv.apply_symm_apply, hpivot, rotate_pivot,
-      f.starRayTuple_at_inserted, f.starRayTuple_at_old, f.starRayTuple_at_old]
-  have herase : g.rays.eraseIdx q.val = f.rays := f.starSubdivide_erase j
+  change g.unstarSubdivide (f.starSubdivideInserted j) = .ok f
+  have hprev : (finRotate _).symm (f.starSubdivideInserted j) = f.starSubdivideLift j j :=
+    (Equiv.symm_apply_eq _).mpr (f.starSubdivide_succ_edge j).symm
+  have hsum : g.rays[f.starSubdivideInserted j] =
+      g.rays[(finRotate _).symm (f.starSubdivideInserted j)] +
+      g.rays[finRotate _ (f.starSubdivideInserted j)] := by
+    dsimp only [g]
+    simp only [hprev, f.starSubdivide_succ_inserted j, f.starSubdivide_get_inserted j,
+      f.starSubdivide_get_lift]
+  have herase : g.rays.eraseIdx (f.starSubdivideInserted j).val = f.rays := f.starSubdivide_erase j
   unfold unstarSubdivide
   dsimp only
-  rw [ite_eq_left (show g.rays[q] =
-    g.rays[(finRotate _).symm q] + g.rays[finRotate _ q] from hsum),
-    herase, validate_complete f.smoothCycle]
+  rw [ite_eq_left hsum, herase, validate_complete f.smoothCycle]
   rfl
 
 end ClusterFactorization.Fan

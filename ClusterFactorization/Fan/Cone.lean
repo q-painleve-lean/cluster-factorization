@@ -185,7 +185,8 @@ theorem adjacentCone_inf_succ_isFaceOf (f : Fan) (j : Fin f.rays.size) :
 @[expose] def intRay (f : Fan) (j : Fin f.rays.size) : Fin 2 → ℤ :=
   ![f.rays[j].1, f.rays[j].2]
 
-private theorem cast_intRay (f : Fan) (j : Fin f.rays.size) :
+/-- The real image of an input lattice vector is its real ray vector. -/
+theorem cast_intRay (f : Fan) (j : Fin f.rays.size) :
     ((Int.castAddHom ℝ).compLeft (Fin 2)) (f.intRay j) = f.realRay j := by
   funext k
   fin_cases k <;> rfl
@@ -202,42 +203,44 @@ private theorem adjacentBasis_one (f : Fan) (j : Fin f.rays.size) :
   funext k
   fin_cases k <;> rfl
 
-private noncomputable def adjacentRayIndex (f : Fan) (j : Fin f.rays.size) :
+/-- The two rays of an adjacent cone, in the order of its generating pair. -/
+noncomputable def adjacentRayIndex (f : Fan) (j : Fin f.rays.size) :
     ToricRay (f.adjacentCone j) ≃ Fin 2 :=
   toricRayEquivOfLinearIndependent _ (f.linearIndependent_realAdjacent j) (f.adjacentCone_eq_hull j)
+
+/-- The input vector at each endpoint is the primitive generator of the corresponding ray. -/
+theorem isPrimitiveGenerator_adjacentRay (f : Fan) (j : Fin f.rays.size) (k : Fin 2) :
+    IsPrimitiveGenerator ((Int.castAddHom ℝ).compLeft (Fin 2))
+      ((f.adjacentRayIndex j).symm k) (![f.intRay j, f.intRay (finRotate _ j)] k) := by
+  let v : Fin 2 → (Fin 2 → ℝ) := ![f.realRay j, f.realRay (finRotate _ j)]
+  let ρ := (f.adjacentRayIndex j).symm k
+  have hmem : v k ∈ ρ :=
+    (apply_mem_iff_toricRayEquivOfLinearIndependent v (f.linearIndependent_realAdjacent j)
+      (f.adjacentCone_eq_hull j) ρ k).mpr ((f.adjacentRayIndex j).apply_symm_apply k).symm
+  have hprim := (f.adjacentBasis j).isPrimitive k
+  have two : ∀ k : Fin 2, k = 0 ∨ k = 1 := by decide
+  rcases two k with rfl | rfl
+  · rw [f.adjacentBasis_zero] at hprim
+    exact isPrimitiveGenerator_iff.mpr ⟨by simpa [v, f.cast_intRay] using hmem, hprim⟩
+  · rw [f.adjacentBasis_one] at hprim
+    exact isPrimitiveGenerator_iff.mpr ⟨by simpa [v, f.cast_intRay] using hmem, hprim⟩
 
 /-- A primitive generator of every ray of an adjacent cone is one of its two input vectors. -/
 theorem exists_intRay_isPrimitiveGenerator (f : Fan) (j : Fin f.rays.size)
     (ρ : ToricRay (f.adjacentCone j)) : ∃ k : Fin f.rays.size,
     IsPrimitiveGenerator ((Int.castAddHom ℝ).compLeft (Fin 2)) ρ (f.intRay k) := by
-  let v : Fin 2 → (Fin 2 → ℝ) := ![f.realRay j, f.realRay (finRotate _ j)]
   let a := f.adjacentRayIndex j ρ
-  have hmem : v a ∈ ρ := (apply_mem_iff_toricRayEquivOfLinearIndependent v
-    (f.linearIndependent_realAdjacent j) (f.adjacentCone_eq_hull j) ρ a).mpr rfl
-  have hprim := (f.adjacentBasis j).isPrimitive a
+  have hprim := f.isPrimitiveGenerator_adjacentRay j a
+  rw [(f.adjacentRayIndex j).symm_apply_apply] at hprim
   have two : ∀ m : Fin 2, m = 0 ∨ m = 1 := by decide
   rcases two a with ha | ha
-  · rw [ha] at hmem hprim
-    rw [f.adjacentBasis_zero] at hprim
-    exact ⟨j, isPrimitiveGenerator_iff.mpr ⟨by simpa [f.cast_intRay, v] using hmem, hprim⟩⟩
-  · rw [ha] at hmem hprim
-    rw [f.adjacentBasis_one] at hprim
-    exact ⟨finRotate _ j,
-      isPrimitiveGenerator_iff.mpr ⟨by simpa [f.cast_intRay, v] using hmem, hprim⟩⟩
+  · exact ⟨j, by simpa [ha] using hprim⟩
+  · exact ⟨finRotate _ j, by simpa [ha] using hprim⟩
 
 /-- The first input vector of each adjacent cone generates one of its rays. -/
 theorem exists_adjacentRay_isPrimitiveGenerator (f : Fan) (j : Fin f.rays.size) :
     ∃ ρ : ToricRay (f.adjacentCone j),
       IsPrimitiveGenerator ((Int.castAddHom ℝ).compLeft (Fin 2)) ρ (f.intRay j) := by
-  let v : Fin 2 → (Fin 2 → ℝ) := ![f.realRay j, f.realRay (finRotate _ j)]
-  let ρ := (f.adjacentRayIndex j).symm 0
-  refine ⟨ρ, isPrimitiveGenerator_iff.mpr ⟨?_, ?_⟩⟩
-  · rw [f.cast_intRay]
-    change v 0 ∈ ρ
-    apply (apply_mem_iff_toricRayEquivOfLinearIndependent v
-      (f.linearIndependent_realAdjacent j) (f.adjacentCone_eq_hull j) ρ 0).mpr
-    exact ((f.adjacentRayIndex j).apply_symm_apply 0).symm
-  · rw [← f.adjacentBasis_zero]
-    exact (f.adjacentBasis j).isPrimitive 0
+  exact ⟨_, f.isPrimitiveGenerator_adjacentRay j 0⟩
 
 end ClusterFactorization.Fan
