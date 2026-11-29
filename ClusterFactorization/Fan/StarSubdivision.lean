@@ -231,4 +231,33 @@ theorem unstarSubdivide_sound {f : Fan} {q : Fin f.rays.size} {g : Fan}
       exact ⟨Fan.validate_rays checked, hsum⟩
   · cases h
 
+/-- Removing the inserted ray of a forward star step succeeds and restores the original fan. -/
+theorem unstarSubdivide_starSubdivide (f : Fan) (j : Fin f.rays.size) :
+    (f.starSubdivide j).unstarSubdivide (finCongr (f.starSubdivide_size j).symm j.succ) = .ok f := by
+  let g := f.starSubdivide j
+  let e : Fin g.rays.size ≃ Fin (f.rays.size + 1) := finCongr (f.starSubdivide_size j)
+  let q := e.symm j.succ
+  let next := finRotate g.rays.size
+  change g.unstarSubdivide q = .ok f
+  have hget (k : Fin g.rays.size) : g.rays[k] = f.starRayTuple j (e k) := by
+    exact Array.getElem_ofFn _
+  have hnext (k : Fin g.rays.size) : e (next k) = finRotate _ (e k) :=
+    finCongr_rotate _ k
+  have hprev : e (next.symm q) = (finRotate _).symm j.succ := by
+    apply (finRotate _).injective
+    rw [← hnext, Equiv.apply_symm_apply, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  have hpivot : (finRotate (f.rays.size + 1)).symm j.succ = j.succ.succAbove j := by
+    apply (finRotate _).injective
+    rw [Equiv.apply_symm_apply, rotate_skip_eq]
+  have hsum : g.rays[q] = g.rays[next.symm q] + g.rays[next q] := by
+    rw [hget, hget, hget, hprev, hnext, Equiv.apply_symm_apply, hpivot, rotate_pivot,
+      f.starRayTuple_at_inserted, f.starRayTuple_at_old, f.starRayTuple_at_old]
+  have herase : g.rays.eraseIdx q.val = f.rays := f.starSubdivide_erase j
+  unfold unstarSubdivide
+  dsimp only
+  rw [ite_eq_left (show g.rays[q] =
+    g.rays[(finRotate _).symm q] + g.rays[finRotate _ q] from hsum),
+    herase, validate_complete f.smoothCycle]
+  rfl
+
 end ClusterFactorization.Fan
