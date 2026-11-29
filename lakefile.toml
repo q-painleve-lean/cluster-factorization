@@ -1,5 +1,5 @@
 name = "ClusterFactorization"
-defaultTargets = ["ClusterFactorization", "DependencySmoke", "InputTests"]
+defaultTargets = ["ClusterFactorization", "DependencySmoke"]
 platformIndependent = true
 testDriver = "InputTests"
 

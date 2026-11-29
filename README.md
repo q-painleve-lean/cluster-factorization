@@ -6,7 +6,7 @@
 
 ```sh
 lake exe cache get
-lake build --iofail
+lake build --iofail ClusterFactorization DependencySmoke
 lake test
 lake exe check-imports ClusterFactorization ClusterFactorization.Tests.Input scripts.DependencySmoke scripts.Test
 ```
@@ -50,8 +50,8 @@ Mathlib のリビジョンは TauCeti の依存関係を通じて固定してい
 
 ### 実行と完了
 
-初期導入は固定版の `tauceti-tools doctor --no-extras` で確認します。`.github/` は同じ版の TauCetiTools が生成するファイルを使います。入力の実行例は Lake の既定ターゲットに含め、標準 CI の `lake build` で実行します。最初の証明 PR で、Worker の着手、標準 CI、独立レビュー、マージ、次の項目の着手を確認します。
+最初の証明 PR で、Worker の着手、標準 CI、独立レビュー、マージ、次の項目の着手まで確認します。既定ブランチの CI では入力の実行例と §11.2 の検査を実行します。
 
 通常運用では、作者が CI やレビュー指摘を修正し、同じ head の CI と四項目の判定が揃うと既存の `auto-merge` がキューに入れます。Worker は対象ブランチのマージ記録と各項目の `needs` から次の仕事を選びます。仕様の変更が必要な問題は、欠けている補題または反例を記録して仕様改訂として扱います。
 
-完了の根拠は、`final-verification` のマージ記録、既定ブランチの標準 CI、同じコミットに対する §11.2 の検証結果です。`factorize`、独立 replay、必須実行例、import 閉包、元の型のチャレンジ定理を確認します。全項目が埋まると既存の Worker は待機します。
+完了の根拠は、`final-verification` のマージ記録と既定ブランチの受入 CI です。`factorize`、独立 replay、必須実行例、元の型のチャレンジ定理をそこでまとめて確認します。全項目が埋まると既存の Worker は自動着手する項目がなくなり、待機します。
