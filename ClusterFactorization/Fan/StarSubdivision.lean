@@ -168,6 +168,36 @@ theorem starSubdivide_rays (f : Fan) (j : Fin f.rays.size) :
   unfold starSubdivide
   rfl
 
+/-- A star subdivision increases the size of the ray array by one. -/
+theorem starSubdivide_size (f : Fan) (j : Fin f.rays.size) :
+    (f.starSubdivide j).rays.size = f.rays.size + 1 := by
+  rw [f.starSubdivide_rays j, Array.size_ofFn]
+
+private theorem eraseStarRayTuple (f : Fan) (j : Fin f.rays.size) :
+    (Array.ofFn (f.starRayTuple j)).eraseIdx (j.val + 1)
+      (by simp) = f.rays := by
+  apply Array.ext
+  · simp [Array.size_eraseIdx]
+  · intro k hleft hright
+    rw [Array.getElem_eraseIdx]
+    have hk : f.starRayTuple j (j.succ.succAbove ⟨k, hright⟩) = f.rays[k] :=
+      f.starRayTuple_at_old j ⟨k, hright⟩
+    by_cases h : k ≤ j.val
+    · rw [dite_eq_left (by omega), Array.getElem_ofFn]
+      convert hk using 2
+      apply Fin.val_injective
+      simp [val_skip, h]
+    · rw [dite_eq_right (by omega), Array.getElem_ofFn]
+      convert hk using 2
+      apply Fin.val_injective
+      simp [val_skip, h]
+
+/-- Erasing the inserted ray restores the original array, including its starting ray. -/
+theorem starSubdivide_erase (f : Fan) (j : Fin f.rays.size) :
+    (f.starSubdivide j).rays.eraseIdx (j.val + 1)
+      (by rw [f.starSubdivide_size j]; omega) = f.rays := by
+  exact eraseStarRayTuple f j
+
 /-- A ray can be removed only when it is the sum of its neighbors and the
 remaining cyclic sequence still validates. -/
 inductive UnstarError
