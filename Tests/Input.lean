@@ -1,0 +1,91 @@
+module
+
+import ClusterFactorization
+meta import ClusterFactorization
+
+/-! # Executable checks for input validation and auxiliary lattice coordinates -/
+
+open ClusterFactorization
+
+private def planeRays : Array (ℤ × ℤ) := #[(1, 0), (0, 1), (-1, -1)]
+
+private def planePresentation : RawPresentation where
+  rays := planeRays
+  labels := #[0, 0, 0, 1, 1, 1, 2, 2, 2]
+  n := 3
+  nodeHistory := #[]
+  finalCycleMap := #[0, 1, 2]
+
+-- Distinct primitive rays with every adjacent determinant equal to one can
+-- nevertheless wind twice.
+#guard match Fan.validate #[(1, 0), (-2, 1), (-1, 0), (0, -1), (1, 1), (-2, -1)] with
+  | .error .badWinding => true
+  | _ => false
+
+#guard match Fan.validate #[(0, 0), (0, 1), (-1, -1)] with
+  | .error .nonprimitiveRay => true
+  | _ => false
+
+-- One self-loop has two endpoints on vertex zero. The next step starts
+-- from vertex one in the two-edge cycle.
+#guard match Boundary.History.validate 1 #[0, 1] with
+  | .error _ => false
+  | .ok ⟨cycle, history⟩ =>
+    cycle.vertices.map Boundary.Vertex.weight == [1, 2, 3] &&
+      decide (history.reverseInsertions = [⟨1, 0, 2⟩, ⟨0, 0, 1⟩])
+
+#guard match Boundary.History.validate 2 #[1] with
+  | .ok ⟨_, history⟩ => decide (history.reverseInsertions = [⟨1, 0, 2⟩])
+  | .error _ => false
+
+#guard match Boundary.History.validate 1 #[1] with
+  | .error (.badEdge 1) => true
+  | _ => false
+
+#guard match { planePresentation with finalCycleMap := #[1, 2, 0] }.validateShape with
+  | .ok p => (List.finRange p.cycle.vertices.length).map
+      (fun i => (p.rayOfVertex i).val) == [1, 2, 0]
+  | .error _ => false
+
+#guard match { planePresentation with finalCycleMap := #[0, 2, 1] }.validateShape with
+  | .error .noncyclicMap => true
+  | _ => false
+
+#guard match { planePresentation with labels := #[3] }.validateShape with
+  | .error .labelOutOfRange => true
+  | _ => false
+
+-- The two retained rays of the square fan have the hyperbolic Gram matrix.
+#guard match Fan.validate #[(1, 0), (0, 1), (-1, 0), (0, -1)] with
+  | .error _ => false
+  | .ok f =>
+    let retained : List f.RemainingRay := (List.finRange f.rays.size).filterMap
+      (fun i => if h : 2 ≤ i.val then some ⟨i, h⟩ else none)
+    match retained with
+    | [i, j] =>
+      f.gram 0 (.inl i) (.inl i) == 0 && f.gram 0 (.inl j) (.inl j) == 0 &&
+        f.gram 0 (.inl i) (.inl j) == 1 && f.gram 0 (.inl j) (.inl i) == 1
+    | _ => false
+
+-- On the plane all three toric boundary classes reduce to the same line
+-- class. The nine interior labels have the negative unit Gram matrix.
+#guard match planePresentation.validateShape with
+  | .error _ => false
+  | .ok p => Id.run do
+    let r := p.labels.size
+    let retained : List p.fan.RemainingRay := (List.finRange p.fan.rays.size).filterMap
+      (fun j => if h : 2 ≤ j.val then some ⟨j, h⟩ else none)
+    if retained.length != 1 then return false
+    for i in List.finRange p.fan.rays.size do
+      for j in retained do
+        if p.fan.toricBoundary r i (.inl j) != 1 then return false
+        if p.fan.gram r (.inl j) (.inl j) != 1 then return false
+        if p.canonicalClass (.inl j) != -3 then return false
+      for j in List.finRange r do
+        if p.boundaryClass i (.inr j) != (if p.labels[j] = i then -1 else 0) then return false
+    for i in List.finRange r do
+      for j in List.finRange r do
+        if p.fan.gram r (.inr i) (.inr j) != (if i = j then -1 else 0) then
+          return false
+      if p.canonicalClass (.inr i) != 1 then return false
+    return true

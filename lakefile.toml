@@ -1,0 +1,23 @@
+name = "ClusterFactorization"
+defaultTargets = ["ClusterFactorization"]
+testDriver = "InputTests"
+
+[[require]]
+name = "TauCeti"
+git = "https://github.com/TauCetiProject/TauCeti"
+rev = "3997526cddaa3108eb0ff76655db94f82aeb96cc"
+
+[[lean_lib]]
+name = "ClusterFactorization"
+
+[[lean_lib]]
+name = "DependencySmoke"
+roots = ["scripts.DependencySmoke"]
+
+[[lean_lib]]
+name = "InputTests"
+roots = ["Tests.Input"]
+
+[[lean_exe]]
+name = "check-imports"
+root = "scripts.CheckImports"
