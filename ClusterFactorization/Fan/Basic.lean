@@ -23,6 +23,18 @@ namespace ClusterFactorization
 /-- The matrix determinant with the two rays as columns, in the fixed orientation. -/
 abbrev rayDet (u v : ℤ × ℤ) : ℤ := (!![u.1, v.1; u.2, v.2]).det
 
+/-- The ray determinant is additive in its first ray. -/
+theorem rayDet_add_left (u v w : ℤ × ℤ) :
+    rayDet (u + v) w = rayDet u w + rayDet v w := by
+  simp only [rayDet, Matrix.det_fin_two_of, Prod.fst_add, Prod.snd_add]
+  ring
+
+/-- The ray determinant is additive in its second ray. -/
+theorem rayDet_add_right (u v w : ℤ × ℤ) :
+    rayDet u (v + w) = rayDet u v + rayDet u w := by
+  simp only [rayDet, Matrix.det_fin_two_of, Prod.fst_add, Prod.snd_add]
+  ring
+
 /-- The finite local conditions and the single winding condition on a ray cycle. -/
 structure IsSmoothCycle (rays : Array (ℤ × ℤ)) : Prop where
   three_le : 3 ≤ rays.size
@@ -39,6 +51,14 @@ structure Fan where
   smoothCycle : IsSmoothCycle rays
 
 namespace Fan
+
+/-- The regularity determinant prevents a ray from succeeding itself. -/
+theorem finRotate_ne_self (f : Fan) (j : Fin f.rays.size) : finRotate _ j ≠ j := by
+  intro hj
+  have h := f.smoothCycle.det_succ j
+  simp only [hj, rayDet, Matrix.det_fin_two_of] at h
+  ring_nf at h
+  norm_num at h
 
 /-- The first failed condition when validating a ray cycle. -/
 inductive InputError

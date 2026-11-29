@@ -92,6 +92,21 @@ public def ClusterFactorization.Tests.checkInputs : Except String Unit := do
             firstBack.rays == f.rays && lastBack.rays == f.rays
         | _, _ => false
 
+  check "Auxiliary star coordinates at the first and closing edges" <|
+    match Fan.validate #[(1, 0), (0, 1), (-1, 0), (0, -1)] with
+      | .error _ => false
+      | .ok f =>
+        let coeffs (g : Fan) (x : g.Coordinates 0) := (List.finRange g.rays.size).filterMap
+          (fun i => if h : 2 ≤ i.val then some (x (.inl ⟨i, h⟩)) else none)
+        let run (j : Fin f.rays.size) (expected : List ℤ) :=
+          let e := f.starCoordinatesEquiv j 0
+          let old := f.toricBoundary 0 f.first
+          let refined := e (old, 3)
+          let recovered := e.symm refined
+          coeffs (f.starSubdivide j) refined == expected &&
+            coeffs f recovered.1 == coeffs f old && recovered.2 == 3
+        run f.first [-3, 1, 3] && run ((finRotate f.rays.size).symm f.first) [1, 0, 3]
+
   -- The two retained rays of the square fan have the hyperbolic Gram matrix.
   check "Hyperbolic Gram matrix on the square" <|
     match Fan.validate #[(1, 0), (0, 1), (-1, 0), (0, -1)] with

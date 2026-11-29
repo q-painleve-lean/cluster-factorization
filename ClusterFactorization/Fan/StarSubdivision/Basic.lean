@@ -174,11 +174,11 @@ theorem starSubdivide_size (f : Fan) (j : Fin f.rays.size) :
   rw [f.starSubdivide_rays j, Array.size_ofFn]
 
 /-- The position of an old ray after subdividing the edge at `j`. -/
-def starSubdivideLift (f : Fan) (j k : Fin f.rays.size) : Fin (f.starSubdivide j).rays.size :=
+@[expose] def starSubdivideLift (f : Fan) (j k : Fin f.rays.size) : Fin (f.starSubdivide j).rays.size :=
   finCongr (f.starSubdivide_size j).symm (j.succ.succAbove k)
 
 /-- The position of the new ray in the subdivided cycle. -/
-def starSubdivideInserted (f : Fan) (j : Fin f.rays.size) : Fin (f.starSubdivide j).rays.size :=
+@[expose] def starSubdivideInserted (f : Fan) (j : Fin f.rays.size) : Fin (f.starSubdivide j).rays.size :=
   finCongr (f.starSubdivide_size j).symm j.succ
 
 private theorem starSubdivide_get (f : Fan) (j : Fin f.rays.size)
@@ -212,6 +212,35 @@ theorem starSubdivide_succ_edge (f : Fan) (j : Fin f.rays.size) :
 theorem starSubdivide_succ_inserted (f : Fan) (j : Fin f.rays.size) :
     finRotate _ (f.starSubdivideInserted j) = f.starSubdivideLift j (finRotate _ j) := by
   simp only [starSubdivideInserted, starSubdivideLift, ← finCongr_rotate, rotate_pivot]
+
+/-- Lifting ray positions is injective. -/
+theorem starSubdivideLift_injective (f : Fan) (j : Fin f.rays.size) :
+    Function.Injective (f.starSubdivideLift j) :=
+  (finCongr (f.starSubdivide_size j).symm).injective.comp Fin.succAbove_right_injective
+
+/-- An old ray position stays distinct from the inserted ray. -/
+theorem starSubdivideLift_ne_inserted (f : Fan) (j k : Fin f.rays.size) :
+    f.starSubdivideLift j k ≠ f.starSubdivideInserted j :=
+  (finCongr (f.starSubdivide_size j).symm).injective.ne (Fin.succAbove_ne _ _)
+
+/-- The inserted ray follows the lifted first endpoint. -/
+theorem starSubdivide_pred_inserted (f : Fan) (j : Fin f.rays.size) :
+    (finRotate _).symm (f.starSubdivideInserted j) = f.starSubdivideLift j j :=
+  (Equiv.symm_apply_eq _).mpr (f.starSubdivide_succ_edge j).symm
+
+/-- The lifted second endpoint follows the inserted ray. -/
+theorem starSubdivide_pred_edge (f : Fan) (j : Fin f.rays.size) :
+    (finRotate _).symm (f.starSubdivideLift j (finRotate _ j)) = f.starSubdivideInserted j :=
+  (Equiv.symm_apply_eq _).mpr (f.starSubdivide_succ_inserted j).symm
+
+/-- An edge away from the inserted ray retains its predecessor. -/
+theorem starSubdivide_pred_lift (f : Fan) (j k : Fin f.rays.size) (h : k ≠ finRotate _ j) :
+    (finRotate _).symm (f.starSubdivideLift j k) =
+      f.starSubdivideLift j ((finRotate _).symm k) := by
+  have hprev : (finRotate _).symm k ≠ j := fun hprev =>
+    h ((Equiv.symm_apply_eq _).mp hprev)
+  apply (Equiv.symm_apply_eq _).mpr
+  rw [f.starSubdivide_succ_lift j _ hprev, Equiv.apply_symm_apply]
 
 /-- A position in the new cycle is the inserted position or lifts an old position. -/
 theorem starSubdivide_eq_inserted_or_lift (f : Fan) (j : Fin f.rays.size)
@@ -289,14 +318,12 @@ theorem unstarSubdivide_starSubdivide (f : Fan) (j : Fin f.rays.size) :
     (f.starSubdivide j).unstarSubdivide (finCongr (f.starSubdivide_size j).symm j.succ) = .ok f := by
   let g := f.starSubdivide j
   change g.unstarSubdivide (f.starSubdivideInserted j) = .ok f
-  have hprev : (finRotate _).symm (f.starSubdivideInserted j) = f.starSubdivideLift j j :=
-    (Equiv.symm_apply_eq _).mpr (f.starSubdivide_succ_edge j).symm
   have hsum : g.rays[f.starSubdivideInserted j] =
       g.rays[(finRotate _).symm (f.starSubdivideInserted j)] +
       g.rays[finRotate _ (f.starSubdivideInserted j)] := by
     dsimp only [g]
-    simp only [hprev, f.starSubdivide_succ_inserted j, f.starSubdivide_get_inserted j,
-      f.starSubdivide_get_lift]
+    simp only [f.starSubdivide_pred_inserted j, f.starSubdivide_succ_inserted j,
+      f.starSubdivide_get_inserted j, f.starSubdivide_get_lift]
   have herase : g.rays.eraseIdx (f.starSubdivideInserted j).val = f.rays := f.starSubdivide_erase j
   unfold unstarSubdivide
   dsimp only

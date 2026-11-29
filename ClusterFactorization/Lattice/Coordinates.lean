@@ -133,6 +133,20 @@ theorem ker_reduce (f : Fan) (r : ℕ) :
         rayDet, Matrix.det_fin_two_of, Pi.zero_apply]
       linear_combination -(m.1 * f.rays[j.val].1 + m.2 * f.rays[j.val].2) * hdet
 
+/-- Canonical expansion after reduction differs from the input by a character relation. -/
+theorem exists_character_of_expand_reduce_sub (f : Fan) (r : ℕ) (x : f.Generators r) :
+    ∃ m, f.expand r (f.reduce r x) - x = f.characterRelations r m := by
+  have hker : f.expand r (f.reduce r x) - x ∈ (f.reduce r).ker := by
+    rw [LinearMap.mem_ker, map_sub, f.reduce_expand, sub_self]
+  rw [f.ker_reduce, LinearMap.mem_range] at hker
+  exact hker.imp fun _ h => h.symm
+
+/-- Every character relation reduces to zero. -/
+theorem reduce_character (f : Fan) (r : ℕ) (m : ℤ × ℤ) :
+    f.reduce r (f.characterRelations r m) = 0 := by
+  rw [← LinearMap.mem_ker, f.ker_reduce]
+  exact LinearMap.mem_range_self _ _
+
 /-- The free generator module modulo the two character relations. -/
 abbrev AuxiliaryQuotient (f : Fan) (r : ℕ) :=
   f.Generators r ⧸ (f.characterRelations r).range
@@ -151,6 +165,11 @@ noncomputable def quotientEquiv (f : Fan) (r : ℕ) :
 /-- The coordinates of a toric boundary generator. -/
 def toricBoundary (f : Fan) (r : ℕ) (i : Fin f.rays.size) : f.Coordinates r :=
   f.reduce r (Pi.single (.inl i) 1)
+
+/-- A boundary class is the reduction of its unit coefficient vector. -/
+theorem toricBoundary_eq_reduce (f : Fan) (r : ℕ) (i : Fin f.rays.size) :
+    f.toricBoundary r i = f.reduce r (Pi.single (.inl i) 1) := by
+  rfl
 
 end Fan
 
