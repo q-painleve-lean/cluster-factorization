@@ -126,15 +126,18 @@ private theorem rotate_strictMono {α : Type*} [Preorder α] {n : ℕ} (g : Fin 
       rfl
     simpa only [heq] using h i.castSucc (Nat.succ_lt_succ i.isLt)
 
-/-- Rotating the integer ray list to start just after its winding cut makes
-the direction keys strictly increasing in ordinary array order. -/
-theorem exists_strictMono_direction (f : Fan) (𝕜 : Type*)
+/-- A sequence with adjacent determinant one and a single winding can be
+rotated at its cut to put the direction keys in strict order. -/
+theorem exists_strictMono_direction_of_det_winding (rays : Array (ℤ × ℤ))
+    (det : ∀ j : Fin rays.size, rayDet rays[j] rays[finRotate _ j] = 1)
+    (winding : (Finset.univ.filter fun j : Fin rays.size =>
+      rays[j].2 < 0 ∧ 0 ≤ rays[finRotate _ j].2).card = 1) (𝕜 : Type*)
     [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜] :
-    ∃ cut : Fin f.rays.size,
-      StrictMono (fun i : Fin f.rays.size =>
-        let u := f.rays[finCycle (finRotate _ cut) i]
+    ∃ cut : Fin rays.size,
+      StrictMono (fun i : Fin rays.size =>
+        let u := rays[finCycle (finRotate _ cut) i]
         directionKey ((u.1 : 𝕜), (u.2 : 𝕜))) := by
-  obtain ⟨cut, _, unique⟩ := f.existsUnique_windingCut
+  obtain ⟨cut, _, unique⟩ := Finset.card_eq_one_iff_existsUnique.mp winding
   refine ⟨cut, rotate_strictMono _ fun i hi => ?_⟩
   have := cut.neZero
   let j := finCycle (finRotate _ cut) i
@@ -148,21 +151,61 @@ theorem exists_strictMono_direction (f : Fan) (𝕜 : Type*)
     simp [Fin.add_def, Nat.mod_eq_of_lt hi] at hval
   have hnext : finCycle (finRotate _ cut) (finRotate _ i) = finRotate _ j := by
     simp [j, add_right_comm]
-  have hd := f.smoothCycle.det_succ j
+  have hd := det j
   simp only [rayDet, Matrix.det_fin_two_of] at hd
-  let key (k : Fin f.rays.size) := directionKey ((f.rays[k].1 : 𝕜), (f.rays[k].2 : 𝕜))
+  let key (k : Fin rays.size) := directionKey ((rays[k].1 : 𝕜), (rays[k].2 : 𝕜))
   change key j < key (finCycle (finRotate _ cut) (finRotate _ i))
   rw [hnext]
   apply (directionKey_lt_iff _ _ ?_).2
   · intro h
-    change (f.rays[j].2 : 𝕜) < 0 ∧ 0 ≤ (f.rays[finRotate _ j].2 : 𝕜) at h
-    apply hj (unique j ⟨?_, ?_⟩)
+    change (rays[j].2 : 𝕜) < 0 ∧ 0 ≤ (rays[finRotate _ j].2 : 𝕜) at h
+    apply hj (unique j (Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_, ?_⟩))
     · exact_mod_cast h.1
     · exact_mod_cast h.2
-  · change (0 : 𝕜) < (f.rays[j].1 : 𝕜) * (f.rays[finRotate _ j].2 : 𝕜) -
-      (f.rays[j].2 : 𝕜) * (f.rays[finRotate _ j].1 : 𝕜)
-    exact_mod_cast (show 0 < f.rays[j].1 * f.rays[finRotate _ j].2 -
-      f.rays[j].2 * f.rays[finRotate _ j].1 by linarith only [hd])
+  · change (0 : 𝕜) < (rays[j].1 : 𝕜) * (rays[finRotate _ j].2 : 𝕜) -
+      (rays[j].2 : 𝕜) * (rays[finRotate _ j].1 : 𝕜)
+    exact_mod_cast (show 0 < rays[j].1 * rays[finRotate _ j].2 -
+      rays[j].2 * rays[finRotate _ j].1 by linarith only [hd])
+
+/-- Rotating the integer ray list to start just after its winding cut makes
+the direction keys strictly increasing in ordinary array order. -/
+theorem exists_strictMono_direction (f : Fan) (𝕜 : Type*)
+    [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜] :
+    ∃ cut : Fin f.rays.size,
+      StrictMono (fun i : Fin f.rays.size =>
+        let u := f.rays[finCycle (finRotate _ cut) i]
+        directionKey ((u.1 : 𝕜), (u.2 : 𝕜))) :=
+  exists_strictMono_direction_of_det_winding f.rays f.smoothCycle.det_succ f.smoothCycle.winding 𝕜
+
+/-- Adjacent determinant one forces primitivity, and a single winding forces distinct rays. -/
+theorem isSmoothCycle_of_det_winding (rays : Array (ℤ × ℤ)) (size : 3 ≤ rays.size)
+    (det : ∀ j : Fin rays.size, rayDet rays[j] rays[finRotate _ j] = 1)
+    (winding : (Finset.univ.filter fun j : Fin rays.size =>
+      rays[j].2 < 0 ∧ 0 ≤ rays[finRotate _ j].2).card = 1) : IsSmoothCycle rays := by
+  refine ⟨size, ?_, ?_, det, winding⟩
+  · intro j
+    let u := rays[j]
+    let v := rays[finRotate rays.size j]
+    have hd := det j
+    change rayDet u v = 1 at hd
+    simp only [rayDet, Matrix.det_fin_two_of] at hd
+    apply Nat.dvd_one.mp
+    apply Int.natCast_dvd_natCast.mp
+    change (u.1.gcd u.2 : ℤ) ∣ (1 : ℤ)
+    rw [← hd]
+    exact dvd_sub (dvd_mul_of_dvd_left (Int.gcd_dvd_left ..) _)
+      (dvd_mul_of_dvd_right (Int.gcd_dvd_right ..) _)
+  · obtain ⟨cut, sorted⟩ := exists_strictMono_direction_of_det_winding rays det winding ℚ
+    let e := finCycle (finRotate _ cut)
+    let key (k : Fin rays.size) := directionKey ((rays[k].1 : ℚ), (rays[k].2 : ℚ))
+    apply List.nodup_iff_injective_get.mpr
+    intro i j h
+    change rays[(i : Fin rays.size)] = rays[(j : Fin rays.size)] at h
+    apply e.symm.injective
+    apply sorted.injective
+    change key (e (e.symm i)) = key (e (e.symm j))
+    rw [e.apply_symm_apply, e.apply_symm_apply]
+    simp only [key, h]
 
 /-- Strict order along the rotated cycle leaves no ray in the interior of
 any interval between successive rays, excluding the winding cut itself. -/
