@@ -23,14 +23,13 @@ open TauCeti.Toric
 
 namespace ClusterFactorization.Fan
 
-private def closedCyclicInterval {α : Type*} [LinearOrder α] (a b x : α) : Prop :=
-  if a < b then a ≤ x ∧ x ≤ b else a ≤ x ∨ x ≤ b
+attribute [local instance] LinearOrder.toCircularOrder
 
 private theorem covers_direction_keys {α : Type*} [LinearOrder α] {n : ℕ} [NeZero n]
     (g : Fin n → α) (ordered : StrictMono g) (t : α) :
-    ∃ i, closedCyclicInterval (g i) (g (finRotate n i)) t := by
+    ∃ i, t ∈ Set.cIcc (g i) (g (finRotate n i)) := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (NeZero.ne n)
-  have hwrap : ¬ g (Fin.last n) < g 0 := not_lt_of_ge (ordered.monotone (Fin.zero_le _))
+  have hwrap : g 0 ≤ g (Fin.last n) := ordered.monotone (Fin.zero_le _)
   by_cases hz : g 0 ≤ t
   · let s := Finset.univ.filter fun i : Fin (n + 1) => g i ≤ t
     have hs : s.Nonempty := ⟨0, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hz⟩⟩
@@ -38,22 +37,22 @@ private theorem covers_direction_keys {α : Type*} [LinearOrder α] {n : ℕ} [N
     have hi : g i ≤ t := (Finset.mem_filter.mp (s.max'_mem hs)).2
     refine ⟨i, ?_⟩
     by_cases hlast : i = Fin.last n
-    · rw [hlast, finRotate_last, closedCyclicInterval, ite_eq_right hwrap] at ⊢
-      exact .inl (hlast ▸ hi)
+    · rw [hlast, finRotate_last, Set.mem_cIcc, btw_iff]
+      exact .inr (.inr ⟨hwrap, hlast ▸ hi⟩)
     · have hsuc : i < finRotate (n + 1) i := (lt_finRotate_iff_ne_last i).mpr hlast
-      rw [closedCyclicInterval, ite_eq_left (ordered hsuc)]
-      refine ⟨hi, le_of_not_gt fun hgt => ?_⟩
+      rw [Set.mem_cIcc, btw_iff]
+      refine .inl ⟨hi, le_of_not_gt fun hgt => ?_⟩
       have hj : finRotate (n + 1) i ∈ s := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hgt.le⟩
       exact (not_le_of_gt hsuc) (s.le_max' _ hj)
   · exact ⟨Fin.last n, by
-      rw [finRotate_last, closedCyclicInterval, ite_eq_right hwrap]
-      exact .inr (le_of_not_ge hz)⟩
+      rw [finRotate_last, Set.mem_cIcc, btw_iff]
+      exact .inr (.inl ⟨le_of_not_ge hz, hwrap⟩)⟩
 
 private theorem not_mem_two_direction_intervals {α : Type*} [LinearOrder α] {n : ℕ} [NeZero n]
     (g : Fin n → α) (ordered : StrictMono g) (t : α) {i j : Fin n}
     (hij : i < j) (hnext : finRotate n i ≠ j) (hprev : finRotate n j ≠ i)
-    (hi : closedCyclicInterval (g i) (g (finRotate n i)) t)
-    (hj : closedCyclicInterval (g j) (g (finRotate n j)) t) : False := by
+    (hi : t ∈ Set.cIcc (g i) (g (finRotate n i)))
+    (hj : t ∈ Set.cIcc (g j) (g (finRotate n j))) : False := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (NeZero.ne n)
   have hin : i ≠ Fin.last n := Fin.lt_last_iff_ne_last.mp (hij.trans_le j.le_last)
   have hsi : i < finRotate (n + 1) i := (lt_finRotate_iff_ne_last i).mpr hin
@@ -63,33 +62,33 @@ private theorem not_mem_two_direction_intervals {α : Type*} [LinearOrder α] {n
     rw [Fin.lt_def, coe_finRotate_of_ne_last hin]
     have : i.val < j.val := hij
     omega
-  rw [closedCyclicInterval, ite_eq_left (ordered hsi)] at hi
+  have hi' : g i ≤ t ∧ t ≤ g (finRotate (n + 1) i) := by
+    simpa only [Set.mem_cIcc, btw_iff, (ordered hsi).not_ge, and_false, false_and, or_false] using hi
   by_cases hlast : j = Fin.last n
   · subst j
     rw [finRotate_last] at hprev hj
-    have hwrap := not_lt_of_ge (ordered.monotone (Fin.zero_le (Fin.last n)))
-    rw [closedCyclicInterval, ite_eq_right hwrap] at hj
-    rcases hj with hj | hj
-    · exact (ordered hsij).not_ge (hj.trans hi.2)
+    rw [Set.mem_cIcc, btw_iff] at hj
+    rcases hj with hj | hj | hj
+    · exact (ordered hsij).not_ge (hj.1.trans hi'.2)
     · have hz : (0 : Fin (n + 1)) < i := Fin.pos_iff_ne_zero.mpr hprev.symm
-      exact (ordered hz).not_ge (hi.1.trans hj)
+      exact (ordered hz).not_ge (hi'.1.trans hj.1)
+    · exact (ordered hsij).not_ge (hj.2.trans hi'.2)
   · have hsj : j < finRotate (n + 1) j := (lt_finRotate_iff_ne_last j).mpr hlast
-    rw [closedCyclicInterval, ite_eq_left (ordered hsj)] at hj
-    exact (ordered hsij).not_ge (hj.1.trans hi.2)
+    have hj' : g j ≤ t ∧ t ≤ g (finRotate (n + 1) j) := by
+      simpa only [Set.mem_cIcc, btw_iff, (ordered hsj).not_ge, and_false, false_and, or_false] using hj
+    exact (ordered hsij).not_ge (hj'.1.trans hi'.2)
 
 private noncomputable def direction (f : Fan) (i : Fin f.rays.size) :=
   directionKey (f.realRay i 0, f.realRay i 1)
 
 private theorem mem_adjacentCone_iff_interval (f : Fan) (i : Fin f.rays.size)
     (x : Fin 2 → ℝ) (hx : x ≠ 0) : x ∈ f.adjacentCone i ↔
-    closedCyclicInterval (f.direction i) (f.direction (finRotate _ i))
-      (directionKey (x 0, x 1)) := by
+    directionKey (x 0, x 1) ∈ Set.cIcc (f.direction i) (f.direction (finRotate _ i)) := by
   let u := f.realRay i
   let v := f.realRay (finRotate _ i)
   have hdiv : 0 < u 0 * v 1 - u 1 * v 0 := (f.realDet_adjacent i).symm ▸ zero_lt_one
-  change x ∈ f.adjacentCone i ↔ closedCyclicInterval (directionKey (u 0, u 1))
-    (directionKey (v 0, v 1)) (directionKey (x 0, x 1))
-  rw [closedCyclicInterval, ← inDirectionInterval_iff (u 0, u 1) (v 0, v 1) (x 0, x 1) hdiv]
+  change x ∈ f.adjacentCone i ↔ directionKey (x 0, x 1) ∈
+    Set.cIcc (directionKey (u 0, u 1)) (directionKey (v 0, v 1))
   constructor
   · intro hm
     obtain ⟨a, b, ha, hb, heq⟩ := (f.mem_adjacentCone_iff_exists i x).mp hm
@@ -153,12 +152,12 @@ theorem adjacentCone_inf_eq_bot (f : Fan) {i j : Fin f.rays.size}
     rw [← haa, ← hbb, ← eSucc, h])
   have hb' : finRotate _ b ≠ a := fun h => hprev (by
     rw [← haa, ← hbb, ← eSucc, h])
-  have ha : closedCyclicInterval (f.direction (e a)) (f.direction (e (finRotate _ a)))
-      (directionKey (x 0, x 1)) := by
+  have ha : directionKey (x 0, x 1) ∈
+      Set.cIcc (f.direction (e a)) (f.direction (e (finRotate _ a))) := by
     rw [eSucc, haa, ← f.mem_adjacentCone_iff_interval i x hx]
     exact hpair.1
-  have hb : closedCyclicInterval (f.direction (e b)) (f.direction (e (finRotate _ b)))
-      (directionKey (x 0, x 1)) := by
+  have hb : directionKey (x 0, x 1) ∈
+      Set.cIcc (f.direction (e b)) (f.direction (e (finRotate _ b))) := by
     rw [eSucc, hbb, ← f.mem_adjacentCone_iff_interval j x hx]
     exact hpair.2
   rcases lt_or_gt_of_ne hab with h | h

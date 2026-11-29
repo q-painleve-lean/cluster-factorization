@@ -7,6 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Fan.Winding
+public import Mathlib.Order.Circular
 import Mathlib.Algebra.Order.Field.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -17,15 +18,9 @@ public section
 
 namespace ClusterFactorization.Fan
 
-variable {𝕜 : Type*} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜]
+attribute [local instance] LinearOrder.toCircularOrder
 
-/-- A key in the positively oriented closed interval from `u` to `v`. The
-interval may cross the cut at the positive horizontal ray. -/
-def InDirectionInterval (u v x : 𝕜 × 𝕜) : Prop :=
-  if u.2 < 0 ∧ 0 ≤ v.2 then
-    directionKey u ≤ directionKey x ∨ directionKey x ≤ directionKey v
-  else
-    directionKey u ≤ directionKey x ∧ directionKey x ≤ directionKey v
+variable {𝕜 : Type*} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜]
 
 private abbrev signedArea (u v : 𝕜 × 𝕜) := u.1 * v.2 - u.2 * v.1
 
@@ -35,23 +30,26 @@ private theorem area_combination_y (u v x : 𝕜 × 𝕜) :
   dsimp [signedArea]
   ring
 
-/-- For positively oriented endpoints the direction keys determine whether the interval wraps. -/
-theorem inDirectionInterval_iff (u v x : 𝕜 × 𝕜) (h : 0 < u.1 * v.2 - u.2 * v.1) :
-    InDirectionInterval u v x ↔
-      if directionKey u < directionKey v then
-        directionKey u ≤ directionKey x ∧ directionKey x ≤ directionKey v
-      else directionKey u ≤ directionKey x ∨ directionKey x ≤ directionKey v := by
-  unfold InDirectionInterval
+private theorem mem_directionInterval_iff_cut (u v x : 𝕜 × 𝕜) (h : 0 < signedArea u v) :
+    directionKey x ∈ Set.cIcc (directionKey u) (directionKey v) ↔
+      if u.2 < 0 ∧ 0 ≤ v.2 then
+        directionKey u ≤ directionKey x ∨ directionKey x ≤ directionKey v
+      else directionKey u ≤ directionKey x ∧ directionKey x ≤ directionKey v := by
+  rw [Set.mem_cIcc, btw_iff]
   by_cases cut : u.2 < 0 ∧ 0 ≤ v.2
-  · rw [ite_eq_left cut, ite_eq_right fun hlt => (directionKey_lt_iff u v h).mp hlt cut]
-  · rw [ite_eq_right cut, ite_eq_left ((directionKey_lt_iff u v h).mpr cut)]
+  · have hle : directionKey v ≤ directionKey u :=
+      le_of_not_gt fun hlt => (directionKey_lt_iff u v h).mp hlt cut
+    simp only [ite_eq_left cut, hle, and_true, true_and]
+    tauto
+  · simp [cut, ((directionKey_lt_iff u v h).mpr cut).not_ge]
 
 private theorem interval_of_positive_areas (u v x : 𝕜 × 𝕜) (huv : 0 < signedArea u v)
-    (hux : 0 < signedArea u x) (hxv : 0 < signedArea x v) : InDirectionInterval u v x := by
+    (hux : 0 < signedArea u x) (hxv : 0 < signedArea x v) :
+    directionKey x ∈ Set.cIcc (directionKey u) (directionKey v) := by
   have before := directionKey_lt_iff u x hux
   have after := directionKey_lt_iff x v hxv
   have hy := area_combination_y u v x
-  unfold InDirectionInterval
+  rw [mem_directionInterval_iff_cut u v x huv]
   by_cases cut : u.2 < 0 ∧ 0 ≤ v.2
   · rw [ite_eq_left cut]
     by_cases hx : x.2 < 0
@@ -77,7 +75,8 @@ private theorem interval_of_positive_areas (u v x : 𝕜 × 𝕜) (huv : 0 < sig
 a direction in the closed interval of the two generating rays. -/
 theorem inDirectionInterval_of_combination (u v : 𝕜 × 𝕜) (h : 0 < u.1 * v.2 - u.2 * v.1)
     {a b : 𝕜} (ha : 0 ≤ a) (hb : 0 ≤ b) (hne : 0 < a ∨ 0 < b) :
-    InDirectionInterval u v (a * u.1 + b * v.1, a * u.2 + b * v.2) := by
+    directionKey (a * u.1 + b * v.1, a * u.2 + b * v.2) ∈
+      Set.cIcc (directionKey u) (directionKey v) := by
   obtain hpos | rfl := ha.lt_or_eq
   · obtain hpos' | rfl := hb.lt_or_eq
     · apply interval_of_positive_areas u v _ h
@@ -87,17 +86,11 @@ theorem inDirectionInterval_of_combination (u v : 𝕜 × 𝕜) (h : 0 < u.1 * v
       · calc
           0 < a * signedArea u v := mul_pos hpos h
           _ = _ := by dsimp [signedArea]; ring
-    · simp only [zero_mul, add_zero, InDirectionInterval, directionKey_scale hpos]
-      split
-      · exact .inl le_rfl
-      · rename_i hcut
-        exact ⟨le_rfl, ((directionKey_lt_iff u v h).mpr hcut).le⟩
+    · simpa only [zero_mul, add_zero, directionKey_scale hpos] using
+        Set.left_mem_cIcc (directionKey u) (directionKey v)
   · have hpos := hne.resolve_left (lt_irrefl _)
-    simp only [zero_mul, zero_add, InDirectionInterval, directionKey_scale hpos]
-    split
-    · exact .inr le_rfl
-    · rename_i hcut
-      exact ⟨((directionKey_lt_iff u v h).mpr hcut).le, le_rfl⟩
+    simpa only [zero_mul, zero_add, directionKey_scale hpos] using
+      Set.right_mem_cIcc (directionKey u) (directionKey v)
 
 private theorem area_nonneg_of_key_le (u v : 𝕜 × 𝕜) (h : directionKey u ≤ directionKey v)
     (hs : ¬ (v.2 < 0 ∧ 0 ≤ u.2)) : 0 ≤ signedArea u v := by
@@ -134,11 +127,12 @@ private theorem left_area_nonneg (u v x : 𝕜 × 𝕜) (hd : 0 < signedArea u v
 
 /-- A direction in the closed interval has nonnegative areas with both bounding rays. -/
 theorem areas_nonneg_of_inDirectionInterval (u v x : 𝕜 × 𝕜)
-    (hd : 0 < u.1 * v.2 - u.2 * v.1) (h : InDirectionInterval u v x) :
+    (hd : 0 < u.1 * v.2 - u.2 * v.1)
+    (h : directionKey x ∈ Set.cIcc (directionKey u) (directionKey v)) :
     0 ≤ u.1 * x.2 - u.2 * x.1 ∧ 0 ≤ x.1 * v.2 - x.2 * v.1 := by
   change 0 ≤ signedArea u x ∧ 0 ≤ signedArea x v
   have y := area_combination_y u v x
-  unfold InDirectionInterval at h
+  rw [mem_directionInterval_iff_cut u v x hd] at h
   by_cases cut : u.2 < 0 ∧ 0 ≤ v.2
   · rw [ite_eq_left cut] at h
     by_cases hx : x.2 < 0
