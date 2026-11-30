@@ -86,7 +86,7 @@
 | `PresentationShape.starCoordinates_insert`、`Boundary.Coordinates.extendEquivalence` | `List.map_insertIdx` で新旧の境界の順序を比較し、`Fin.sum_univ_succAbove` で重み付き境界と標準類を輸送する。`Module.End.injective_of_surjective_fin` と `Boundary.Coordinates.project_embed` から最小格子の整数逆写像を得る。 |
 | `Boundary.History.validate_edgeIndices`、`PresentationShape.validateShape_toRaw` | `List.foldlM_append` と `Fan.validate_complete` で直列化の往復を証明する。再生時の接続点はこの一意性と `CoordinateData.eq_of_shape_eq` で同定する。 |
 | `ValidInput.comp` | `BoundaryMarking.comp_vertices` と `Matrix.toLin'_mul` で向き・巡回移動と行列積の順序を固定する。再生と同期状態の更新は同じ合成を使うため、合成は `Input` に置く。 |
-| `ValidInput.comp_assoc`、`replayChecked_append` | `BoundaryMarking.comp_vertices` と Mathlib の `Matrix.mul_assoc` で、向き・巡回移動・整数行列の合成を証明する。一辺と二辺でも向きを別に保持する。`List.foldlM_append` で独立 replay の連結に移し、`ReplayExtends` が次の語で累積作用を更新することを表す。 |
+| `StructuralInput.comp_assoc`、`replayStructural_append` | `BoundaryMarking.comp_vertices` と Mathlib の `Matrix.mul_assoc` で、向き・巡回移動・整数行列の合成を証明する。語に関する帰納法で連結の再実行に移し、`ReplayedSide` がこの補題で累積作用を更新する。 |
 | `Descent.exists_single_of_sum_one` | `TauCeti.Data.Int.SumSquares` の `TauCeti.sum_sq_eq_one_iff` を使う。符号の選択は、座標和が 1 である条件から決める。 |
 | `PresentationShape.pairedStarPullback`、`Boundary.AlignedSynchronization.pairedStar_pullback` | `LinearEquiv.prodCongr` と既存の `starSplitting` で、古い補助格子上の作用に新しい角方向の恒等写像を直和する。指定格子上では `StructuralInput.comp_pullbackEquiv` から両辺の合成を照合し、厳密境界と合わせて `Coordinates.auxiliaryMap_ext` で全補助格子の作用を一致させる。 |
 | `AlignedSynchronization.prepareRoot_pairing` | `Fan.StarPath.front` で反対射線が既存かを判定する。新設の場合は `AlignedSynchronization.pairedStar_pullback` と `PresentationShape.starSplitting_pairing` を使い、標的の基準類との交点を保つことを示す。 |
@@ -99,13 +99,13 @@
 | `PresentationShape.reorderHistoryStructural_toShape` | 同じ順序の葉から縮約された境界類の生成する部分加群が一致することを示し、`Coordinates.restrictEquivalenceOfSpan` で恒等写像を指定格子へ制限する。行列は共通の `StructuralInput.validateAuxiliaryMove_eq_ok` で検証する。 |
 | `Boundary.History.eraseNewest`、`PresentationShape.unstarSubdivide_starSubdivide`、`ValidInput.symm` | `List.eraseIdx_insertIdx_self` と `finSuccAboveEquiv` で追加直前の履歴と添字を回収する。表示側は既存の `Fan.unstarSubdivide_starSubdivide` を適用し、格子側の逆写像は `LinearEquiv.symm` と `BoundaryMarking.symm` で構成する。 |
 | `Lattice.unimodularCoordinates_complete`、`Boundary.Coordinates.restrictionMatrix_eq_some` | 既存の整数行消去と同じ変換を証明でも使う。`Int.isUnit_iff` で先頭係数の条件を得て、末尾ブロックの全射性に帰着する。補助格子の制限では `Coordinates.project_embed` と Mathlib の `Pi.basisFun`、`Matrix.mulVec_single_one` で任意階数の基底検査を証明し、既存の再実行からも同じ検査を呼ぶ。 |
-| `Move.interpret_unstarAt`、`replayChecked_star_unstar` | `Fan.starPullback_toricBoundary` と `Fan.starPullback_label` で逆細分の埋め込みを既存の星細分と比較する。その結果を通常の `UnstarResult.validatePullback` と `replayChecked_pair` に渡し、元の表示、最小格子行列、境界標識を回収する。 |
+| `Move.interpretStructural_unstarAt` | `PresentationShape.unstarSubdivide_starSubdivide` で新設射線を除去し、`PresentationShape.StructuralStarStep.validateInverse` で元の表示と逆作用を回収する。 |
 | `Move.inverseStars`、`replayStructural_inverseStars` | `List.mapM` と `List.reverse` で逆順の逆細分を生成する。一手の逆は共通の `UnstarResult.inclusion_of_star` と `StructuralInput.validateAuxiliaryMove_eq_ok` で照合する。`replayStructural_append` と `StructuralInput.symm_comp` で指定座標の逆行列と符号付き境界標識を逆順に合成する。 |
 | `PlanePreparation.wordToPreparedTarget_replay` | `replayStructural_append` と `StructuralInput.comp_assoc`、`StructuralInput.comp_symm` で、始域の操作列と終端語の作用を合成する。指定射に標的準備を合成した作用として、再実行結果全体の等号を証明する。 |
 | `ClusterFactorization.factorize` | `SourceAlignment.comp_residual`、`prepareTerminal`、標的側の逆語を `replayStructural_append` で合成する。`StructuralInput.comp_cancel_right` で準備の作用を消去し、終端と全行列、境界標識を再実行結果全体の等号で回収する。 |
 | `Boundary.History.reflect_reflect` | `Fin.rev` と既存の `validate_edgeIndices` を使い、各段階の辺番号を二度反転すると記録した履歴へ戻ることを示す。 |
 | `ValidInput.validateMarkedStep`、`Boundary.alignSource` | 向き反転と始点移動で座標検証と格子の制限を共有する。成功結果から符号付き標識を回収し、`BoundaryMarking.comp_symm` で初期整列が指定標識を打ち消すことを証明する。 |
-| `Boundary.History.Rotation.rotate_neg`、`Move.interpret_rotateBoundary_inverse` | Mathlib の `List.rotate_rotate`、`List.map_rotate` と `Fin` の減法を使い、元の始点と挿入履歴を回収する。格子作用は同じ `ValidInput.validateMarkedStep` と `LinearEquiv.apply_symm_apply` で照合する。 |
+| `Boundary.History.Rotation.rotate_neg` | Mathlib の `List.rotate_rotate`、`List.map_rotate` と `Fin` の減法を使い、元の始点と挿入履歴を回収する。 |
 | `Fan.reindexCoordinates`、`Fan.map_expand_reduce` | Mathlib の `LinearEquiv.piCongrLeft'` で自由生成元の整数係数を付け替える。`Fan.ker_reduce` から文字関係を消す線形写像が標準座標へ降りると示す。枠変更と変異はこの証明を共有する。向き反転と終端の枠・ラベル同定も同じ座標写像を利用するため、商座標を定義する `Geometry/Toric/Algebraic/Lattice/Coordinates` に置く。 |
 | `MutationResult.pullbackCandidate`、`UnstarResult.inclusion`、`Descent.chartPolynomial`、`chargeMap` | Mathlib の `Mathlib.LinearAlgebra.Pi` にある `LinearEquiv.piRing` の逆で有限生成元上の線形写像を組み立てる。各利用先で与えるのは変異の生成元像、逆細分の生成元像、局所単項式、電荷である。係数和は `LinearEquiv.piRing_symm_apply`、単位ベクトルでの評価は `LinearEquiv.piRing_apply` と逆写像の合成則を使う。 |
 | `PresentationShape.reverseOrientation_inverse` | `Boundary.History.reflect_reflect` と `Equiv.neg` で二度の反転後の履歴と射線・ラベルを回収し、文字関係を保つ係数置換の逆を `Fan.reindexCoordinates_symm_apply` で照合する。 |
