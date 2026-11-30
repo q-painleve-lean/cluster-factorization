@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Corner
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Interior
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Preparation
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.State
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.TrackedExit
 
@@ -18,6 +19,36 @@ public section
 namespace ClusterFactorization.Descent
 
 open Boundary.SynchronizedInput
+
+/-- Select a proper high center and carry the plane state to a lower ruled degree. -/
+def PlanePreparation.descend {input : StructuralInput} (s : PlanePreparation input)
+    (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (large : 1 < planeDegree _ s.source (s.synchronized.goalClass marked s.target)) :
+    { out : Σ k : ℕ, RuledPreparation input k //
+      0 < (out.2.coefficients marked).sectionCoeff ∧
+        3 * (out.2.coefficients marked).sectionCoeff <
+          2 * planeDegree _ s.source (s.synchronized.goalClass marked s.target) } := by
+  let w := s.synchronized
+  let H := w.goalClass marked s.target
+  let p := w.source.action.val.target.shape
+  let d := planeDegree p s.source H
+  let c := w.firstPlaneCenter marked valid s.source s.target large
+  cases selected : c.val with
+  | inl i =>
+    have proper : IsProperCenter p s.source (.inl i) := selected ▸ c.property.1
+    have high : d < 3 * centerMultiplicity p s.source H (.inl i) := selected ▸ c.property.2
+    let pivot := w.planeCornerPivot marked valid s.source s.target i proper high
+    let next : RuledPreparation input 1 := ⟨w, _, planeCornerFrame pivot.val.edge, pivot.val.remaining, s.target⟩
+    exact ⟨⟨1, next⟩, pivot.property⟩
+  | inr i =>
+    have proper : IsProperCenter p s.source (.inr i) := selected ▸ c.property.1
+    have high : d < 3 * centerMultiplicity p s.source H (.inr i) := selected ▸ c.property.2
+    let axis := properLabelBaseRay p s.source i proper
+    let pivot := w.planeInteriorPivot s.source s.target axis.val i axis.property.charge_eq
+    let next : RuledPreparation input 0 :=
+      ⟨pivot.synchronized, _, planePivotFrame axis.val, pivot.sourcePath, pivot.targetPath⟩
+    exact ⟨⟨0, next⟩, w.planeInteriorPivot_decreases marked s.source s.target axis.val i
+      axis.property.charge_eq large high⟩
 
 /-- The two kinds of marked source used during descent. -/
 inductive DescentState
@@ -142,13 +173,13 @@ def PlaneState.descend (s : PlaneState) (large : 1 < s.degree) : DescentStep (.p
     have charge := axis.property.charge_eq
     let pivot := w.planeInteriorPivot s.source s.target axis.val i charge
     let next := RuledState.ofPullback pivot.synchronized (planePivotFrame axis.val)
-      pivot.sourcePath.val pivot.prepared.targetPath
+      pivot.pivot.sourcePath.val pivot.prepared.targetPath
     have deg := RuledState.ofPullback_degrees pivot.synchronized (planePivotFrame axis.val)
-      pivot.sourcePath.val pivot.prepared.targetPath
+      pivot.pivot.sourcePath.val pivot.prepared.targetPath
     have bound := w.planeInteriorPivot_decreases s.source s.target axis.val i charge large high
     have out : 3 * next.coefficients.sectionCoeff < 2 * s.degree := by
       change 3 * (RuledState.ofPullback pivot.synchronized (planePivotFrame axis.val)
-        pivot.sourcePath.val pivot.prepared.targetPath).coefficients.sectionCoeff < 2 * s.degree
+        pivot.pivot.sourcePath.val pivot.prepared.targetPath).coefficients.sectionCoeff < 2 * s.degree
       rw [deg.1]
       exact bound.2
     exact DescentStep.ofDegree (.ruled next) pivot.sourceWord pivot.prepared.targetWord pivot.advances out

@@ -265,22 +265,22 @@ private def pivotAtWithOppositeCenter (s : RuledState 0)
   let h := w.goalClass s.target
   cases c with
   | inr i =>
-    let pivot := w.ruledInteriorPivot side s.marking s.source i hit.charge_eq
+    let pivot := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i hit.charge_eq
     let f := pivot.sheared.marking
     let path := (pivot.sourcePath s.source).val
-    let next := ofPullback pivot.synchronized f path s.target
+    let next := ofPullback (w.mutateSource pivot.mutation.auxiliaryPullback) f path s.target
     let c' := pivot.retainedCenterIndex s.source d
-    let d' := ofPullback_centerIndex pivot.synchronized f path s.target c'
+    let d' := ofPullback_centerIndex (w.mutateSource pivot.mutation.auxiliaryPullback) f path s.target c'
     have distinct := oppositeSections_distinct s.marking s.source (.inr i) d proper hit otherHit
-    have a := pivot.retainedCenterData s.source s.target 2 d otherProper otherHit distinct.symm
-    have b := ofPullback_centerData pivot.synchronized f path s.target c' 2
-    refine ⟨⟨next, [pivot.move], [], centerMultiplicity p s.source h (.inr i)⟩,
+    have a := pivot.retainedCenterData s.source h 2 d otherProper otherHit distinct.symm
+    have b := ofPullback_centerData (w.mutateSource pivot.mutation.auxiliaryPullback) f path s.target c' 2
+    refine ⟨⟨next, [.mutate i.val], [], centerMultiplicity p s.source h (.inr i)⟩,
       d', (s.pivotAt_inr side i proper hit).symm, b.1.2 a.1, b.2.1.2 a.2.1, ?_⟩
-    have eq : w.sourceMutationPullback pivot.certificate
+    have eq : w.sourceMutationPullback pivot.mutation.auxiliaryPullback
         (planePathClass w.targetSide.target.shape s.target 1 (fun _ => 0) (fun _ => 0)) =
-        pivot.goalClass s.target := by
+        pivot.goalClass (w.goalClass s.target) := by
       simp only [Boundary.SynchronizedInput.sourceMutationPullback_apply, Boundary.SynchronizedInput.goalClass,
-        Boundary.SynchronizedInput.RuledInteriorPivot.goalClass]
+        RuledInteriorMutation.goalClass]
     have wb := b.2.2
     dsimp only at wb a
     rw [eq] at wb

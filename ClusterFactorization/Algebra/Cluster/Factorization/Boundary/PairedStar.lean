@@ -425,6 +425,29 @@ theorem prepareRoot_retainedCorners {sourceBase targetBase : Fan}
       simp only [zero_mul, sub_zero]
       rfl
 
+set_option backward.isDefEq.respectTransparency false in
+private theorem rootCoordinates_at_intact {p : PresentationShape} {base : Fan} (root : Fin base.rays.size)
+    (source : Fan.StarPath base p.fan) (position : Fin p.fan.rays.size)
+    (rest : Fan.StarPath (base.starSubdivide root) (p.fan.starSubdivide position))
+    (x : ∀ r, base.Coordinates r) (coeff : ℤ)
+    (pullback : ∀ r, rest.pullback r (base.starCoordinatesEquiv root r (x r, coeff)) =
+      p.fan.starCoordinatesEquiv position r (source.pullback r (x r), coeff)) :
+    let edge := p.rayOfVertex.symm position
+    let pp := p.starSubdivide edge
+    let hp : p.fan.starSubdivide position = pp.fan :=
+      congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply position).symm
+    (rest.toEndpoint hp).val.pullback pp.labels.size (base.starCoordinatesEquiv root _ (x _, coeff)) =
+      p.starSplitting edge (source.pullback p.labels.size (x _), coeff) := by
+  dsimp only
+  rw [Fan.StarPath.pullback_toEndpoint, pullback,
+    p.starSplitting_family _ (fun r => source.pullback r (x r))]
+  have castStar (i j : Fin p.fan.rays.size) (h : i = j) (r : ℕ) (v : p.fan.Coordinates r) :
+      (congrArg p.fan.starSubdivide h ▸ p.fan.starCoordinatesEquiv i r (v, coeff) :
+        (p.fan.starSubdivide j).Coordinates r) = p.fan.starCoordinatesEquiv j r (v, coeff) := by
+    subst j
+    rfl
+  exact castStar position _ (p.rayOfVertex.apply_symm_apply position).symm _ _
+
 /-- Re-rooting preserves the pairing with a target base class. The new corner,
 if inserted, is orthogonal to that class. -/
 theorem prepareRoot_pairing_coordinates {sourceBase targetBase : Fan}
@@ -476,18 +499,7 @@ theorem prepareRoot_pairing_coordinates {sourceBase targetBase : Fan}
       congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply position).symm
     let targetRest : Fan.StarPath q.fan qq.fan := .cons (q.rayOfVertex te) (.nil qq.fan)
     let z (r : ℕ) := sourceBase.starCoordinatesEquiv root r (x r, newCornerCoeff)
-    have hx : (rest.toEndpoint hp).val.pullback pp.labels.size (z _) =
-        p.starSplitting edge (sourcePath.pullback p.labels.size (x _), newCornerCoeff) := by
-      have he : rest.pullback pp.labels.size (z _) =
-          p.fan.starCoordinatesEquiv position pp.labels.size
-            (sourcePath.pullback pp.labels.size (x _), newCornerCoeff) := hfront pp.labels.size
-      rw [Fan.StarPath.pullback_toEndpoint, he, p.starSplitting_family edge (fun r => sourcePath.pullback r (x r))]
-      have castStar (i j : Fin p.fan.rays.size) (h : i = j) (r : ℕ) (v : p.fan.Coordinates r) :
-          (congrArg p.fan.starSubdivide h ▸ p.fan.starCoordinatesEquiv i r (v, newCornerCoeff) :
-            (p.fan.starSubdivide j).Coordinates r) = p.fan.starCoordinatesEquiv j r (v, newCornerCoeff) := by
-        cases h
-        rfl
-      exact castStar position (p.rayOfVertex edge) (p.rayOfVertex.apply_symm_apply position).symm _ _
+    have hx := rootCoordinates_at_intact root sourcePath position rest x newCornerCoeff hfront
     simp only [Option.isSome_some, ↓reduceIte]
     change _ = (p.fan.gram p.labels.size).toBilin' (s.pullback _) _
     rw [w.markedPairing, pathPullback_castShape rest w.source_shape hp z,
@@ -751,5 +763,192 @@ def AlignedSynchronization.refineAlong {input : StructuralInput} (side : Refinem
     let last := refineAlong side rest first.synchronized reached
     ⟨⟨last.val.synchronized, first.sourcePath.append last.val.sourcePath,
       first.targetPath.append last.val.targetPath⟩, last.property⟩
+
+namespace AlignedSynchronization
+
+variable {input : StructuralInput} (s : AlignedSynchronization input)
+
+/-- Add the selected paired subdivision, if there is one. -/
+def subdivideAt (edge : Option (Fin s.source.action.val.target.shape.cycle.vertices.length)) :
+    AlignedSynchronization input :=
+  edge.elim s s.pairedStar
+
+/-- Absorb the selected root into the source base and retain the target base. -/
+structure PreparedRoot (sourceBase targetBase : Fan) (root : Fin sourceBase.rays.size) where
+  insertedEdge : Option (Fin s.source.action.val.target.shape.cycle.vertices.length)
+  sourcePath : Fan.StarPath (sourceBase.starSubdivide root) (s.subdivideAt insertedEdge).source.action.val.target.shape.fan
+  targetPath : Fan.StarPath targetBase (s.subdivideAt insertedEdge).target.action.val.target.shape.fan
+
+namespace PreparedRoot
+
+variable {s} {sourceBase targetBase : Fan} {root : Fin sourceBase.rays.size}
+  (out : s.PreparedRoot sourceBase targetBase root)
+
+abbrev synchronized : AlignedSynchronization input :=
+  s.subdivideAt out.insertedEdge
+
+abbrev source : PresentationShape := out.synchronized.source.action.val.target.shape
+
+abbrev target : PresentationShape := out.synchronized.target.action.val.target.shape
+
+private theorem labelCount (edge : Option (Fin s.source.action.val.target.shape.cycle.vertices.length)) :
+    (s.subdivideAt edge).source.action.val.target.shape.labels.size = s.source.action.val.target.shape.labels.size := by
+  cases edge with
+  | none => rfl
+  | some edge =>
+    exact (congrArg (fun p : PresentationShape => p.labels.size) (s.pairedStar_source_shape edge)).trans
+      (PresentationShape.starSubdivide_labelCount _ _)
+
+/-- Subdivision retains the original label order. -/
+def labelIndex : Fin s.source.action.val.target.shape.labels.size ≃ Fin out.source.labels.size :=
+  finCongr (labelCount out.insertedEdge).symm
+
+@[simp] theorem labelIndex_val (i : Fin s.source.action.val.target.shape.labels.size) :
+    (out.labelIndex i).val = i.val := by
+  unfold labelIndex
+  rfl
+
+theorem preservesCharges (i : Fin s.source.action.val.target.shape.labels.size) :
+    out.source.charge (out.labelIndex i) = s.source.action.val.target.shape.charge i := by
+  let p := s.source.action.val.target.shape
+  change ((s.subdivideAt out.insertedEdge).source.action.val.target.shape).charge
+    (finCongr (labelCount out.insertedEdge).symm i) = p.charge i
+  generalize out.insertedEdge = e
+  cases e with
+  | none => rfl
+  | some edge =>
+    have charge (q : PresentationShape) (h : q = p.starSubdivide edge)
+        (n : q.labels.size = p.labels.size) : q.charge (finCongr n.symm i) = p.charge i := by
+      subst q
+      exact p.starSubdivide_charge edge i
+    exact charge _ (s.pairedStar_source_shape edge) (labelCount (s := s) (some edge))
+
+end PreparedRoot
+
+private def prepareRootAt {sourceBase targetBase : Fan}
+    {sourcePath : Fan.StarPath sourceBase s.source.action.val.target.shape.fan}
+    {root : Fin sourceBase.rays.size} (targetPath : Fan.StarPath targetBase s.target.action.val.target.shape.fan)
+    (front : sourcePath.Front root) : s.PreparedRoot sourceBase targetBase root :=
+  match front with
+  | .present rest => ⟨none, rest, targetPath⟩
+  | .intact position _ _ rest =>
+    let p := s.source.action.val.target.shape
+    let q := s.target.action.val.target.shape
+    let edge := p.rayOfVertex.symm position
+    let other := s.correspondingEdge edge
+    have same := p.rayOfVertex.apply_symm_apply position
+    have hp : p.fan.starSubdivide position = (p.starSubdivide edge).fan :=
+      congrArg p.fan.starSubdivide same.symm
+    let star : Fan.StarPath q.fan (q.starSubdivide other).fan :=
+      .cons (q.rayOfVertex other) (.nil _)
+    ⟨some edge, (rest.toEndpoint (hp.trans (congrArg PresentationShape.fan (s.pairedStar_source_shape edge)).symm)).val,
+      ((targetPath.append star).toEndpoint (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val⟩
+
+/-- Bring the root to the front, performing a paired star when its ray is missing. -/
+def prepareRoot {sourceBase targetBase : Fan}
+    (source : Fan.StarPath sourceBase s.source.action.val.target.shape.fan)
+    (target : Fan.StarPath targetBase s.target.action.val.target.shape.fan)
+    (root : Fin sourceBase.rays.size) : s.PreparedRoot sourceBase targetBase root :=
+  s.prepareRootAt target (source.front root)
+
+set_option maxHeartbeats 600000 in
+private theorem pairedStar_pairing (marking : input.HasIdentityMarking)
+    (edge : Fin s.source.action.val.target.shape.cycle.vertices.length) :
+    let next := s.pairedStar edge
+    let p := next.source.action.val.target.shape
+    let pp := s.source.action.val.target.shape.starSubdivide edge
+    ∀ x : p.LatticeCoordinates, ∀ y : next.target.action.val.target.shape.LatticeCoordinates,
+      (p.fan.gram p.labels.size).toBilin' (next.pullback marking y) x =
+        (pp.fan.gram pp.labels.size).toBilin'
+          (PresentationShape.pairedStarPullback s.cycleSize (s.pullback marking) edge
+            (s.pairedStar_target_shape edge ▸ y))
+          (Eq.rec (motive := fun q _ => q.LatticeCoordinates) x (s.pairedStar_source_shape edge)) := by
+  dsimp only
+  intro x y
+  let pp := s.source.action.val.target.shape.starSubdivide edge
+  have cast_pair {p q : PresentationShape} (eq : p = q) (u v : p.LatticeCoordinates) :
+      (p.fan.gram p.labels.size).toBilin' u v =
+        (q.fan.gram q.labels.size).toBilin' (eq ▸ u) (eq ▸ v) := by
+    subst q
+    rfl
+  exact (cast_pair (s.pairedStar_source_shape edge) _ _).trans
+    (congrArg (fun z : pp.LatticeCoordinates =>
+      (pp.fan.gram pp.labels.size).toBilin' z
+        (Eq.rec (motive := fun q _ => q.LatticeCoordinates) x (s.pairedStar_source_shape edge)))
+      (s.pairedStar_pullback marking edge y))
+
+open SynchronizedInput (rootCoordinates_at_intact pathPullback_castShape appendedStar_pullback)
+
+set_option backward.isDefEq.respectTransparency false in
+/-- Preparing the root preserves the intersection with any pullback from the target base. -/
+theorem prepareRoot_pairing (marking : input.HasIdentityMarking) {sourceBase targetBase : Fan}
+    (source : Fan.StarPath sourceBase s.source.action.val.target.shape.fan)
+    (target : Fan.StarPath targetBase s.target.action.val.target.shape.fan)
+    (root : Fin sourceBase.rays.size) (x : ∀ r, sourceBase.Coordinates r) (y : ∀ r, targetBase.Coordinates r) :
+    let p := s.source.action.val.target.shape
+    let q := s.target.action.val.target.shape
+    let out := s.prepareRoot source target root
+    let a := out.source.labels.size
+    let b := out.target.labels.size
+    (out.source.fan.gram a).toBilin'
+      (out.synchronized.pullback marking (out.targetPath.pullback b (y b)))
+      (out.sourcePath.pullback a (sourceBase.starPullback root a (x a))) =
+    (p.fan.gram p.labels.size).toBilin'
+      (s.pullback marking (target.pullback q.labels.size (y q.labels.size)))
+      (source.pullback p.labels.size (x p.labels.size)) := by
+  let p := s.source.action.val.target.shape
+  let q := s.target.action.val.target.shape
+  let pairing (out : s.PreparedRoot sourceBase targetBase root) : ℤ :=
+    let a := out.source.labels.size
+    let b := out.target.labels.size
+    (out.source.fan.gram a).toBilin'
+      (out.synchronized.pullback marking (out.targetPath.pullback b (y b)))
+      (out.sourcePath.pullback a (sourceBase.starPullback root a (x a)))
+  change pairing (s.prepareRootAt target (source.front root)) = _
+  suffices h : ∀ front : source.Front root, (∀ r, front.PreservesCoordinates r (x r) 0) →
+      pairing (s.prepareRootAt target front) = _ from
+    h _ (fun r => source.front_coordinates root r (x r) 0)
+  intro front hfront
+  cases front with
+  | present rest =>
+    dsimp only [pairing, prepareRootAt, Fan.StarPath.Front.PreservesCoordinates] at hfront ⊢
+    have same : rest.pullback p.labels.size (sourceBase.starPullback root p.labels.size (x _)) =
+        source.pullback p.labels.size (x _) := hfront p.labels.size
+    exact congrArg ((p.fan.gram p.labels.size).toBilin'
+      (s.pullback marking (target.pullback q.labels.size (y _)))) same
+  | intact pos _ _ rest =>
+    dsimp only [pairing, prepareRootAt, Fan.StarPath.Front.PreservesCoordinates] at hfront ⊢
+    let edge := p.rayOfVertex.symm pos
+    let other := s.correspondingEdge edge
+    let pp := p.starSubdivide edge
+    let qq := q.starSubdivide other
+    let after := s.pairedStar edge
+    have hp : p.fan.starSubdivide pos = pp.fan :=
+      congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply pos).symm
+    let star : Fan.StarPath q.fan qq.fan := .cons (q.rayOfVertex other) (.nil _)
+    let z (r : ℕ) := sourceBase.starPullback root r (x r)
+    have hx : (rest.toEndpoint hp).val.pullback pp.labels.size (z _) =
+        p.starInclusion edge (source.pullback p.labels.size (x _)) := by
+      let carry := (rest.toEndpoint hp).val.pullback pp.labels.size
+      exact (congrArg carry (sourceBase.starPullback_apply root _ _)).trans
+        ((rootCoordinates_at_intact root source pos rest x 0 hfront).trans (p.starInclusion_apply edge _).symm)
+    let left := (rest.toEndpoint (hp.trans (congrArg PresentationShape.fan (s.pairedStar_source_shape edge)).symm)).val
+    let right := ((target.append star).toEndpoint (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val
+    have targetAdded :
+        ((target.append star).toEndpoint (rfl : qq.fan = qq.fan)).val.pullback qq.labels.size (y _) =
+          q.starInclusion other (target.pullback q.labels.size (y _)) :=
+      appendedStar_pullback q target other y
+    change (after.source.action.val.target.shape.fan.gram after.source.action.val.target.shape.labels.size).toBilin'
+      (after.pullback marking (right.pullback after.target.action.val.target.shape.labels.size (y _)))
+      (left.pullback after.source.action.val.target.shape.labels.size (z _)) = _
+    rw [s.pairedStar_pairing marking edge,
+      pathPullback_castShape rest (s.pairedStar_source_shape edge) hp z,
+      pathPullback_castShape (target.append star) (s.pairedStar_target_shape edge) rfl y, hx,
+      targetAdded, q.starInclusion_apply, p.starInclusion_apply,
+      PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
+    simp only [zero_mul, sub_zero]
+    rfl
+
+end AlignedSynchronization
 
 end ClusterFactorization.Boundary

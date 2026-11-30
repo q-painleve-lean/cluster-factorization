@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Subdivision
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Frame
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Order
@@ -118,5 +119,24 @@ abbrev PlaneRefinement (actual : Fan) := Fan.FramedPath planeFan actual
 @[expose] def PlaneRefinement.line {actual : Fan} (p : PlaneRefinement actual) (r : ℕ) : actual.Coordinates r :=
   p.frame.coordinates r (p.path.pullback r (planeClass r 1 (fun _ => 0)))
 
+
+set_option backward.isDefEq.respectTransparency false in
+/-- The normalized line degree is its intersection in the actual frame. -/
+theorem PlaneRefinement.degree_inFrame (p : PresentationShape) (r : PlaneRefinement p.fan)
+    (x : p.LatticeCoordinates) :
+    planeDegree (p.inFrame r.frame) r.path ((p.inFramePullback r.frame).symm x) =
+      (p.fan.gram p.labels.size).toBilin' x (r.line p.labels.size) := by
+  let e := r.frame
+  let q := p.inFrame e
+  let path : Fan.StarPath planeFan q.fan := r.path
+  let A := p.inFramePullback e
+  let line (n : ℕ) := path.pullback n (planeClass n 1 (fun _ => 0))
+  change planeDegree q path (A.symm x) = _
+  rw [planeDegree_apply q path, planePathClass_line_eq_pullback q path]
+  have form := p.inFramePullback_pairing e (A.symm x) (line q.labels.size)
+  change (p.fan.gram p.labels.size).toBilin' (A (A.symm x)) (p.inFramePullback e (line q.labels.size)) = _ at form
+  rw [A.apply_symm_apply, p.inFramePullback_family e line] at form
+  change (r.fan.gram q.labels.size).toBilin' (line q.labels.size) (A.symm x) = _
+  exact ((Matrix.isSymm_toBilin'_iff_isSymm.mpr (r.fan.gram_isSymm q.labels.size)).eq _ _).trans form.symm
 
 end ClusterFactorization.Descent

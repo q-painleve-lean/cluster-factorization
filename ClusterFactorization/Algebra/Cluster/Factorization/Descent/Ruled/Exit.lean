@@ -6,7 +6,8 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Preparation
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.State
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Frame
 
@@ -103,6 +104,72 @@ theorem ruledOneToPlane_line {base actual : Fan} (frame : Fan.FrameChange (hirze
   change moved.frame.symm.coordinates r ((Fan.StarPath.cons edge moved.refinement).pullback r _) = _
   rw [Fan.StarPath.pullback_cons, ← h, ← moved.frame.coordinates_symm, LinearEquiv.symm_apply_apply]
 
+/-- Exchanging the ruling of the square fan swaps the two degree coefficients. -/
+theorem hirzebruchPathCoefficients_swap (p : PresentationShape) {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 0) base) (source : Fan.StarPath base p.fan)
+    (x : p.LatticeCoordinates) :
+    let old := hirzebruchPathCoefficients p 0 frame source x
+    let new := hirzebruchPathCoefficients p 0 (hirzebruchRulingSwap.trans frame) source x
+    new.sectionCoeff = old.fiberCoeff ∧ new.fiberCoeff = old.sectionCoeff := by
+  let swapped := hirzebruchRulingSwap.trans frame
+  have fiber : swapped.rays (hirzebruchFiberRay 0) = frame.rays (hirzebruchSectionRay 0) := by
+    rw [Fan.FrameChange.trans_rays, hirzebruchRulingSwap_rays]
+    congr 1
+  have sectionRay : swapped.rays (hirzebruchSectionRay 0) =
+      frame.rays (finRotate _ (hirzebruchSectionRay 0)) := by
+    rw [Fan.FrameChange.trans_rays, hirzebruchRulingSwap_rays]
+  have sectionClass :
+      base.toricBoundary p.labels.size (swapped.rays (hirzebruchSectionRay 0)) =
+      base.toricBoundary p.labels.size (frame.rays (hirzebruchFiberRay 0)) := by
+    rw [sectionRay, ← frame.coordinates_toricBoundary, hirzebruchFiber_eq_next, frame.coordinates_toricBoundary]
+  have ⟨oldF, oldB⟩ := hirzebruchPathCoefficients_pairings p 0 frame source x
+  have ⟨newF, newB⟩ := hirzebruchPathCoefficients_pairings p 0 swapped source x
+  rw [fiber] at newF
+  rw [sectionClass] at newB
+  simp only [Nat.cast_zero, zero_mul, sub_zero] at oldB newB
+  exact ⟨newF.symm.trans oldB, newB.symm.trans oldF⟩
+
+/-- Returning from the ruled index-one fan makes the fiber coefficient the plane degree. -/
+theorem ruledOneToPlane_pairing (p : PresentationShape) {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 1) base) (source : Fan.StarPath base p.fan)
+    (x : p.LatticeCoordinates) :
+    (p.fan.gram p.labels.size).toBilin' x ((ruledOneToPlane frame source).line p.labels.size) =
+      (hirzebruchPathCoefficients p 1 frame source x).fiberCoeff := by
+  have ⟨hf, hb⟩ := hirzebruchPathCoefficients_pairings p 1 frame source x
+  rw [ruledOneToPlane_line, map_add, map_add, hf, hb]
+  simp
+
+/-- Execute the two ruled exits when all centers are below or at half of the section coefficient. -/
+def RuledPreparation.descendOfSmallMultiplicities {input : StructuralInput} {k : ℕ}
+    (s : RuledPreparation input k) (marking : input.HasIdentityMarking) (valid : input.Admissible)
+    (small : ∀ c, 2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) c ≤
+      (s.coefficients marking).sectionCoeff) :
+    { next : RuledPreparation input 0 // 3 * (next.coefficients marking).sectionCoeff <
+        3 * (s.coefficients marking).sectionCoeff } ⊕
+      { next : PlanePreparation input //
+        2 * planeDegree _ next.source (next.synchronized.goalClass marking next.target) <
+          3 * (s.coefficients marking).sectionCoeff } := by
+  have exits : (k = 0 ∧ (s.coefficients marking).fiberCoeff < (s.coefficients marking).sectionCoeff) ∨
+      (k = 1 ∧ 2 * (s.coefficients marking).fiberCoeff < 3 * (s.coefficients marking).sectionCoeff) :=
+    s.synchronized.ruled_no_high marking valid s.frame s.source s.target small
+  if zero : k = 0 then
+    subst k
+    let next : RuledPreparation input 0 := {s with frame := hirzebruchRulingSwap.trans s.frame}
+    have exchanged : (next.coefficients marking).sectionCoeff = (s.coefficients marking).fiberCoeff :=
+      (hirzebruchPathCoefficients_swap _ s.frame s.source (s.synchronized.goalClass marking s.target)).1
+    have lower := (exits.resolve_right (by omega)).2
+    exact .inl ⟨next, mul_lt_mul_of_pos_left (exchanged.trans_lt lower) (by decide : (0 : ℤ) < 3)⟩
+  else
+    have ⟨one, lower⟩ := exits.resolve_left (fun h => zero h.1)
+    subst k
+    let r := ruledOneToPlane s.frame s.source
+    let next := normalizePlane s.synchronized r s.target
+    have d : planeDegree _ next.source (next.synchronized.goalClass marking next.target) =
+        (s.coefficients marking).fiberCoeff :=
+      (normalizePlane_degree s.synchronized marking r s.target).trans
+        (ruledOneToPlane_pairing _ s.frame s.source (s.synchronized.goalClass marking s.target))
+    exact .inr ⟨next, d.symm ▸ lower⟩
+
 end ClusterFactorization.Descent
 
 namespace ClusterFactorization.Boundary.SynchronizedInput
@@ -120,24 +187,7 @@ theorem ruledCoefficients_swap {base : Fan} (frame : Fan.FrameChange (hirzebruch
     let old := s.ruledCoefficients frame source target
     let new := s.ruledCoefficients (hirzebruchRulingSwap.trans frame) source target
     new.sectionCoeff = old.fiberCoeff ∧ new.fiberCoeff = old.sectionCoeff := by
-  let p := s.sourceSide.target.shape
-  let swapped := hirzebruchRulingSwap.trans frame
-  have fiber : swapped.rays (hirzebruchFiberRay 0) = frame.rays (hirzebruchSectionRay 0) := by
-    rw [Fan.FrameChange.trans_rays, hirzebruchRulingSwap_rays]
-    congr 1
-  have sectionRay : swapped.rays (hirzebruchSectionRay 0) =
-      frame.rays (finRotate _ (hirzebruchSectionRay 0)) := by
-    rw [Fan.FrameChange.trans_rays, hirzebruchRulingSwap_rays]
-  have sectionClass :
-      base.toricBoundary p.labels.size (swapped.rays (hirzebruchSectionRay 0)) =
-      base.toricBoundary p.labels.size (frame.rays (hirzebruchFiberRay 0)) := by
-    rw [sectionRay, ← frame.coordinates_toricBoundary, hirzebruchFiber_eq_next, frame.coordinates_toricBoundary]
-  have ⟨oldF, oldB⟩ := s.ruledCoefficients_pairings frame source target
-  have ⟨newF, newB⟩ := s.ruledCoefficients_pairings swapped source target
-  rw [fiber] at newF
-  rw [sectionClass] at newB
-  simp only [Nat.cast_zero, zero_mul, sub_zero] at oldB newB
-  exact ⟨newF.symm.trans oldB, newB.symm.trans oldF⟩
+  exact hirzebruchPathCoefficients_swap _ frame source (s.goalClass target)
 
 /-- In the square-fan exit, the exchanged ruling strictly decreases the fiber degree. -/
 def swapRuling {base : Fan} (frame : Fan.FrameChange (hirzebruchFan 0) base)
@@ -159,10 +209,7 @@ theorem ruledOneToPlane_degree (s : SynchronizedInput) {base : Fan}
     let p := s.sourceSide.target.shape
     (p.fan.gram p.labels.size).toBilin' (s.goalClass target) ((ruledOneToPlane frame source).line p.labels.size) =
       (s.ruledCoefficients frame source target).fiberCoeff := by
-  have ⟨hf, hb⟩ := s.ruledCoefficients_pairings frame source target
-  dsimp only
-  rw [ruledOneToPlane_line, map_add, map_add, hf, hb]
-  simp
+  exact ruledOneToPlane_pairing _ frame source (s.goalClass target)
 
 /-- Resolve the ruled index-one exit by changing the base to a plane with smaller degree measure. -/
 def exitRuledOne (s : SynchronizedInput) {base : Fan}

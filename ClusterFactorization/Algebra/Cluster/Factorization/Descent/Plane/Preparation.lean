@@ -7,7 +7,8 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.PairedStar
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.PositiveGoal
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Frame
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Refinement
 
@@ -24,6 +25,39 @@ structure PlanePreparation (input : StructuralInput) where
   synchronized : AlignedSynchronization input
   source : Fan.StarPath planeFan synchronized.source.action.val.target.shape.fan
   target : Fan.StarPath planeFan synchronized.target.action.val.target.shape.fan
+
+/-- Normalize a marked plane basis by replaying its frame changes on the source. -/
+def normalizePlane {input : StructuralInput} (sync : AlignedSynchronization input)
+    (r : PlaneRefinement sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) : PlanePreparation input :=
+  let out := sync.inSourceFrame r.frame
+  let left := (r.path.toEndpoint out.property.1.symm).val
+  ⟨out.val, left, sync.inSourceFrame_targetPath r.frame target⟩
+
+/-- The plane degree of the actual normalized source is the old intersection with the new line. -/
+theorem normalizePlane_degree {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) (r : PlaneRefinement sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let out := normalizePlane sync r target
+    let p := sync.source.action.val.target.shape
+    planeDegree _ out.source (out.synchronized.goalClass marking out.target) =
+      (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) (r.line p.labels.size) := by
+  let p := sync.source.action.val.target.shape
+  let out := normalizePlane sync r target
+  let source_eq := sync.inSourceFrame_source_shape r.frame
+  let H := out.synchronized.goalClass marking out.target
+  have goal_eq := sync.goalClass_inSourceFrame marking r.frame target
+  change (source_eq ▸ H : (p.inFrame r.frame).LatticeCoordinates) =
+    (p.inFramePullback r.frame).symm (sync.goalClass marking target) at goal_eq
+  have transport_degree {a b : PresentationShape} (same : a = b) (path : Fan.StarPath planeFan b.fan)
+      (x : a.LatticeCoordinates) :
+      planeDegree a (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x =
+        planeDegree b path (same ▸ x) := by
+    subst b
+    rfl
+  have d := transport_degree source_eq r.path H
+  rw [goal_eq] at d
+  exact d.trans (PlaneRefinement.degree_inFrame p r (sync.goalClass marking target))
 
 /-- Choose the common plane refinements, carry every star to both sides, and replay the
 two frame changes. The resulting paths end at the actual replayed presentations. -/

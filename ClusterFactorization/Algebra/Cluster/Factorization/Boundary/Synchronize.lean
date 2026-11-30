@@ -259,6 +259,13 @@ structure ReplayedSide (start : ValidatedPresentation) (finish : PresentationSha
   marking : action.val.HasIdentityMarking
   admissible : action.val.Admissible
 
+/-- Regard a certified auxiliary replay as a segment of a synchronized side. -/
+@[expose] def ReplayedSide.ofAuxiliary {start : ValidatedPresentation} {q : PresentationShape}
+    {L : q.LatticeCoordinates ≃ₗ[ℤ] start.shape.LatticeCoordinates} {word : List Move}
+    (replay : AuxiliaryReplay start q L word) : ReplayedSide start q :=
+  ⟨word, ⟨replay.step.input, replay.step.source_eq⟩, replay.replayed, replay.step.target_shape,
+    replay.step.hasIdentityMarking, replay.admissible⟩
+
 /-- Compose two replayed segments, preserving the exact admissible action. -/
 @[expose] def ReplayedSide.appendWord {start : ValidatedPresentation} {finish endShape : PresentationShape}
     (previous : ReplayedSide start finish) (suffix : ReplayedSide previous.action.val.target endShape) :
@@ -298,9 +305,7 @@ def ReplayedSide.inFrame {start : ValidatedPresentation} {finish : PresentationS
     (previous : ReplayedSide start finish) {f : Fan}
     (e : Fan.FrameChange f previous.action.val.target.shape.fan) :
     ReplayedSide start (previous.action.val.target.shape.inFrame e) :=
-  let frame := frameReplayStructural previous.action.val.target e
-  previous.appendWord ⟨Move.frameWord e, ⟨frame.step.input, frame.step.source_eq⟩,
-    frame.replayed, frame.step.target_shape, frame.step.hasIdentityMarking, frame.admissible⟩
+  previous.appendWord (.ofAuxiliary (frameReplayStructural previous.action.val.target e))
 
 /-- The pending action between the synchronized specified lattices. -/
 @[expose] def synchronizedResidual (input : StructuralInput)
@@ -407,19 +412,49 @@ theorem AlignedSynchronization.rayEquiv_succ {input : StructuralInput} (sync : A
     sync.rayEquiv (finRotate _ u) = finRotate _ (sync.rayEquiv u) :=
   PresentationShape.boundaryRayEquiv_succ _ _ _ u
 
+/-- Continue the source word with an auxiliary replay that preserves the addressed history. -/
+@[expose] def AlignedSynchronization.applySource {input : StructuralInput} (sync : AlignedSynchronization input)
+    {q : PresentationShape} {L : q.LatticeCoordinates ≃ₗ[ℤ] sync.source.action.val.target.shape.LatticeCoordinates}
+    {word : List Move} (replay : AuxiliaryReplay sync.source.action.val.target q L word)
+    (leaves : q.history.addressed.leaves = sync.source.action.val.target.shape.history.addressed.leaves)
+    (splits : ∀ a, a ∈ q.history.addressed.splits.map Prod.fst ↔
+      a ∈ sync.source.action.val.target.shape.history.addressed.splits.map Prod.fst) :
+    AlignedSynchronization input :=
+  ⟨q, sync.targetShape, sync.source.appendWord (.ofAuxiliary replay), sync.target,
+    (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.target.shape).symm.trans
+      (sync.same_leaves.trans leaves.symm), fun a => by
+        rw [← sync.target.shape]
+        exact (sync.same_splits a).trans (splits a).symm⟩
+
 /-- Reframe the source while keeping the synchronized target presentation. -/
 def AlignedSynchronization.inSourceFrame {input : StructuralInput} (sync : AlignedSynchronization input)
     {f : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan) :
     {next : AlignedSynchronization input //
-      next.source.action.val.target.shape.fan = f ∧ next.target.action = sync.target.action} := by
-  let step := sync.source.inFrame e
-  let next : AlignedSynchronization input :=
-    ⟨_, sync.targetShape, step, sync.target,
-      (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.target.shape).symm.trans
-        sync.same_leaves, fun a => by
-          rw [← sync.target.shape]
-          exact sync.same_splits a⟩
-  exact ⟨next, congrArg PresentationShape.fan step.shape, rfl⟩
+      next.source.action.val.target.shape.fan = f ∧ next.target.action = sync.target.action} :=
+  let frame := frameReplayStructural sync.source.action.val.target e
+  let next := sync.applySource frame rfl (fun _ => Iff.rfl)
+  ⟨next, congrArg PresentationShape.fan frame.step.target_shape, rfl⟩
+
+theorem AlignedSynchronization.inSourceFrame_source_shape {input : StructuralInput}
+    (sync : AlignedSynchronization input) {f : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan) :
+    (sync.inSourceFrame e).val.source.action.val.target.shape = sync.source.action.val.target.shape.inFrame e :=
+  (frameReplayStructural sync.source.action.val.target e).step.target_shape
+
+/-- The target refinement is retained by a source frame change. -/
+def AlignedSynchronization.inSourceFrame_targetPath {input : StructuralInput} (sync : AlignedSynchronization input)
+    {f base : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan)
+    (path : Fan.StarPath base sync.target.action.val.target.shape.fan) :
+    Fan.StarPath base (sync.inSourceFrame e).val.target.action.val.target.shape.fan :=
+  let same := congrArg (fun step => step.val.target.shape.fan) (sync.inSourceFrame e).property.2
+  (path.toEndpoint same.symm).val
+
+theorem AlignedSynchronization.inSourceFrame_targetPath_eq {input : StructuralInput} (sync : AlignedSynchronization input)
+    {f base : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan)
+    (path : Fan.StarPath base sync.target.action.val.target.shape.fan) :
+    let same := congrArg (fun step => step.val.target.shape.fan) (sync.inSourceFrame e).property.2
+    sync.inSourceFrame_targetPath e path = (path.toEndpoint same.symm).val := by
+  unfold inSourceFrame_targetPath
+  rfl
 
 /-- Reframe the target while keeping the synchronized source presentation. -/
 def AlignedSynchronization.inTargetFrame {input : StructuralInput} (sync : AlignedSynchronization input)
@@ -512,6 +547,111 @@ theorem AlignedSynchronization.pullback_boundary {input : StructuralInput} (sync
     ∀ i, sync.pullback marking (q.boundaryClass (q.rayOfVertex i)) =
       p.boundaryClass (p.rayOfVertex (finCongr sync.cycleSize i)) :=
   (sync.extend marking).boundary
+
+private theorem cast_boundary {p q : PresentationShape} (same : p = q) (i : Fin p.cycle.vertices.length) :
+    (same ▸ p.boundaryClass (p.rayOfVertex i) : q.LatticeCoordinates) =
+      q.boundaryClass (q.rayOfVertex (finCongr (congrArg (fun a : PresentationShape => a.cycle.vertices.length) same) i)) := by
+  subst q
+  rfl
+
+private theorem cast_rank_back {p q : ValidatedPresentation} (same : p = q) (x : Fin q.rank → ℤ) :
+    (same ▸ (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank same).symm)) x :
+      Fin q.rank → ℤ) = x := by
+  subst q
+  rfl
+
+set_option backward.isDefEq.respectTransparency false in
+/-- A source word transports the synchronized auxiliary map by its certified inverse action. -/
+theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) {q : PresentationShape}
+    {L : q.LatticeCoordinates ≃ₗ[ℤ] sync.source.action.val.target.shape.LatticeCoordinates} {word : List Move}
+    (replay : AuxiliaryReplay sync.source.action.val.target q L word)
+    (leaves : q.history.addressed.leaves = sync.source.action.val.target.shape.history.addressed.leaves)
+    (splits : ∀ a, a ∈ q.history.addressed.splits.map Prod.fst ↔
+      a ∈ sync.source.action.val.target.shape.history.addressed.splits.map Prod.fst)
+    (cycle : q.cycle.vertices.length = sync.source.action.val.target.shape.cycle.vertices.length)
+    (boundary_image : ∀ i : Fin sync.source.action.val.target.shape.cycle.vertices.length,
+      L (q.boundaryClass (q.rayOfVertex (finCongr cycle.symm i))) =
+        sync.source.action.val.target.shape.boundaryClass (sync.source.action.val.target.shape.rayOfVertex i))
+    (x : sync.target.action.val.target.shape.LatticeCoordinates) :
+    let out := sync.applySource replay leaves splits
+    let shape : out.source.action.val.target.shape = q := out.source.shape
+    L (shape ▸ out.pullback marking x : q.LatticeCoordinates) = sync.pullback marking x := by
+  let endpoint := sync.source.action.val.target
+  let target := sync.target.action.val.target
+  let step := replay.step
+  let out := sync.applySource replay leaves splits
+  let shape : out.source.action.val.target.shape = q := out.source.shape
+  let cast := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) shape
+  let A := (L.toLinearMap.comp cast.toLinearMap).comp (out.pullback marking).toLinearMap
+  let B := (sync.pullback marking).toLinearMap
+  have cast_apply {p q : PresentationShape} (same : p = q) (z : p.LatticeCoordinates) :
+      (LinearEquiv.cast (R := ℤ) (M := fun a : PresentationShape => a.LatticeCoordinates) same) z =
+        (same ▸ z : q.LatticeCoordinates) := by
+    subst q
+    rfl
+  have transport (z : out.source.action.val.target.shape.LatticeCoordinates) :
+      cast z = (shape ▸ z : q.LatticeCoordinates) := cast_apply shape z
+  change L (shape ▸ out.pullback marking x : q.LatticeCoordinates) = sync.pullback marking x
+  rw [← transport]
+  change A x = B x
+  apply LinearMap.congr_fun (target.contracted.auxiliaryMap_ext target.contraction_eq (A := A) (B := B) ?_ ?_)
+  · intro y
+    change L
+      (cast (out.pullback marking (target.contracted.embedding y))) =
+      sync.pullback marking (target.contracted.embedding y)
+    rw [transport]
+    have new := out.pullback_embedding marking y
+    have old := sync.pullback_embedding marking y
+    let g := synchronizedResidual input sync.source.action sync.target.action
+    let next := synchronizedResidual input out.source.action out.target.action
+    change out.pullback marking (target.contracted.embedding y) =
+      step.input.target.contracted.embedding (next.pullbackEquiv y) at new
+    change sync.pullback marking (target.contracted.embedding y) = endpoint.contracted.embedding (g.pullbackEquiv y) at old
+    rw [new, old]
+    have embed := step.embedding_apply (next.pullbackEquiv y)
+    rw [Coordinates.embedding_castShape] at embed
+    have update := synchronizedResidual_appendSource input sync.source.action sync.target.action step.input step.source_eq y
+    have acted :
+        Eq.rec (motive := fun p _ => Fin p.rank → ℤ)
+          (step.input.pullbackEquiv (next.pullbackEquiv y)) step.source_eq =
+          g.pullbackEquiv y := by
+      change step.input.pullbackEquiv (next.pullbackEquiv y) = _ at update
+      rw [update]
+      exact cast_rank_back step.source_eq (g.pullbackEquiv y)
+    exact embed.trans (congrArg endpoint.contracted.embedding acted)
+  · intro u
+    let i := target.shape.rayOfVertex.symm u
+    have ray : target.shape.rayOfVertex i = u := target.shape.rayOfVertex.apply_symm_apply u
+    have old := sync.pullback_boundary marking i
+    have new := out.pullback_boundary marking i
+    change L
+      (cast (out.pullback marking (target.shape.boundaryClass u))) =
+      sync.pullback marking (target.shape.boundaryClass u)
+    rw [transport, ← ray]
+    have boundary := cast_boundary shape (finCongr out.cycleSize i)
+    have index : finCongr (congrArg (fun a : PresentationShape => a.cycle.vertices.length) shape)
+        (finCongr out.cycleSize i) =
+        finCongr cycle.symm (finCongr sync.cycleSize i) := Fin.ext rfl
+    rw [index] at boundary
+    exact (congrArg (fun z => L (shape ▸ z)) new).trans
+      ((congrArg L boundary).trans ((boundary_image (finCongr sync.cycleSize i)).trans old.symm))
+
+/-- Express the residual after reframing in the old source coordinates. -/
+theorem AlignedSynchronization.inSourceFrame_pullback {input : StructuralInput}
+    (sync : AlignedSynchronization input) (marking : input.HasIdentityMarking)
+    {f : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan)
+    (x : sync.target.action.val.target.shape.LatticeCoordinates) :
+    let out := sync.inSourceFrame e
+    let shape := sync.inSourceFrame_source_shape e
+    let target := congrArg (fun step : {a : StructuralInput // a.source = input.target} =>
+      step.val.target.shape) out.property.2
+    sync.source.action.val.target.shape.inFramePullback e
+      (shape ▸ out.val.pullback marking (target.symm ▸ x) :
+        (sync.source.action.val.target.shape.inFrame e).LatticeCoordinates) =
+      sync.pullback marking x :=
+  sync.applySource_pullback marking (frameReplayStructural sync.source.action.val.target e)
+    rfl (fun _ => Iff.rfl) rfl (sync.source.action.val.target.shape.inFramePullback_marked e) x
 
 theorem AlignedSynchronization.pullback_boundaryClass {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) (u : Fin sync.target.action.val.target.shape.fan.rays.size) :

@@ -6,8 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Mutation
-public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.State
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Mutation
 
@@ -17,27 +16,27 @@ import Mathlib.Data.Multiset.MapFold
 
 public section
 
-namespace ClusterFactorization.Boundary.SynchronizedInput
+namespace ClusterFactorization.Descent
 
-open Descent PresentationShape
+open PresentationShape
 
 /-- The mutated source and its marked base, indexed by the selected label. -/
-structure RuledInteriorPivot (s : SynchronizedInput) {k : ℕ} {base : Fan}
+structure RuledInteriorMutation (p : PresentationShape) {k : ℕ} {base : Fan}
     (side : HirzebruchSection k) (frame : Fan.FrameChange (hirzebruchFan k) base)
-    (i : Fin s.sourceSide.target.shape.labels.size) where
+    (i : Fin p.labels.size) where
   sheared : side.Sheared frame
-  mutation : MutationResult s.sourceSide.target.shape i
-  mutation_eq : s.sourceSide.target.shape.mutate i = .ok mutation
-  charge_eq : s.sourceSide.target.shape.charge i = base.rays[frame.rays side.ray]
+  mutation : MutationResult p i
+  mutation_eq : p.mutate i = .ok mutation
+  charge_eq : p.charge i = base.rays[frame.rays side.ray]
 
 /-- Mutate at a label on a selected section and certify the actual sheared base. -/
-def ruledInteriorPivot (s : SynchronizedInput) {k : ℕ} {base : Fan}
+def RuledInteriorMutation.compute (p : PresentationShape) {k : ℕ} {base : Fan}
     (side : HirzebruchSection k) (frame : Fan.FrameChange (hirzebruchFan k) base)
-    (source : Fan.StarPath base s.sourceSide.target.shape.fan)
-    (i : Fin s.sourceSide.target.shape.labels.size)
-    (charge : s.sourceSide.target.shape.charge i = base.rays[frame.rays side.ray]) :
-    s.RuledInteriorPivot side frame i := by
-  let old := s.sourceSide.target.shape
+    (source : Fan.StarPath base p.fan)
+    (i : Fin p.labels.size)
+    (charge : p.charge i = base.rays[frame.rays side.ray]) :
+    RuledInteriorMutation p side frame i := by
+  let old := p
   let moved := side.shear frame
   have hrays : moved.fan.rays = base.rays.map (shearRay (old.charge i)) := by
     rw [charge]
@@ -49,24 +48,21 @@ def ruledInteriorPivot (s : SynchronizedInput) {k : ℕ} {base : Fan}
   let mutation := old.mutateCertified i hop (new.rays_eq ▸ new.fan.smoothCycle)
   exact ⟨moved, mutation.val, mutation.property, charge⟩
 
-namespace RuledInteriorPivot
+namespace RuledInteriorMutation
 
-variable {s : SynchronizedInput} {k : ℕ} {base : Fan}
+variable {p : PresentationShape} {k : ℕ} {base : Fan}
   {side : HirzebruchSection k} {frame : Fan.FrameChange (hirzebruchFan k) base}
-  {i : Fin s.sourceSide.target.shape.labels.size} (pivot : s.RuledInteriorPivot side frame i)
+  {i : Fin p.labels.size} (pivot : RuledInteriorMutation p side frame i)
 
 private theorem rays_eq :
-    pivot.sheared.fan.rays = base.rays.map (shearRay (s.sourceSide.target.shape.charge i)) := by
+    pivot.sheared.fan.rays = base.rays.map (shearRay (p.charge i)) := by
   rw [pivot.charge_eq]
   exact pivot.sheared.rays_eq
 
 /-- Transport the source refinement with all corner positions retained. -/
-def sourcePath (source : Fan.StarPath base s.sourceSide.target.shape.fan) :
+def sourcePath (source : Fan.StarPath base p.fan) :
     { path : Fan.StarPath pivot.sheared.fan pivot.mutation.shape.fan // path.edges = source.edges } :=
   pivot.mutation.transportRefinement source pivot.sheared.fan pivot.rays_eq
-
-/-- The recorded operation on the source. -/
-def move (_ : s.RuledInteriorPivot side frame i) : Move := .mutate i.val
 
 /-- The inverse-center label in the mutated source. -/
 def inverseCenter : Fin pivot.mutation.shape.labels.size :=
@@ -79,41 +75,27 @@ theorem inverseCharge_eq :
   rw [pivot.sheared.oppositeRay_eq, ← pivot.charge_eq]
   exact (pivot.mutation.charges_eq i).trans (by simp [mutateCharges_apply])
 
-/-- The computed isometry inducing the prescribed decorated mutation on the lattice. -/
-def certificate : MutationPullback pivot.mutation :=
-  pivot.mutation.auxiliaryPullback
-
-/-- Extend the exact synchronized action through the pivot mutation. -/
-def synchronized : SynchronizedInput.WithPullback s.input pivot.mutation.shape s.targetSide.target.shape
-    (s.sourceMutationPullback pivot.certificate) :=
-  s.mutateSource pivot.certificate
-
-/-- The section pivot contributes exactly the mutation at its selected label. -/
-theorem advances : s.Advances [pivot.move] [] pivot.synchronized.synchronized := by
-  unfold move synchronized certificate
-  exact s.mutateSource_advances pivot.mutation_eq
-
-variable (source : Fan.StarPath base s.sourceSide.target.shape.fan)
+variable (source : Fan.StarPath base p.fan)
 
 /-- The inverse label pulls back to the old fiber minus the selected exceptional class. -/
 theorem inverseExceptional_eq :
-    let old := s.sourceSide.target.shape
-    pivot.certificate.equivalence (pivot.mutation.shape.exceptional pivot.inverseCenter) =
+    let old := p
+    pivot.mutation.auxiliaryPullback.equivalence (pivot.mutation.shape.exceptional pivot.inverseCenter) =
       source.pullback old.labels.size (base.toricBoundary old.labels.size (frame.rays (hirzebruchFiberRay k))) -
         old.exceptional i := by
-  let old := s.sourceSide.target.shape
+  let old := p
   have hf := source.pullback_fiber pivot.sheared.fan (old.charge i) pivot.rays_eq old.labels.size
   have hm := hirzebruchFiber_frame frame old.labels.size side.ray side.ray_isSection
   rw [← pivot.charge_eq] at hm
   rw [hm] at hf
   dsimp only
-  rw [inverseCenter, pivot.certificate.inverseExceptional_eq, ← hf]
+  rw [inverseCenter, pivot.mutation.auxiliaryPullback.inverseExceptional_eq, ← hf]
 
 /-- The marked fiber is preserved by the mutation. -/
 theorem fiber_eq :
-    let old := s.sourceSide.target.shape
+    let old := p
     let new := pivot.mutation.shape
-    pivot.certificate.equivalence ((pivot.sourcePath source).val.pullback new.labels.size
+    pivot.mutation.auxiliaryPullback.equivalence ((pivot.sourcePath source).val.pullback new.labels.size
       (pivot.sheared.fan.toricBoundary new.labels.size (pivot.sheared.marking.rays (hirzebruchFiberRay side.nextIndex)))) =
     source.pullback old.labels.size (base.toricBoundary old.labels.size (frame.rays (hirzebruchFiberRay k))) := by
   let oldFiber := frame.rays (hirzebruchFiberRay k)
@@ -121,7 +103,7 @@ theorem fiber_eq :
   let index : Fin base.rays.size ≃ Fin pivot.sheared.fan.rays.size :=
     finCongr (by rw [pivot.rays_eq, Array.size_map])
   have hi : newFiber = index oldFiber := Fin.ext (pivot.sheared.position_eq (3 : Fin 4))
-  have off : rayDet base.rays[oldFiber] (s.sourceSide.target.shape.charge i) ≠ 0 := by
+  have off : rayDet base.rays[oldFiber] (p.charge i) ≠ 0 := by
     rw [pivot.charge_eq, frame.det_eq]
     cases side with
     | negative k =>
@@ -131,20 +113,20 @@ theorem fiber_eq :
       change rayDet (((k + 1 : ℕ) : ℤ), -1) (-1, 0) ≠ 0
       simp [rayDet, Matrix.det_fin_two_of]
   dsimp only
-  change pivot.certificate.equivalence ((pivot.sourcePath source).val.pullback _
+  change pivot.mutation.auxiliaryPullback.equivalence ((pivot.sourcePath source).val.pullback _
     (pivot.sheared.fan.toricBoundary _ newFiber)) = _
   rw [hi]
-  exact pivot.certificate.offAxisToric_eq source pivot.sheared.fan pivot.rays_eq oldFiber off
+  exact pivot.mutation.auxiliaryPullback.offAxisToric_eq source pivot.sheared.fan pivot.rays_eq oldFiber off
 
 /-- The chosen section loses exactly the selected exceptional class. -/
 theorem section_eq :
-    let old := s.sourceSide.target.shape
+    let old := p
     let new := pivot.mutation.shape
-    pivot.certificate.equivalence ((pivot.sourcePath source).val.pullback new.labels.size
+    pivot.mutation.auxiliaryPullback.equivalence ((pivot.sourcePath source).val.pullback new.labels.size
       (pivot.sheared.fan.toricBoundary new.labels.size (pivot.sheared.marking.rays (side.ray : Fin 4)))) =
       source.pullback old.labels.size (base.toricBoundary old.labels.size (frame.rays side.ray)) -
         old.exceptional i := by
-  let old := s.sourceSide.target.shape
+  let old := p
   let oldRay := frame.rays side.ray
   let newRay := pivot.sheared.marking.rays (side.ray : Fin 4)
   let index : Fin base.rays.size ≃ Fin pivot.sheared.fan.rays.size :=
@@ -153,37 +135,29 @@ theorem section_eq :
   have he : source.rayPosition oldRay = old.labels[i] :=
     old.fan.ray_index_injective ((source.rayPosition_ray oldRay).trans pivot.charge_eq.symm)
   dsimp only
-  change pivot.certificate.equivalence ((pivot.sourcePath source).val.pullback _
+  change pivot.mutation.auxiliaryPullback.equivalence ((pivot.sourcePath source).val.pullback _
     (pivot.sheared.fan.toricBoundary _ newRay)) = _
   rw [hi]
-  exact pivot.certificate.selectedToric_eq source pivot.sheared.fan pivot.rays_eq oldRay he
+  exact pivot.mutation.auxiliaryPullback.selectedToric_eq source pivot.sheared.fan pivot.rays_eq oldRay he
 
-variable (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
+variable (H : p.LatticeCoordinates)
 
 /-- Pull the target line to the actual mutated presentation. -/
 @[expose] def goalClass : pivot.mutation.shape.LatticeCoordinates :=
-  pivot.certificate.equivalence.symm (s.goalClass target)
+  pivot.mutation.auxiliaryPullback.equivalence.symm (H)
 
 /-- The computed degrees and multiplicities in the new marked ruled basis. -/
 @[expose] def coefficients : HirzebruchCoordinates (pivot.sourcePath source).val.edges.length pivot.mutation.shape.labels.size :=
   hirzebruchPathCoefficients pivot.mutation.shape side.nextIndex pivot.sheared.marking
-    (pivot.sourcePath source).val (pivot.goalClass target)
-
-theorem synchronized_goalClass :
-    let w := pivot.synchronized
-    (w.source_shape ▸ w.synchronized.goalClass
-      ((congrArg PresentationShape.fan w.target_shape).symm ▸ target) : pivot.mutation.shape.LatticeCoordinates) =
-      pivot.goalClass target := by
-  have h := pivot.synchronized.goalClass_eq target
-  simpa only [goalClass, SynchronizedInput.goalClass, sourceMutationPullback_apply] using h
+    (pivot.sourcePath source).val (pivot.goalClass H)
 
 private theorem goalPairing (x : pivot.mutation.shape.LatticeCoordinates) :
-    let old := s.sourceSide.target.shape
+    let old := p
     let new := pivot.mutation.shape
-    (new.fan.gram new.labels.size).toBilin' (pivot.goalClass target) x =
-      (old.fan.gram old.labels.size).toBilin' (s.goalClass target) (pivot.certificate.equivalence x) := by
+    (new.fan.gram new.labels.size).toBilin' (pivot.goalClass H) x =
+      (old.fan.gram old.labels.size).toBilin' (H) (pivot.mutation.auxiliaryPullback.equivalence x) := by
   simpa only [goalClass, LinearEquiv.apply_symm_apply] using
-    (pivot.certificate.pairing (pivot.certificate.equivalence.symm (s.goalClass target)) x).symm
+    (pivot.mutation.auxiliaryPullback.pairing (pivot.mutation.auxiliaryPullback.equivalence.symm (H)) x).symm
 
 private theorem sourcePath_rayData (j : Fin 4) :
     let path := (pivot.sourcePath source).val
@@ -209,7 +183,7 @@ theorem retainedCorner_incidence (j : Fin 4) (c : Fin source.edges.length) :
 
 /-- The ordered refinement keeps proper corners proper after a label pivot. -/
 theorem retainedCorner_proper (c : Fin source.edges.length)
-    (proper : IsProperCenter s.sourceSide.target.shape source (.inl c)) :
+    (proper : IsProperCenter p source (.inl c)) :
     IsProperCenter pivot.mutation.shape (pivot.sourcePath source).val
       (.inl (finCongr (congrArg List.length (pivot.sourcePath source).property.symm) c)) := by
   let path := (pivot.sourcePath source).val
@@ -222,11 +196,10 @@ theorem retainedCorner_proper (c : Fin source.edges.length)
   exact (source.cornerIncidence_eq_of_edges path size edges j c).symm.trans (proper j)
 
 /-- An unselected label stays on the corresponding marked base ray. -/
-theorem retainedLabel_onBaseRay (j : Fin 4) (m : Fin s.sourceSide.target.shape.labels.size) (other : m ≠ i) :
+theorem retainedLabel_onBaseRay (j : Fin 4) (m : Fin p.labels.size) (other : m ≠ i) :
     OnBaseRay pivot.mutation.shape (pivot.sourcePath source).val (pivot.sheared.marking.rays j)
       (.inr (finCongr pivot.mutation.labels_size.symm m)) ↔
-    OnBaseRay s.sourceSide.target.shape source (frame.rays j) (.inr m) := by
-  let p := s.sourceSide.target.shape
+    OnBaseRay p source (frame.rays j) (.inr m) := by
   let q := pivot.mutation.shape
   let path := (pivot.sourcePath source).val
   let size : p.fan.rays.size = q.fan.rays.size := by rw [pivot.mutation.rays_eq, Array.size_map]
@@ -252,62 +225,61 @@ theorem inverseLabel_offSection :
 /-- Every retained corner has its old multiplicity. -/
 theorem retainedCorner_multiplicity (j : Fin source.edges.length) :
     let k' := finCongr (congrArg List.length (pivot.sourcePath source).property.symm) j
-    (pivot.coefficients source target).cornerMultiplicity k' =
-      (s.ruledCoefficients frame source target).cornerMultiplicity j := by
-  let p := s.sourceSide.target.shape
+    (pivot.coefficients source H).cornerMultiplicity k' =
+      (hirzebruchPathCoefficients p k frame source H).cornerMultiplicity j := by
   let q := pivot.mutation.shape
   let path := (pivot.sourcePath source).val
   let k' := finCongr (congrArg List.length (pivot.sourcePath source).property.symm) j
-  have h := pivot.goalPairing target (path.cornerExceptional q.labels.size k')
-  have hcorner := pivot.certificate.cornerExceptional_eq source pivot.sheared.fan pivot.rays_eq j
-  change pivot.certificate.equivalence (path.cornerExceptional q.labels.size k') =
+  have h := pivot.goalPairing H (path.cornerExceptional q.labels.size k')
+  have hcorner := pivot.mutation.auxiliaryPullback.cornerExceptional_eq source pivot.sheared.fan pivot.rays_eq j
+  change pivot.mutation.auxiliaryPullback.equivalence (path.cornerExceptional q.labels.size k') =
     source.cornerExceptional p.labels.size j at hcorner
   dsimp only at h
   rw [hcorner] at h
-  have old := s.ruledCoefficients_center frame source target (.inl j)
+  have old := congrFun (hirzebruchPathCoefficients_centers p frame source H) (.inl j)
   simp only [Sum.elim_inl, centerMultiplicity_corner] at old
   exact (hirzebruchPathCoefficients_corner q side.nextIndex pivot.sheared.marking path
-    (pivot.goalClass target) k').trans (h.trans old.symm)
+    (pivot.goalClass H) k').trans (h.trans old.symm)
 
-theorem retainedLabel_multiplicity (j : Fin s.sourceSide.target.shape.labels.size) (other : j ≠ i) :
-    (pivot.coefficients source target).labelMultiplicity (finCongr pivot.mutation.labels_size.symm j) =
-      (s.ruledCoefficients frame source target).labelMultiplicity j := by
+theorem retainedLabel_multiplicity (j : Fin p.labels.size) (other : j ≠ i) :
+    (pivot.coefficients source H).labelMultiplicity (finCongr pivot.mutation.labels_size.symm j) =
+      (hirzebruchPathCoefficients p k frame source H).labelMultiplicity j := by
   let q := pivot.mutation.shape
   let j' := finCongr pivot.mutation.labels_size.symm j
-  have h := pivot.goalPairing target (q.exceptional j')
-  have he := pivot.certificate.otherExceptional_eq j other
+  have h := pivot.goalPairing H (q.exceptional j')
+  have he := pivot.mutation.auxiliaryPullback.otherExceptional_eq j other
   dsimp only at h
   rw [he] at h
-  have old := s.ruledCoefficients_center frame source target (.inr j)
+  have old := congrFun (hirzebruchPathCoefficients_centers p frame source H) (.inr j)
   simp only [Sum.elim_inr, centerMultiplicity_label] at old
   exact (hirzebruchPathCoefficients_label q side.nextIndex pivot.sheared.marking
-    (pivot.sourcePath source).val (pivot.goalClass target) j').trans (h.trans old.symm)
+    (pivot.sourcePath source).val (pivot.goalClass H) j').trans (h.trans old.symm)
 
 /-- The degree measured by a fiber is unchanged. -/
 theorem fiberDegree_eq :
-    (pivot.coefficients source target).sectionCoeff = (s.ruledCoefficients frame source target).sectionCoeff := by
+    (pivot.coefficients source H).sectionCoeff = (hirzebruchPathCoefficients p k frame source H).sectionCoeff := by
   let q := pivot.mutation.shape
   let F := (pivot.sourcePath source).val.pullback q.labels.size
     (pivot.sheared.fan.toricBoundary q.labels.size (pivot.sheared.marking.rays (hirzebruchFiberRay side.nextIndex)))
-  have h := pivot.goalPairing target F
+  have h := pivot.goalPairing H F
   change _ = _ at h
-  rw [show F = _ from rfl, pivot.fiber_eq source, (s.ruledCoefficients_pairings frame source target).1] at h
+  rw [show F = _ from rfl, pivot.fiber_eq source, (hirzebruchPathCoefficients_pairings p k frame source H).1] at h
   exact (hirzebruchPathCoefficients_pairings q side.nextIndex pivot.sheared.marking
-    (pivot.sourcePath source).val (pivot.goalClass target)).1.symm.trans h
+    (pivot.sourcePath source).val (pivot.goalClass H)).1.symm.trans h
 
 /-- The inverse-center multiplicity is the old fiber degree minus the selected multiplicity. -/
 theorem inverseMultiplicity_eq :
-    (pivot.coefficients source target).labelMultiplicity pivot.inverseCenter =
-      (s.ruledCoefficients frame source target).sectionCoeff -
-        (s.ruledCoefficients frame source target).labelMultiplicity i := by
+    (pivot.coefficients source H).labelMultiplicity pivot.inverseCenter =
+      (hirzebruchPathCoefficients p k frame source H).sectionCoeff -
+        (hirzebruchPathCoefficients p k frame source H).labelMultiplicity i := by
   let q := pivot.mutation.shape
-  have h := pivot.goalPairing target (q.exceptional pivot.inverseCenter)
+  have h := pivot.goalPairing H (q.exceptional pivot.inverseCenter)
   dsimp only at h
-  rw [pivot.inverseExceptional_eq source, map_sub, (s.ruledCoefficients_pairings frame source target).1] at h
-  have m := s.ruledCoefficients_center frame source target (.inr i)
+  rw [pivot.inverseExceptional_eq source, map_sub, (hirzebruchPathCoefficients_pairings p k frame source H).1] at h
+  have m := congrFun (hirzebruchPathCoefficients_centers p frame source H) (.inr i)
   simp only [Sum.elim_inr, centerMultiplicity_label] at m
   exact (hirzebruchPathCoefficients_label q side.nextIndex pivot.sheared.marking
-    (pivot.sourcePath source).val (pivot.goalClass target) pivot.inverseCenter).trans
+    (pivot.sourcePath source).val (pivot.goalClass H) pivot.inverseCenter).trans
     (h.trans (congrArg (_ - ·) m.symm))
 
 private theorem section_pairing (p : PresentationShape) (j : ℕ)
@@ -328,30 +300,30 @@ private theorem section_pairing (p : PresentationShape) (j : ℕ)
 /-- The new fiber coefficient loses the chosen multiplicity and gains one fiber
 degree when the index increases. -/
 theorem fiberCoefficient_eq :
-    let y := s.ruledCoefficients frame source target
-    (pivot.coefficients source target).fiberCoeff =
+    let y := hirzebruchPathCoefficients p k frame source H
+    (pivot.coefficients source H).fiberCoeff =
       y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.labelMultiplicity i := by
-  let old := s.sourceSide.target.shape
+  let old := p
   let new := pivot.mutation.shape
-  let y := s.ruledCoefficients frame source target
-  let z := pivot.coefficients source target
+  let y := hirzebruchPathCoefficients p k frame source H
+  let z := pivot.coefficients source H
   let a : Fin 4 := side.ray
   let Q := (pivot.sourcePath source).val.pullback new.labels.size
     (pivot.sheared.fan.toricBoundary new.labels.size (pivot.sheared.marking.rays a))
-  have hh := pivot.goalPairing target Q
+  have hh := pivot.goalPairing H Q
   dsimp only at hh
   rw [show Q = _ from rfl, pivot.section_eq source, map_sub] at hh
-  have oldSection := section_pairing old k frame source (s.goalClass target) a side.ray_isSection
+  have oldSection := section_pairing old k frame source (H) a side.ray_isSection
   have newSection := section_pairing new side.nextIndex pivot.sheared.marking (pivot.sourcePath source).val
-    (pivot.goalClass target) a side.ray_isSection
-  have m := s.ruledCoefficients_center frame source target (.inr i)
+    (pivot.goalClass H) a side.ray_isSection
+  have m := congrFun (hirzebruchPathCoefficients_centers p frame source H) (.inr i)
   simp only [Sum.elim_inr, centerMultiplicity_label] at m
   change _ = y.fiberCoeff - (if a = 0 then (k : ℤ) * y.sectionCoeff else 0) at oldSection
   change _ = z.fiberCoeff - (if a = 0 then (side.nextIndex : ℤ) * z.sectionCoeff else 0) at newSection
   rw [oldSection, newSection, ← m] at hh
   change z.fiberCoeff - (if a = 0 then (side.nextIndex : ℤ) * z.sectionCoeff else 0) =
     y.fiberCoeff - (if a = 0 then (k : ℤ) * y.sectionCoeff else 0) - y.labelMultiplicity i at hh
-  have hb : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq source target
+  have hb : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq source H
   rw [hb] at hh
   change z.fiberCoeff = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.labelMultiplicity i
   cases side with
@@ -367,66 +339,58 @@ theorem fiberCoefficient_eq :
 
 /-- The change in total multiplicity is the fiber degree minus twice the
 multiplicity at the selected center. -/
-theorem totalMultiplicity_eq :
-    let y := s.ruledCoefficients frame source target
-    let z := pivot.coefficients source target
+theorem totalMultiplicity_eq
+    (squareOld : (p.fan.gram p.labels.size).toBilin' H H = 1)
+    (canonicalOld : (p.fan.gram p.labels.size).toBilin' p.canonicalClass H = -3) :
+    let y := hirzebruchPathCoefficients p k frame source H
+    let z := pivot.coefficients source H
     z.totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * y.labelMultiplicity i := by
-  let old := s.sourceSide.target.shape
+  let old := p
   let new := pivot.mutation.shape
-  let x := s.goalClass target
-  let y := s.ruledCoefficients frame source target
-  let z := pivot.coefficients source target
-  have square : (new.fan.gram new.labels.size).toBilin' (pivot.goalClass target) (pivot.goalClass target) = 1 := by
-    rw [pivot.goalPairing target]
+  let x := H
+  let y := hirzebruchPathCoefficients p k frame source H
+  let z := pivot.coefficients source H
+  have square : (new.fan.gram new.labels.size).toBilin' (pivot.goalClass H) (pivot.goalClass H) = 1 := by
+    rw [pivot.goalPairing H]
     change (old.fan.gram old.labels.size).toBilin' x
-      (pivot.certificate.equivalence (pivot.certificate.equivalence.symm x)) = 1
+      (pivot.mutation.auxiliaryPullback.equivalence (pivot.mutation.auxiliaryPullback.equivalence.symm x)) = 1
     rw [LinearEquiv.apply_symm_apply]
-    exact s.goalClass_square target
-  have canonical : (new.fan.gram new.labels.size).toBilin' new.canonicalClass (pivot.goalClass target) = -3 := by
-    have h := pivot.certificate.pairing new.canonicalClass (pivot.goalClass target)
-    rw [pivot.certificate.canonicalClass_eq] at h
+    exact squareOld
+  have canonical : (new.fan.gram new.labels.size).toBilin' new.canonicalClass (pivot.goalClass H) = -3 := by
+    have h := pivot.mutation.auxiliaryPullback.pairing new.canonicalClass (pivot.goalClass H)
+    rw [pivot.mutation.auxiliaryPullback.canonicalClass_eq] at h
     change (old.fan.gram old.labels.size).toBilin' old.canonicalClass
-      (pivot.certificate.equivalence (pivot.certificate.equivalence.symm x)) = _ at h
+      (pivot.mutation.auxiliaryPullback.equivalence (pivot.mutation.auxiliaryPullback.equivalence.symm x)) = _ at h
     rw [LinearEquiv.apply_symm_apply] at h
-    exact h.symm.trans (s.goalClass_canonical target)
+    exact h.symm.trans (canonicalOld)
   have oldId := (hirzebruchPathCoefficients_identities old k frame source x
-    (s.goalClass_square target) (s.goalClass_canonical target)).2
+    (squareOld) (canonicalOld)).2
   have newId := (hirzebruchPathCoefficients_identities new side.nextIndex pivot.sheared.marking
-    (pivot.sourcePath source).val (pivot.goalClass target) square canonical).2
+    (pivot.sourcePath source).val (pivot.goalClass H) square canonical).2
   change y.totalMultiplicity = 2 * y.fiberCoeff + (2 - k : ℤ) * y.sectionCoeff - 3 at oldId
   change z.totalMultiplicity = 2 * z.fiberCoeff + (2 - side.nextIndex : ℤ) * z.sectionCoeff - 3 at newId
-  have hb : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq source target
+  have hb : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq source H
   have ha : z.fiberCoeff = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) -
-      y.labelMultiplicity i := pivot.fiberCoefficient_eq source target
+      y.labelMultiplicity i := pivot.fiberCoefficient_eq source H
   change z.totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * y.labelMultiplicity i
   rw [oldId, newId, ha, hb]
   cases side <;> simp [HirzebruchSection.nextIndex, Nat.cast_add] <;> ring
 
-/-- A label above half the fiber degree strictly decreases the total multiplicity. -/
-theorem totalMultiplicity_decreases
-    (high : (s.ruledCoefficients frame source target).sectionCoeff <
-      2 * (s.ruledCoefficients frame source target).labelMultiplicity i) :
-    (pivot.coefficients source target).totalMultiplicity < (s.ruledCoefficients frame source target).totalMultiplicity := by
-  rw [pivot.totalMultiplicity_eq source target]
-  omega
-
 /-- At an interior pivot the continued section loses precisely the chosen
 multiplicity, including when another center has the same value. -/
 theorem sectionMultiplicities_eq :
-    let p := s.sourceSide.target.shape
     let q := pivot.mutation.shape
     let path := (pivot.sourcePath source).val
-    let y := s.ruledCoefficients frame source target
-    let z := pivot.coefficients source target
+    let y := hirzebruchPathCoefficients p k frame source H
+    let z := pivot.coefficients source H
     let J := Finset.univ.filter (OnBaseRay p source (frame.rays side.ray))
     let J' := Finset.univ.filter (OnBaseRay q path (pivot.sheared.marking.rays (side.ray : Fin 4)))
     J'.val.map (Sum.elim z.cornerMultiplicity z.labelMultiplicity) =
       (J.val.map (Sum.elim y.cornerMultiplicity y.labelMultiplicity)).erase (y.labelMultiplicity i) := by
-  let p := s.sourceSide.target.shape
   let q := pivot.mutation.shape
   let path := (pivot.sourcePath source).val
-  let y := s.ruledCoefficients frame source target
-  let z := pivot.coefficients source target
+  let y := hirzebruchPathCoefficients p k frame source H
+  let z := pivot.coefficients source H
   let U := frame.rays side.ray
   let V := pivot.sheared.marking.rays (side.ray : Fin 4)
   let J := Finset.univ.filter (OnBaseRay p source U)
@@ -466,11 +430,11 @@ theorem sectionMultiplicities_eq :
   have vals : ∀ j ∈ (J.erase (.inr i)).val, C' (e j) = C j := by
     intro j h
     cases j with
-    | inl j => exact pivot.retainedCorner_multiplicity source target j
+    | inl j => exact pivot.retainedCorner_multiplicity source H j
     | inr j =>
       have other : j ≠ i :=
         fun eq => (Finset.mem_erase.mp (Finset.mem_def.mpr h)).1 (congrArg Sum.inr eq)
-      exact pivot.retainedLabel_multiplicity source target j other
+      exact pivot.retainedLabel_multiplicity source H j other
   change J'.val.map C' = (J.val.map C).erase (C (.inr i))
   rw [sets, Finset.map_val, Multiset.map_map]
   exact (Multiset.map_congr rfl vals).trans (by
@@ -479,27 +443,25 @@ theorem sectionMultiplicities_eq :
 
 /-- The old corner order and old label slots give the exact transported index. -/
 def retainedCenterIndex :
-    (Fin source.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size) ≃
+    (Fin source.edges.length ⊕ Fin p.labels.size) ≃
       (Fin (pivot.sourcePath source).val.edges.length ⊕ Fin pivot.mutation.shape.labels.size) :=
   (finCongr (congrArg List.length (pivot.sourcePath source).property.symm)).sumCongr
     (finCongr pivot.mutation.labels_size.symm)
 
-theorem retainedCenterData (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
-    (u : Fin 4) (c : Fin source.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.sourceSide.target.shape source c)
-    (hit : OnBaseRay s.sourceSide.target.shape source (frame.rays u) c)
+theorem retainedCenterData
+    (u : Fin 4) (c : Fin source.edges.length ⊕ Fin p.labels.size)
+    (proper : IsProperCenter p source c)
+    (hit : OnBaseRay p source (frame.rays u) c)
     (other : c ≠ .inr i) :
-    let p := s.sourceSide.target.shape
     let q := pivot.mutation.shape
     let path := (pivot.sourcePath source).val
     let c' := pivot.retainedCenterIndex source c
     IsProperCenter q path c' ∧ OnBaseRay q path (pivot.sheared.marking.rays u) c' ∧
-      centerMultiplicity q path (pivot.goalClass target) c' = centerMultiplicity p source (s.goalClass target) c := by
-  let p := s.sourceSide.target.shape
+      centerMultiplicity q path (pivot.goalClass H) c' = centerMultiplicity p source (H) c := by
   let q := pivot.mutation.shape
   let path := (pivot.sourcePath source).val
-  have before := hirzebruchPathCoefficients_centers p frame source (s.goalClass target)
-  have after := hirzebruchPathCoefficients_centers q pivot.sheared.marking path (pivot.goalClass target)
+  have before := hirzebruchPathCoefficients_centers p frame source (H)
+  have after := hirzebruchPathCoefficients_centers q pivot.sheared.marking path (pivot.goalClass H)
   cases c with
   | inl j =>
     let j' := finCongr (congrArg List.length (pivot.sourcePath source).property.symm) j
@@ -507,17 +469,77 @@ theorem retainedCenterData (target : Fan.StarPath planeFan s.targetSide.target.s
       change path.rayIncidence (pivot.sheared.marking.rays u) j' ≠ 0
       rw [pivot.retainedCorner_incidence source u j]
       exact hit
-    have same := pivot.retainedCorner_multiplicity source target j
+    have same := pivot.retainedCorner_multiplicity source H j
     exact ⟨pivot.retainedCorner_proper source j proper, newHit,
       (congrFun after (.inl j')).symm.trans (same.trans (congrFun before (.inl j)))⟩
   | inr j =>
     have distinct : j ≠ i := fun eq => other (congrArg Sum.inr eq)
     let j' := finCongr pivot.mutation.labels_size.symm j
     have newHit := (pivot.retainedLabel_onBaseRay source u j distinct).2 hit
-    have same := pivot.retainedLabel_multiplicity source target j distinct
+    have same := pivot.retainedLabel_multiplicity source H j distinct
     exact ⟨newHit.label_proper, newHit,
       (congrFun after (.inr j')).symm.trans (same.trans (congrFun before (.inr j)))⟩
 
-end RuledInteriorPivot
+/-- Execute the interior mutation and transport its ruled basis to the resulting presentation. -/
+def replay {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k) {side : HirzebruchSection k}
+    {i : Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (pivot : RuledInteriorMutation s.synchronized.source.action.val.target.shape side s.frame i) :
+    RuledPreparation input side.nextIndex :=
+  let out := s.synchronized.mutateSource pivot.mutation_eq
+  let shape : out.source.action.val.target.shape = pivot.mutation.shape := out.source.shape
+  let path := ((pivot.sourcePath s.source).val.toEndpoint (congrArg PresentationShape.fan shape).symm).val
+  ⟨out, pivot.sheared.fan, pivot.sheared.marking, path, s.target⟩
 
-end ClusterFactorization.Boundary.SynchronizedInput
+/-- The replayed degrees and total multiplicity are those computed by the mutation. -/
+theorem replay_coefficients {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k) {side : HirzebruchSection k}
+    {i : Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (pivot : RuledInteriorMutation s.synchronized.source.action.val.target.shape side s.frame i)
+    (marking : input.HasIdentityMarking) :
+    let a := (pivot.replay s).coefficients marking
+    let b := pivot.coefficients s.source (s.synchronized.goalClass marking s.target)
+    (a.sectionCoeff, a.fiberCoeff, a.totalMultiplicity) = (b.sectionCoeff, b.fiberCoeff, b.totalMultiplicity) := by
+  let out := pivot.replay s
+  let new := out.synchronized.goalClass marking out.target
+  let frame := pivot.sheared.marking
+  let path := (pivot.sourcePath s.source).val
+  let shape : out.synchronized.source.action.val.target.shape = pivot.mutation.shape := out.synchronized.source.shape
+  let fields {c d : ℕ} (u : HirzebruchCoordinates c d) : ℤ × ℤ × ℤ :=
+    (u.sectionCoeff, u.fiberCoeff, u.totalMultiplicity)
+  have moved := s.synchronized.goalClass_mutateSource marking pivot.mutation_eq s.target
+  exact (hirzebruchPathCoefficients_toEndpoint shape frame path new).trans
+    (congrArg (fields ∘ hirzebruchPathCoefficients pivot.mutation.shape side.nextIndex frame path) moved)
+
+end RuledInteriorMutation
+
+/-- A high interior center on a marked section keeps the fiber degree and decreases total multiplicity. -/
+def RuledPreparation.descendAtInterior {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
+    (side : HirzebruchSection k) (marking : input.HasIdentityMarking)
+    (i : Fin s.synchronized.source.action.val.target.shape.labels.size)
+    (hit : OnBaseRay _ s.source (s.frame.rays side.ray) (.inr i))
+    (high : (s.coefficients marking).sectionCoeff <
+      2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) (.inr i)) :
+    { next : RuledPreparation input side.nextIndex //
+      (next.coefficients marking).sectionCoeff = (s.coefficients marking).sectionCoeff ∧
+        (next.coefficients marking).totalMultiplicity < (s.coefficients marking).totalMultiplicity } := by
+  let w := s.synchronized
+  let p := w.source.action.val.target.shape
+  let H := w.goalClass marking s.target
+  let y := s.coefficients marking
+  let pivot := RuledInteriorMutation.compute p side s.frame s.source i hit.charge_eq
+  let next := pivot.replay s
+  let z := pivot.coefficients s.source H
+  have same := pivot.replay_coefficients s marking
+  have degree : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq s.source H
+  have square := planeLinePullback_square _ (w.pullback_pairing marking) s.target
+  have canonical := planeLinePullback_canonical _ (w.pullback_pairing marking) (w.pullback_canonical marking) s.target
+  have total : z.totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * y.labelMultiplicity i :=
+    pivot.totalMultiplicity_eq s.source H square canonical
+  have selected : y.labelMultiplicity i = centerMultiplicity p s.source H (.inr i) :=
+    congrFun (hirzebruchPathCoefficients_centers p s.frame s.source H) (.inr i)
+  have decreased : z.totalMultiplicity < y.totalMultiplicity := by
+    rw [total, selected]
+    change y.sectionCoeff < 2 * centerMultiplicity p s.source H (.inr i) at high
+    omega
+  exact ⟨next, (congrArg Prod.fst same).trans degree, (congrArg (fun v => v.2.2) same).trans_lt decreased⟩
+
+end ClusterFactorization.Descent

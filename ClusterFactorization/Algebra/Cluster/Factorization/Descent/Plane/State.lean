@@ -74,22 +74,12 @@ theorem normalize_degree (s : Boundary.SynchronizedInput) (r : PlaneRefinement s
       (p.fan.gram p.labels.size).toBilin' (s.goalClass target) (r.line p.labels.size) := by
   let p := s.sourceSide.target.shape
   let e := r.frame
-  let q := p.inFrame e
-  let path : Fan.StarPath planeFan q.fan := r.path
-  let A := p.inFramePullback e
-  let H := s.goalClass target
-  let line (n : ℕ) := path.pullback n (planeClass n 1 (fun _ => 0))
+  let path : Fan.StarPath planeFan (p.inFrame e).fan := r.path
   have deg := ofPullback_degree (s.normalizeSource e) path target
   rw [LinearEquiv.trans_apply, ← Boundary.SynchronizedInput.goalClass] at deg
   change (ofPullback (s.normalizeSource e) path target).degree = _
   rw [deg]
-  change planeDegree q path (A.symm H) = _
-  rw [planeDegree_apply, planePathClass_line_eq_pullback]
-  have form := p.inFramePullback_pairing e (A.symm H) (line q.labels.size)
-  change (p.fan.gram p.labels.size).toBilin' (A (A.symm H)) (p.inFramePullback e (line q.labels.size)) = _ at form
-  rw [A.apply_symm_apply, p.inFramePullback_family e line] at form
-  change (r.fan.gram q.labels.size).toBilin' (line q.labels.size) (A.symm H) = _
-  exact ((Matrix.isSymm_toBilin'_iff_isSymm.mpr (r.fan.gram_isSymm q.labels.size)).eq _ _).trans form.symm
+  exact PlaneRefinement.degree_inFrame p r (s.goalClass target)
 
 end PlaneState
 

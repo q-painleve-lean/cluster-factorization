@@ -231,6 +231,20 @@ theorem replayStructural_append {source : Boundary.ValidatedPresentation} {words
         apply Subtype.ext
         exact (step.val.comp_assoc next.val last.val next.property last.property).symm
 
+/-- A directed-marking-preserving word and its certified auxiliary action. -/
+structure AuxiliaryReplay (source : Boundary.ValidatedPresentation) (q : PresentationShape)
+    (L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates) (word : List Move) where
+  step : StructuralInput.AuxiliaryRestriction source q L ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
+  replayed : replayStructural source word = .ok ⟨step.input, step.source_eq⟩
+  admissible : step.input.Admissible
+
+/-- Replay one certified mutation in the specified lattice. -/
+def mutationReplayStructural (source : Boundary.ValidatedPresentation) {k : Fin source.shape.labels.size}
+    {r : PresentationShape.MutationResult source.shape k} (computed : source.shape.mutate k = .ok r) :
+    AuxiliaryReplay source r.shape r.auxiliaryPullback.equivalence [.mutate k.val] :=
+  ⟨r.auxiliaryPullback.structuralStep (source := source),
+    replayStructural_single (Move.interpretStructural_mutate source computed), r.auxiliaryPullback.structuralStep_admissible⟩
+
 /-- Validate the starting presentation and independently replay a finite word. -/
 def replay (start : RawPresentation) (word : List Move) : Except MoveError StructuralInput := do
   let source ← start.validate.mapError .invalidStart
@@ -957,17 +971,10 @@ private theorem frameWord_pullback (p q : PresentationShape) {f : Fan} (e : Fan.
     lattice_cast_trans]
   exact (transport identify (p.inFrame_trans c d ▸ x)).trans (p.inFramePullback_trans c d x)
 
-/-- The frame replay certificate records the auxiliary action and its admissibility. -/
-structure StructuralFrameReplay (source : Boundary.ValidatedPresentation) {f : Fan}
-    (e : Fan.FrameChange f source.shape.fan) where
-  step : StructuralInput.AuxiliaryRestriction source (source.shape.inFrame e) (source.shape.inFramePullback e)
-    ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
-  replayed : replayStructural source (Move.frameWord e) = .ok ⟨step.input, step.source_eq⟩
-  admissible : step.input.Admissible
-
 /-- Replay the frame word and certify its full auxiliary action. -/
 def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
-    (e : Fan.FrameChange f source.shape.fan) : StructuralFrameReplay source e := by
+    (e : Fan.FrameChange f source.shape.fan) :
+    AuxiliaryReplay source (source.shape.inFrame e) (source.shape.inFramePullback e) (Move.frameWord e) := by
   let p := source.shape
   let shift := e.rays f.first
   let c := p.fan.rotateRaysFrame shift

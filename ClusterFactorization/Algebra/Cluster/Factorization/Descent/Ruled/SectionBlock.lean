@@ -47,9 +47,9 @@ def pivotAt {k : ℕ} (s : RuledState k) (side : HirzebruchSection k)
   let weight := centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) c
   match c with
   | .inr i =>
-    let selected := w.ruledInteriorPivot side s.marking s.source i onSection.charge_eq
-    ⟨ofPullback selected.synchronized selected.sheared.marking (selected.sourcePath s.source).val s.target,
-      [selected.move], [], weight⟩
+    let selected := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i onSection.charge_eq
+    ⟨ofPullback (w.mutateSource selected.mutation.auxiliaryPullback) selected.sheared.marking (selected.sourcePath s.source).val s.target,
+      [.mutate i.val], [], weight⟩
   | .inl i =>
     let first := s.source.cornerFirst i proper
     let neighbor := side.neighborAt s.marking first onSection
@@ -61,10 +61,10 @@ theorem pivotAt_inr {k : ℕ} (s : RuledState k) (side : HirzebruchSection k)
     (proper : IsProperCenter s.synchronized.sourceSide.target.shape s.source (.inr i))
     (onSection : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays side.ray) (.inr i)) :
     let w := s.synchronized
-    let selected := w.ruledInteriorPivot side s.marking s.source i onSection.charge_eq
+    let selected := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i onSection.charge_eq
     s.pivotAt side (.inr i) proper onSection =
-      ⟨ofPullback selected.synchronized selected.sheared.marking (selected.sourcePath s.source).val s.target,
-        [selected.move], [], centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) (.inr i)⟩ :=
+      ⟨ofPullback (w.mutateSource selected.mutation.auxiliaryPullback) selected.sheared.marking (selected.sourcePath s.source).val s.target,
+        [.mutate i.val], [], centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) (.inr i)⟩ :=
   (rfl)
 
 theorem pivotAt_inl {k : ℕ} (s : RuledState k) (side : HirzebruchSection k)
@@ -121,7 +121,11 @@ theorem pivotAt_advances {k : ℕ} (s : RuledState k) (side : HirzebruchSection 
   cases c with
   | inr i =>
     rw [pivotAt_inr]
-    exact (s.synchronized.ruledInteriorPivot side s.marking s.source i onSection.charge_eq).advances
+    let chosen := RuledInteriorMutation.compute s.synchronized.sourceSide.target.shape side s.marking s.source i
+      onSection.charge_eq
+    change s.synchronized.Advances [.mutate i.val] []
+      (s.synchronized.mutateSource chosen.mutation.auxiliaryPullback).synchronized
+    exact s.synchronized.mutateSource_advances chosen.mutation_eq
   | inl i =>
     rw [pivotAt_inl]
     exact SectionBlock.atCorner_advances _ _ [] [] _ (.refl s.synchronized)
@@ -255,33 +259,32 @@ private theorem pivotAtLabel_sectionMultiplicities (s : Boundary.SynchronizedInp
     let p := s.sourceSide.target.shape
     let H := s.goalClass target
     let u := frame.rays (hirzebruchPositiveSectionRay (k + 1))
-    let pivot := s.ruledInteriorPivot (.positive k) frame source i incident.charge_eq
-    (ofPullback pivot.synchronized pivot.sheared.marking (pivot.sourcePath source).val target).positiveSectionMultiplicities =
+    let pivot := RuledInteriorMutation.compute s.sourceSide.target.shape (.positive k) frame source i incident.charge_eq
+    (ofPullback (s.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking (pivot.sourcePath source).val target).positiveSectionMultiplicities =
       (centerMultiplicitiesOnRay p source H u).erase (centerMultiplicity p source H (.inr i)) := by
   let p := s.sourceSide.target.shape
   let side := HirzebruchSection.positive k
-  let pivot := s.ruledInteriorPivot side frame source i incident.charge_eq
+  let pivot := RuledInteriorMutation.compute s.sourceSide.target.shape side frame source i incident.charge_eq
   let path := (pivot.sourcePath source).val
   let v := pivot.sheared.marking.rays (hirzebruchPositiveSectionRay k)
   let u := frame.rays (hirzebruchPositiveSectionRay (k + 1))
   let H := s.goalClass target
-  let H' := pivot.goalClass target
-  have transport := ofPullback_sectionMultiplicities pivot.synchronized pivot.sheared.marking path target
+  let H' := pivot.goalClass (s.goalClass target)
+  have transport := ofPullback_sectionMultiplicities (s.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking path target
   have out :
-      (ofPullback pivot.synchronized pivot.sheared.marking path target).positiveSectionMultiplicities =
+      (ofPullback (s.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking path target).positiveSectionMultiplicities =
         centerMultiplicitiesOnRay pivot.mutation.shape path H' v := by
-    simpa only [H', Boundary.SynchronizedInput.RuledInteriorPivot.goalClass,
+    simpa only [H', RuledInteriorMutation.goalClass,
       Boundary.SynchronizedInput.sourceMutationPullback_apply, Boundary.SynchronizedInput.goalClass] using transport
-  have updated := pivot.sectionMultiplicities_eq source target
+  have updated := pivot.sectionMultiplicities_eq source H
   have old := hirzebruchPathCoefficients_centers p frame source H
   have new := hirzebruchPathCoefficients_centers pivot.mutation.shape pivot.sheared.marking path H'
   have chosen := s.ruledCoefficients_center frame source target (.inr i)
-  dsimp only [Sum.elim_inr] at chosen
+  dsimp only [Sum.elim_inr, Boundary.SynchronizedInput.ruledCoefficients] at chosen
   dsimp only at updated old new
-  rw [show Sum.elim (pivot.coefficients source target).cornerMultiplicity
-      (pivot.coefficients source target).labelMultiplicity = _ from new,
-    show Sum.elim (s.ruledCoefficients frame source target).cornerMultiplicity
-      (s.ruledCoefficients frame source target).labelMultiplicity = _ from old, chosen] at updated
+  rw [show Sum.elim (pivot.coefficients source H).cornerMultiplicity
+      (pivot.coefficients source H).labelMultiplicity = _ from new,
+    old, chosen] at updated
   exact out.trans updated
 
 private theorem pivotAtZero_sectionMultiplicities (s : Boundary.SynchronizedInput)
@@ -340,20 +343,8 @@ private theorem normalized_degrees {s : Boundary.SynchronizedInput} {k : ℕ}
   let y := hirzebruchPathCoefficients q k refinement.marking refinement.view.path (A.symm H)
   have coefficients := ofPullback_degrees (s.normalizeSource e) refinement.marking refinement.view.path target
   change _ = y.sectionCoeff ∧ _ = y.fiberCoeff at coefficients
-  have pair (j : Fin (hirzebruchFan k).rays.size) :
-      let x (r : ℕ) :=
-        refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
-      (q.fan.gram q.labels.size).toBilin' (A.symm H) (x _) =
-        (p.fan.gram p.labels.size).toBilin' H (e.coordinates p.labels.size (x _)) := by
-    let x (r : ℕ) :=
-      refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
-    have h := (p.inFramePullback_pairing e (A.symm H) (x q.labels.size)).symm
-    change _ = (p.fan.gram p.labels.size).toBilin' (A (A.symm H)) (A (x q.labels.size)) at h
-    rw [A.apply_symm_apply] at h
-    exact h.trans (congrArg ((p.fan.gram p.labels.size).toBilin' H) (p.inFramePullback_family e x))
-  have b := (hirzebruchPathCoefficients_pairings q k refinement.marking refinement.view.path (A.symm H)).1
-  have a := hirzebruchPathCoefficients_positive_pairing q k refinement.marking refinement.view.path (A.symm H)
-  exact ⟨coefficients.1.trans (b.symm.trans (pair _)), coefficients.2.trans (a.symm.trans (pair _))⟩
+  have form := refinement.coefficients_inFrame H
+  exact ⟨coefficients.1.trans (congrArg Prod.fst form), coefficients.2.trans (congrArg (fun v => v.2.1) form)⟩
 
 /-- The specified pivot preserves the fiber degree and updates the section degree. -/
 theorem pivotAt_degrees {k : ℕ} (s : RuledState k) (side : HirzebruchSection k)
@@ -368,32 +359,33 @@ theorem pivotAt_degrees {k : ℕ} (s : RuledState k) (side : HirzebruchSection k
   let w := s.synchronized
   cases c with
   | inr i =>
-    let chosen := w.ruledInteriorPivot side s.marking s.source i onSection.charge_eq
-    have out := ofPullback_degrees chosen.synchronized chosen.sheared.marking
+    let chosen := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i onSection.charge_eq
+    have out := ofPullback_degrees (w.mutateSource chosen.mutation.auxiliaryPullback) chosen.sheared.marking
       (chosen.sourcePath s.source).val s.target
     have output :
-        (ofPullback chosen.synchronized chosen.sheared.marking
+        (ofPullback (w.mutateSource chosen.mutation.auxiliaryPullback) chosen.sheared.marking
           (chosen.sourcePath s.source).val s.target).coefficients.sectionCoeff =
-            (chosen.coefficients s.source s.target).sectionCoeff ∧
-        (ofPullback chosen.synchronized chosen.sheared.marking
+            (chosen.coefficients s.source (w.goalClass s.target)).sectionCoeff ∧
+        (ofPullback (w.mutateSource chosen.mutation.auxiliaryPullback) chosen.sheared.marking
           (chosen.sourcePath s.source).val s.target).coefficients.fiberCoeff =
-            (chosen.coefficients s.source s.target).fiberCoeff := by
-      simpa only [Boundary.SynchronizedInput.RuledInteriorPivot.coefficients,
-        Boundary.SynchronizedInput.RuledInteriorPivot.goalClass,
+            (chosen.coefficients s.source (w.goalClass s.target)).fiberCoeff := by
+      simpa only [RuledInteriorMutation.coefficients,
+        RuledInteriorMutation.goalClass,
         Boundary.SynchronizedInput.sourceMutationPullback_apply, Boundary.SynchronizedInput.goalClass] using out
-    have step := chosen.fiberCoefficient_eq s.source s.target
+    have step := chosen.fiberCoefficient_eq s.source (w.goalClass s.target)
     have center := w.ruledCoefficients_center s.marking s.source s.target (.inr i)
-    dsimp only [Sum.elim_inr] at center step
+    dsimp only [Sum.elim_inr, Boundary.SynchronizedInput.ruledCoefficients] at center step
     rw [center] at step
-    exact ⟨output.1.trans (chosen.fiberDegree_eq s.source s.target), output.2.trans step⟩
+    exact ⟨output.1.trans (chosen.fiberDegree_eq s.source (w.goalClass s.target)), output.2.trans step⟩
   | inl i =>
     let first := s.source.cornerFirst i proper
     let neighbor := side.neighborAt s.marking first onSection
     let refined := side.rebaseCorner neighbor.val s.marking first neighbor.property
     have output := normalized_degrees refined s.target
-    have step := w.ruledCorner_degrees side neighbor.val s.marking s.source s.target first neighbor.property
+    have step := ruledCorner_degrees w.sourceSide.target.shape side neighbor.val s.marking s.source
+      (w.goalClass s.target) first neighbor.property
     have center := w.ruledCoefficients_center s.marking s.source s.target (.inl i)
-    dsimp only [Sum.elim_inl] at step center
+    dsimp only [Sum.elim_inl, Boundary.SynchronizedInput.ruledCoefficients] at step center
     rw [center] at step
     exact ⟨output.1.trans step.1, output.2.trans step.2⟩
 
@@ -402,33 +394,10 @@ private theorem normalized_totalMultiplicity {s : Boundary.SynchronizedInput} {k
     (target : Fan.StarPath planeFan s.targetSide.target.shape.fan) :
     let next := ofPullback (s.normalizeSource refinement.view.frame) refinement.marking refinement.view.path target
     next.coefficients.totalMultiplicity = refinement.totalMultiplicity (s.goalClass target) := by
-  let p := s.sourceSide.target.shape
-  let e := refinement.view.frame
-  let q := p.inFrame e
-  let path : Fan.StarPath refinement.base q.fan := refinement.view.path
-  let out := s.normalizeSource e
-  let next := ofPullback out refinement.marking path target
-  let H := s.goalClass target
-  let H' := (p.inFramePullback e).symm H
-  let B := (p.fan.gram p.labels.size).toBilin' H
-  let M := Sum.elim (fun i => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
-    (fun j => B (Pi.single (.inr j) 1))
-  let indices := inFrameCenterIndex p e path
-  have h := ofPullback_totalMultiplicity out refinement.marking path target
+  have h := ofPullback_totalMultiplicity (s.normalizeSource refinement.view.frame) refinement.marking
+    refinement.view.path target
   rw [LinearEquiv.trans_apply, ← Boundary.SynchronizedInput.goalClass] at h
-  change next.coefficients.totalMultiplicity = refinement.totalMultiplicity H
-  rw [h]
-  unfold HirzebruchCoordinates.totalMultiplicity
-  rw [hirzebruchPathCoefficients_centers q refinement.marking path H']
-  have eq (c : Fin path.edges.length ⊕ Fin q.labels.size) :
-      centerMultiplicity q path H' c = M (indices c) :=
-    centerMultiplicity_inFrame p e path H c
-  calc
-    _ = ∑ c, M (indices c) := Finset.sum_congr rfl (fun c _ => eq c)
-    _ = ∑ c, M c := Equiv.sum_comp indices M
-    _ = refinement.totalMultiplicity H := by
-      unfold RuledRefinement.totalMultiplicity
-      exact Fintype.sum_sum_type M
+  exact h.trans (congrArg (fun v => v.2.2) (refinement.coefficients_inFrame (s.goalClass target)))
 
 /-- The total multiplicity changes by the inverse multiplicity minus the selected one. -/
 theorem pivotAt_totalMultiplicity {k : ℕ} (s : RuledState k) (side : HirzebruchSection k)
@@ -441,17 +410,18 @@ theorem pivotAt_totalMultiplicity {k : ℕ} (s : RuledState k) (side : Hirzebruc
   let w := s.synchronized
   cases c with
   | inr i =>
-    let pivot := w.ruledInteriorPivot side s.marking s.source i onSection.charge_eq
+    let pivot := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i onSection.charge_eq
     let path := (pivot.sourcePath s.source).val
-    let out := ofPullback pivot.synchronized pivot.sheared.marking path s.target
-    have transported := ofPullback_totalMultiplicity pivot.synchronized pivot.sheared.marking path s.target
-    have output : out.coefficients.totalMultiplicity = (pivot.coefficients s.source s.target).totalMultiplicity := by
-      simpa only [Boundary.SynchronizedInput.RuledInteriorPivot.coefficients,
-        Boundary.SynchronizedInput.RuledInteriorPivot.goalClass,
+    let out := ofPullback (w.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking path s.target
+    have transported := ofPullback_totalMultiplicity (w.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking path s.target
+    have output : out.coefficients.totalMultiplicity = (pivot.coefficients s.source (w.goalClass s.target)).totalMultiplicity := by
+      simpa only [RuledInteriorMutation.coefficients,
+        RuledInteriorMutation.goalClass,
         Boundary.SynchronizedInput.sourceMutationPullback_apply, Boundary.SynchronizedInput.goalClass] using transported
-    have step := pivot.totalMultiplicity_eq s.source s.target
+    have step := pivot.totalMultiplicity_eq s.source (w.goalClass s.target)
+      (w.goalClass_square s.target) (w.goalClass_canonical s.target)
     have center := w.ruledCoefficients_center s.marking s.source s.target (.inr i)
-    dsimp only [Sum.elim_inr] at center step
+    dsimp only [Sum.elim_inr, Boundary.SynchronizedInput.ruledCoefficients] at center step
     rw [center] at step
     exact output.trans step
   | inl i =>
@@ -459,9 +429,10 @@ theorem pivotAt_totalMultiplicity {k : ℕ} (s : RuledState k) (side : Hirzebruc
     let neighbor := side.neighborAt s.marking first onSection
     let refined := side.rebaseCorner neighbor.val s.marking first neighbor.property
     have output := normalized_totalMultiplicity refined s.target
-    have step := w.ruledCorner_totalMultiplicity side neighbor.val s.marking s.source s.target first neighbor.property
+    have step := ruledCorner_totalMultiplicity w.sourceSide.target.shape side neighbor.val s.marking s.source
+      (w.goalClass s.target) first neighbor.property
     have center := w.ruledCoefficients_center s.marking s.source s.target (.inl i)
-    dsimp only [Sum.elim_inl] at step center
+    dsimp only [Sum.elim_inl, Boundary.SynchronizedInput.ruledCoefficients] at step center
     rw [center] at step
     exact output.trans step
 
@@ -661,11 +632,11 @@ private theorem atCorner_hasLabel {s : Boundary.SynchronizedInput} {k : ℕ}
 private theorem atInterior_hasFiber {s : Boundary.SynchronizedInput} {k : ℕ} {base : Fan}
     {side : HirzebruchSection k} {marking : Fan.FrameChange (hirzebruchFan k) base}
     {i : Fin s.sourceSide.target.shape.labels.size}
-    (pivot : s.RuledInteriorPivot side marking i) (source : Fan.StarPath base s.sourceSide.target.shape.fan)
+    (pivot : RuledInteriorMutation s.sourceSide.target.shape side marking i) (source : Fan.StarPath base s.sourceSide.target.shape.fan)
     (target : Fan.StarPath planeFan s.targetSide.target.shape.fan) (u : Fin 4) (fiber : u = 1 ∨ u = 3)
     (lower : ℤ)
     (tracked : (⟨s, base, marking, source, target⟩ : RuledState k).HasCenterOnRay u lower) :
-    (ofPullback pivot.synchronized pivot.sheared.marking (pivot.sourcePath source).val target).HasCenterOnRay u lower := by
+    (ofPullback (s.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking (pivot.sourcePath source).val target).HasCenterOnRay u lower := by
   let path := (pivot.sourcePath source).val
   obtain ⟨c, proper, onRay, weight⟩ := tracked
   have distinct : c ≠ .inr i := by
@@ -676,14 +647,14 @@ private theorem atInterior_hasFiber {s : Boundary.SynchronizedInput} {k : ℕ} {
     have hs := side.ray_isSection
     rcases fiber with rfl | rfl <;> rcases hs with hs | hs <;> rw [hs] at mark <;> contradiction
   let d := pivot.retainedCenterIndex source c
-  let d' := ofPullback_centerIndex pivot.synchronized pivot.sheared.marking path target d
-  have carried := pivot.retainedCenterData source target u c proper onRay distinct
-  have data := ofPullback_centerData pivot.synchronized pivot.sheared.marking path target d u
+  let d' := ofPullback_centerIndex (s.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking path target d
+  have carried := pivot.retainedCenterData source (s.goalClass target) u c proper onRay distinct
+  have data := ofPullback_centerData (s.mutateSource pivot.mutation.auxiliaryPullback) pivot.sheared.marking path target d u
   refine ⟨d', data.1.mpr carried.1, data.2.1.mpr carried.2.1, ?_⟩
-  have goal_eq : s.sourceMutationPullback pivot.certificate
-      (planePathClass s.targetSide.target.shape target 1 (fun _ => 0) (fun _ => 0)) = pivot.goalClass target := by
+  have goal_eq : s.sourceMutationPullback pivot.mutation.auxiliaryPullback
+      (planePathClass s.targetSide.target.shape target 1 (fun _ => 0) (fun _ => 0)) = pivot.goalClass (s.goalClass target) := by
     simp only [Boundary.SynchronizedInput.sourceMutationPullback_apply, Boundary.SynchronizedInput.goalClass,
-      Boundary.SynchronizedInput.RuledInteriorPivot.goalClass]
+      RuledInteriorMutation.goalClass]
   have same := data.2.2
   dsimp only at same carried
   rw [goal_eq] at same
@@ -843,8 +814,8 @@ private theorem positivePivot_hasCenterOnFiber {k : ℕ} (s : RuledState (k + 1)
   dsimp only
   split
   · rename_i i proper incidence best found
-    let pivot := w.ruledInteriorPivot side s.marking s.source i incidence.charge_eq
-    exact atInterior_hasFiber pivot s.source s.target u fiber lower tracked
+    let pivot := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i incidence.charge_eq
+    exact atInterior_hasFiber (s := w) pivot s.source s.target u fiber lower tracked
   · rename_i i proper incidence best found
     let first := s.source.cornerFirst i proper
     let neighbor := side.neighborAt s.marking first incidence

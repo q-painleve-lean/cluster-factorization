@@ -14,6 +14,131 @@ public section
 
 namespace ClusterFactorization.Descent
 
+/-- Actual ruled and plane refinements of a general synchronized pair. -/
+structure RuledPreparation (input : StructuralInput) (k : ℕ) where
+  synchronized : Boundary.AlignedSynchronization input
+  base : Fan
+  frame : Fan.FrameChange (hirzebruchFan k) base
+  source : Fan.StarPath base synchronized.source.action.val.target.shape.fan
+  target : Fan.StarPath planeFan synchronized.target.action.val.target.shape.fan
+
+namespace RuledPreparation
+
+variable {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
+
+/-- The target plane line in the marked ruled basis of the source. -/
+@[expose] def coefficients (marked : input.HasIdentityMarking) :
+    HirzebruchCoordinates s.source.edges.length s.synchronized.source.action.val.target.shape.labels.size :=
+  hirzebruchPathCoefficients _ k s.frame s.source (s.synchronized.goalClass marked s.target)
+
+theorem coefficients_bounds (marked : input.HasIdentityMarking) (valid : input.Admissible) :
+    0 < (s.coefficients marked).sectionCoeff ∧ k * (s.coefficients marked).sectionCoeff ≤ (s.coefficients marked).fiberCoeff :=
+  s.synchronized.goalClass_ruled_bounds marked valid k s.frame s.source s.target
+
+end RuledPreparation
+
+/-- Compute the total of all center multiplicities on the actual presentation. -/
+@[expose] def RuledRefinement.totalMultiplicity {k : ℕ} {p : PresentationShape}
+    (next : RuledRefinement k p.fan) (x : p.LatticeCoordinates) : ℤ :=
+  let L := (p.fan.gram p.labels.size).toBilin' x
+  (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
+    (next.view.path.cornerExceptional p.labels.size j))) +
+    ∑ i : Fin p.labels.size, L (p.exceptional i)
+
+/-- The normalized degrees and total multiplicity read the same classes on the original presentation. -/
+theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}
+    (refinement : RuledRefinement k p.fan) (H : p.LatticeCoordinates) :
+    let e := refinement.view.frame
+    let q := p.inFrame e
+    let path := refinement.view.path
+    let y := hirzebruchPathCoefficients q k refinement.marking path ((p.inFramePullback e).symm H)
+    let L := (p.fan.gram p.labels.size).toBilin' H
+    let R (j : Fin (hirzebruchFan k).rays.size) :=
+      L (e.coordinates p.labels.size (path.pullback p.labels.size
+        (refinement.base.toricBoundary p.labels.size (refinement.marking.rays j))))
+    (y.sectionCoeff, y.fiberCoeff, y.totalMultiplicity) =
+      (R (hirzebruchFiberRay k), R (hirzebruchPositiveSectionRay k), refinement.totalMultiplicity H) := by
+  let e := refinement.view.frame
+  let q := p.inFrame e
+  let path : Fan.StarPath refinement.base q.fan := refinement.view.path
+  let A := p.inFramePullback e
+  let H' := A.symm H
+  have pair (j : Fin (hirzebruchFan k).rays.size) :
+      let x (r : ℕ) :=
+        refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
+      (q.fan.gram q.labels.size).toBilin' (A.symm H) (x _) =
+        (p.fan.gram p.labels.size).toBilin' H (e.coordinates p.labels.size (x _)) := by
+    let x (r : ℕ) :=
+      refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
+    have h := (p.inFramePullback_pairing e (A.symm H) (x q.labels.size)).symm
+    change _ = (p.fan.gram p.labels.size).toBilin' (A (A.symm H)) (A (x q.labels.size)) at h
+    rw [A.apply_symm_apply] at h
+    exact h.trans (congrArg ((p.fan.gram p.labels.size).toBilin' H) (p.inFramePullback_family e x))
+  have b := (hirzebruchPathCoefficients_pairings q k refinement.marking refinement.view.path (A.symm H)).1
+  have a := hirzebruchPathCoefficients_positive_pairing q k refinement.marking refinement.view.path (A.symm H)
+  dsimp only
+  apply Prod.ext (b.symm.trans (pair _))
+  apply Prod.ext (a.symm.trans (pair _))
+  let B := (p.fan.gram p.labels.size).toBilin' H
+  let M := Sum.elim (fun i => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
+    (fun j => B (Pi.single (.inr j) 1))
+  let indices := inFrameCenterIndex p e path
+  change (hirzebruchPathCoefficients q k refinement.marking path H').totalMultiplicity = _
+  unfold HirzebruchCoordinates.totalMultiplicity
+  rw [hirzebruchPathCoefficients_centers q refinement.marking path H']
+  have eq (c : Fin path.edges.length ⊕ Fin q.labels.size) :
+      centerMultiplicity q path H' c = M (indices c) :=
+    centerMultiplicity_inFrame p e path H c
+  calc
+    _ = ∑ c, M (indices c) := Finset.sum_congr rfl (fun c _ => eq c)
+    _ = ∑ c, M c := Equiv.sum_comp indices M
+    _ = refinement.totalMultiplicity H := by
+      unfold RuledRefinement.totalMultiplicity
+      exact Fintype.sum_sum_type M
+
+/-- Transport degrees and total multiplicity along a presentation equality. -/
+theorem hirzebruchPathCoefficients_toEndpoint {a b : PresentationShape} (same : a = b)
+    {k : ℕ} {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
+    (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) :
+    let u := hirzebruchPathCoefficients a k frame (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x
+    let v := hirzebruchPathCoefficients b k frame path (same ▸ x)
+    (u.sectionCoeff, u.fiberCoeff, u.totalMultiplicity) = (v.sectionCoeff, v.fiberCoeff, v.totalMultiplicity) := by
+  subst b
+  rfl
+
+/-- Replay the source frame changes of a ruled refinement. -/
+def normalizeRuled {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
+    (r : RuledRefinement k sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) : RuledPreparation input k :=
+  let out := sync.inSourceFrame r.view.frame
+  let path := (r.view.path.toEndpoint out.property.1.symm).val
+  ⟨out.val, r.base, r.marking, path, sync.inSourceFrame_targetPath r.view.frame target⟩
+
+/-- Read the degrees and total multiplicity after replaying the source frame changes. -/
+theorem normalizeRuled_coefficients {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
+    (r : RuledRefinement k sync.source.action.val.target.shape.fan) (marking : input.HasIdentityMarking)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let out := normalizeRuled sync r target
+    let p := sync.source.action.val.target.shape
+    let H := sync.goalClass marking target
+    let L := (p.fan.gram p.labels.size).toBilin' H
+    let R (j : Fin (hirzebruchFan k).rays.size) :=
+      L (r.view.frame.coordinates p.labels.size (r.view.path.pullback p.labels.size
+        (r.base.toricBoundary p.labels.size (r.marking.rays j))))
+    let y := out.coefficients marking
+    (y.sectionCoeff, y.fiberCoeff, y.totalMultiplicity) =
+      (R (hirzebruchFiberRay k), R (hirzebruchPositiveSectionRay k), r.totalMultiplicity H) := by
+  let out := normalizeRuled sync r target
+  let source_eq := sync.inSourceFrame_source_shape r.view.frame
+  let H := out.synchronized.goalClass marking out.target
+  have goal := sync.goalClass_inSourceFrame marking r.view.frame target
+  change (source_eq ▸ H : (sync.source.action.val.target.shape.inFrame r.view.frame).LatticeCoordinates) =
+    (sync.source.action.val.target.shape.inFramePullback r.view.frame).symm (sync.goalClass marking target) at goal
+  have between := hirzebruchPathCoefficients_toEndpoint source_eq r.marking r.view.path H
+  dsimp only at between
+  rw [goal] at between
+  exact between.trans (r.coefficients_inFrame (sync.goalClass marking target))
+
 /-- A synchronized ruled source with a marked base and a plane target. -/
 structure RuledState (k : ℕ) where
   synchronized : Boundary.SynchronizedInput

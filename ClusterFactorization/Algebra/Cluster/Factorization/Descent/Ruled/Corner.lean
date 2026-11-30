@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.State
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Order
 
@@ -280,14 +280,6 @@ end HirzebruchSection
 end ClusterFactorization.Descent
 
 namespace ClusterFactorization.Descent
-
-/-- Compute the total of all center multiplicities on the actual presentation. -/
-@[expose] def RuledRefinement.totalMultiplicity {k : ℕ} {p : PresentationShape}
-    (next : RuledRefinement k p.fan) (x : p.LatticeCoordinates) : ℤ :=
-  let L := (p.fan.gram p.labels.size).toBilin' x
-  (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
-    (next.view.path.cornerExceptional p.labels.size j))) +
-    ∑ i : Fin p.labels.size, L (p.exceptional i)
 
 namespace HirzebruchSection
 
@@ -744,43 +736,39 @@ end HirzebruchSection
 
 end ClusterFactorization.Descent
 
-namespace ClusterFactorization.Boundary.SynchronizedInput
+namespace ClusterFactorization.Descent
 
-open Descent
-
-variable (s : SynchronizedInput) {k : ℕ} {base : Fan}
+variable (p : PresentationShape) {k : ℕ} {base : Fan}
     (side : HirzebruchSection k) (neighbor : SectionNeighbor)
     (marking : Fan.FrameChange (hirzebruchFan k) base)
-    (source : Fan.StarPath base s.sourceSide.target.shape.fan)
-    (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
+    (source : Fan.StarPath base p.fan)
+    (H : p.LatticeCoordinates)
     {i : Fin source.edges.length} (first : source.CornerFirst i)
     (edge : first.edge = marking.rays (side.cornerEdge neighbor))
 
 /-- The two degrees after absorbing an existing section corner. The positive
 section and fiber are read in the new frame on the actual source. -/
 theorem ruledCorner_degrees :
-    let p := s.sourceSide.target.shape
     let new := side.rebaseCorner neighbor marking first edge
-    let y := s.ruledCoefficients marking source target
-    let L := (p.fan.gram p.labels.size).toBilin' (s.goalClass target)
+    let y := hirzebruchPathCoefficients p k marking source H
+    let L := (p.fan.gram p.labels.size).toBilin' (H)
     let a := L (new.view.frame.coordinates p.labels.size (new.view.path.pullback p.labels.size
       (new.base.toricBoundary p.labels.size (new.marking.rays (hirzebruchPositiveSectionRay side.nextIndex)))))
     let b := L (new.view.frame.coordinates p.labels.size (new.view.path.pullback p.labels.size
       (new.base.toricBoundary p.labels.size (new.marking.rays (hirzebruchFiberRay side.nextIndex)))))
     b = y.sectionCoeff ∧
       a = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.cornerMultiplicity i := by
-  let p := s.sourceSide.target.shape
   let new := side.rebaseCorner neighbor marking first edge
-  let y := s.ruledCoefficients marking source target
-  let L := (p.fan.gram p.labels.size).toBilin' (s.goalClass target)
+  let y := hirzebruchPathCoefficients p k marking source H
+  let L := (p.fan.gram p.labels.size).toBilin' (H)
   let T (j : Fin (hirzebruchFan side.nextIndex).rays.size) :=
     L (new.view.frame.coordinates p.labels.size (new.view.path.pullback p.labels.size
       (new.base.toricBoundary p.labels.size (new.marking.rays j))))
   have hFiber : T (hirzebruchFiberRay side.nextIndex) = y.sectionCoeff :=
     (congrArg L (side.rebaseCorner_fiber neighbor marking first edge p.labels.size)).trans
-      (s.ruledCoefficients_pairings marking source target).1
+      (hirzebruchPathCoefficients_pairings p k marking source H).1
   have hCorner : y.cornerMultiplicity i = L (source.cornerExceptional p.labels.size i) := by
-    simpa only [Sum.elim_inl, centerMultiplicity_corner] using s.ruledCoefficients_center marking source target (.inl i)
+    simpa only [Sum.elim_inl, centerMultiplicity_corner] using congrFun (hirzebruchPathCoefficients_centers p marking source H) (.inl i)
   have hSection := congrArg L (side.rebaseCorner_section neighbor marking first edge p.labels.size)
   change T (side.ray : Fin 4) = L
       (source.pullback p.labels.size (base.toricBoundary p.labels.size (marking.rays side.ray)) -
@@ -800,7 +788,7 @@ theorem ruledCorner_degrees :
       L (source.pullback p.labels.size
         (base.toricBoundary p.labels.size (marking.rays (hirzebruchSectionRay k)))) -
       y.cornerMultiplicity i at hSection
-    have hOld := (s.ruledCoefficients_pairings marking source target).2
+    have hOld := (hirzebruchPathCoefficients_pairings p k marking source H).2
     rw [hOld] at hSection
     change T (hirzebruchSectionRay (k + 1)) =
       y.fiberCoeff - (k : ℤ) * y.sectionCoeff - y.cornerMultiplicity i at hSection
@@ -815,7 +803,7 @@ theorem ruledCorner_degrees :
       L (source.pullback p.labels.size
         (base.toricBoundary p.labels.size (marking.rays (hirzebruchPositiveSectionRay (k + 1))))) -
       y.cornerMultiplicity i at hSection
-    have hOld := hirzebruchPathCoefficients_positive_pairing p (k + 1) marking source (s.goalClass target)
+    have hOld := hirzebruchPathCoefficients_positive_pairing p (k + 1) marking source (H)
     rw [hOld] at hSection
     change T (hirzebruchPositiveSectionRay k) = y.fiberCoeff - y.cornerMultiplicity i at hSection
     simp only [HirzebruchSection.nextIndex, Nat.not_succ_lt_self, ite_false, add_zero]
@@ -823,21 +811,102 @@ theorem ruledCorner_degrees :
 
 /-- The inverse corner has multiplicity equal to the fiber degree minus the selected multiplicity. -/
 theorem ruledCorner_inverseMultiplicity :
-    let p := s.sourceSide.target.shape
     let new := side.rebaseCorner neighbor marking first edge
     let inverse := side.rebaseCorner_inverseIndex neighbor marking first edge
-    (p.fan.gram p.labels.size).toBilin' (s.goalClass target)
+    (p.fan.gram p.labels.size).toBilin' (H)
       (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size inverse)) =
-      (s.ruledCoefficients marking source target).sectionCoeff -
-        (s.ruledCoefficients marking source target).cornerMultiplicity i := by
-  let p := s.sourceSide.target.shape
-  let L := (p.fan.gram p.labels.size).toBilin' (s.goalClass target)
+      (hirzebruchPathCoefficients p k marking source H).sectionCoeff -
+        (hirzebruchPathCoefficients p k marking source H).cornerMultiplicity i := by
+  let L := (p.fan.gram p.labels.size).toBilin' (H)
   have h := congrArg L (side.rebaseCorner_inverse neighbor marking first edge p.labels.size)
-  have old := s.ruledCoefficients_center marking source target (.inl i)
+  have old := congrFun (hirzebruchPathCoefficients_centers p marking source H) (.inl i)
   simp only [Sum.elim_inl, centerMultiplicity_corner] at old
   dsimp only at h ⊢
-  rw [map_sub, (s.ruledCoefficients_pairings marking source target).1, ← old] at h
+  rw [map_sub, (hirzebruchPathCoefficients_pairings p k marking source H).1, ← old] at h
   exact h
+
+/-- The rebase replaces the selected multiplicity by the fiber degree minus that
+multiplicity, preserving the multiplicities of all other centers. -/
+theorem ruledCorner_totalMultiplicity :
+    let new := side.rebaseCorner neighbor marking first edge
+    let y := hirzebruchPathCoefficients p k marking source H
+    new.totalMultiplicity (H) =
+      y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i := by
+  let x := H
+  let new := side.rebaseCorner neighbor marking first edge
+  let L := (p.fan.gram p.labels.size).toBilin' x
+  let y := hirzebruchPathCoefficients p k marking source H
+  let e := (finCongr first.length_eq).trans (finCongr (side.rebaseCorner_length neighbor marking first edge).symm)
+  have oldCorner (j : Fin source.edges.length) :
+      y.cornerMultiplicity j = L (source.cornerExceptional p.labels.size j) := by
+    simpa only [Sum.elim_inl, centerMultiplicity_corner] using congrFun (hirzebruchPathCoefficients_centers p marking source H) (.inl j)
+  have oldLabel (j : Fin p.labels.size) : y.labelMultiplicity j = L (p.exceptional j) := by
+    simpa only [Sum.elim_inr, centerMultiplicity_label] using congrFun (hirzebruchPathCoefficients_centers p marking source H) (.inr j)
+  have oldSplit := first.sum_remaining y.cornerMultiplicity
+  let m (j : Fin new.view.path.edges.length) :=
+    L (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size j))
+  have hInv : m (e 0) = y.sectionCoeff - y.cornerMultiplicity i :=
+    ruledCorner_inverseMultiplicity p side neighbor marking source H first edge
+  have hTail (j : Fin first.remaining.edges.length) : m (e j.succ) = y.cornerMultiplicity (first.remainingIndex j) := by
+    have h := side.rebaseCorner_oldCorner neighbor marking first edge p.labels.size j
+    exact (congrArg L h).trans (oldCorner _).symm
+  have hNew : (∑ j, m j) = (y.sectionCoeff - y.cornerMultiplicity i) +
+      ∑ j : Fin first.remaining.edges.length, y.cornerMultiplicity (first.remainingIndex j) := by
+    rw [← Equiv.sum_comp e m, Fin.sum_univ_succ]
+    simp only [hInv, hTail]
+  change new.totalMultiplicity x = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i
+  unfold RuledRefinement.totalMultiplicity HirzebruchCoordinates.totalMultiplicity
+  simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, oldLabel]
+  change (∑ j, m j) + (∑ j, L (p.exceptional j)) =
+    ((∑ j, y.cornerMultiplicity j) + (∑ j, L (p.exceptional j))) +
+      y.sectionCoeff - 2 * y.cornerMultiplicity i
+  rw [oldSplit, hNew]
+  ring
+
+/-- Execute the framed replay of a high corner on either ruled section. -/
+def RuledPreparation.descendAtCorner {input : StructuralInput} {k : ℕ} (state : RuledPreparation input k)
+    (side : HirzebruchSection k) (marking : input.HasIdentityMarking)
+    (i : Fin state.source.edges.length)
+    (proper : IsProperCenter _ state.source (.inl i))
+    (hit : OnBaseRay _ state.source (state.frame.rays side.ray) (.inl i))
+    (high : (state.coefficients marking).sectionCoeff <
+      2 * centerMultiplicity _ state.source (state.synchronized.goalClass marking state.target) (.inl i)) :
+    { next : RuledPreparation input side.nextIndex //
+      (next.coefficients marking).sectionCoeff = (state.coefficients marking).sectionCoeff ∧
+        (next.coefficients marking).totalMultiplicity < (state.coefficients marking).totalMultiplicity } := by
+  let sync := state.synchronized
+  let p := sync.source.action.val.target.shape
+  let H := sync.goalClass marking state.target
+  let first := state.source.cornerFirst i proper
+  let neighbor := side.neighborAt state.frame first hit
+  let r := side.rebaseCorner neighbor.val state.frame first neighbor.property
+  let next := normalizeRuled sync r state.target
+  let y := state.coefficients marking
+  have degrees := ruledCorner_degrees p side neighbor.val state.frame state.source H first neighbor.property
+  have total := ruledCorner_totalMultiplicity p side neighbor.val state.frame state.source H first neighbor.property
+  have actual := normalizeRuled_coefficients sync r marking state.target
+  have selected : y.cornerMultiplicity i = centerMultiplicity p state.source H (.inl i) :=
+    congrFun (hirzebruchPathCoefficients_centers p state.frame state.source H) (.inl i)
+  have decrease : r.totalMultiplicity H < y.totalMultiplicity := by
+    change r.totalMultiplicity H = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i at total
+    rw [total, selected]
+    change y.sectionCoeff < 2 * centerMultiplicity p state.source H (.inl i) at high
+    omega
+  exact ⟨next, (congrArg Prod.fst actual).trans degrees.1, (congrArg (fun v => v.2.2) actual).trans_lt decrease⟩
+
+end ClusterFactorization.Descent
+
+namespace ClusterFactorization.Boundary.SynchronizedInput
+
+open Descent
+
+variable (s : SynchronizedInput) {k : ℕ} {base : Fan}
+    (side : HirzebruchSection k) (neighbor : SectionNeighbor)
+    (marking : Fan.FrameChange (hirzebruchFan k) base)
+    (source : Fan.StarPath base s.sourceSide.target.shape.fan)
+    (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
+    {i : Fin source.edges.length} (first : source.CornerFirst i)
+    (edge : first.edge = marking.rays (side.cornerEdge neighbor))
 
 /-- A tracked center on the replaced fiber can switch to the inverse corner without losing multiplicity. -/
 theorem ruledCorner_inverseMultiplicity_ge
@@ -857,58 +926,11 @@ theorem ruledCorner_inverseMultiplicity_ge
     exact Int.one_ne_zero
   have pair := s.ruledFiber_pair_multiplicity_le marking source target u (side.cornerFiberRay_isFiber neighbor)
     different onFiber selected
+  simp only [ruledCoefficients] at pair
   have old := s.ruledCoefficients_center marking source target (.inl i)
-  simp only [Sum.elim_inl] at old
+  simp only [Sum.elim_inl, ruledCoefficients] at old
   dsimp only
-  rw [s.ruledCorner_inverseMultiplicity side neighbor marking source target first edge, old]
-  omega
-
-/-- The rebase replaces the selected multiplicity by the fiber degree minus that
-multiplicity, preserving the multiplicities of all other centers. -/
-theorem ruledCorner_totalMultiplicity :
-    let new := side.rebaseCorner neighbor marking first edge
-    let y := s.ruledCoefficients marking source target
-    new.totalMultiplicity (s.goalClass target) =
-      y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i := by
-  let p := s.sourceSide.target.shape
-  let x := s.goalClass target
-  let new := side.rebaseCorner neighbor marking first edge
-  let L := (p.fan.gram p.labels.size).toBilin' x
-  let y := s.ruledCoefficients marking source target
-  let e := (finCongr first.length_eq).trans (finCongr (side.rebaseCorner_length neighbor marking first edge).symm)
-  have oldCorner (j : Fin source.edges.length) :
-      y.cornerMultiplicity j = L (source.cornerExceptional p.labels.size j) := by
-    simpa only [Sum.elim_inl, centerMultiplicity_corner] using s.ruledCoefficients_center marking source target (.inl j)
-  have oldLabel (j : Fin p.labels.size) : y.labelMultiplicity j = L (p.exceptional j) := by
-    simpa only [Sum.elim_inr, centerMultiplicity_label] using s.ruledCoefficients_center marking source target (.inr j)
-  have oldSplit := first.sum_remaining y.cornerMultiplicity
-  let m (j : Fin new.view.path.edges.length) :=
-    L (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size j))
-  have hInv : m (e 0) = y.sectionCoeff - y.cornerMultiplicity i :=
-    s.ruledCorner_inverseMultiplicity side neighbor marking source target first edge
-  have hTail (j : Fin first.remaining.edges.length) : m (e j.succ) = y.cornerMultiplicity (first.remainingIndex j) := by
-    have h := side.rebaseCorner_oldCorner neighbor marking first edge p.labels.size j
-    exact (congrArg L h).trans (oldCorner _).symm
-  have hNew : (∑ j, m j) = (y.sectionCoeff - y.cornerMultiplicity i) +
-      ∑ j : Fin first.remaining.edges.length, y.cornerMultiplicity (first.remainingIndex j) := by
-    rw [← Equiv.sum_comp e m, Fin.sum_univ_succ]
-    simp only [hInv, hTail]
-  change new.totalMultiplicity x = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i
-  unfold RuledRefinement.totalMultiplicity HirzebruchCoordinates.totalMultiplicity
-  simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, oldLabel]
-  change (∑ j, m j) + (∑ j, L (p.exceptional j)) =
-    ((∑ j, y.cornerMultiplicity j) + (∑ j, L (p.exceptional j))) +
-      y.sectionCoeff - 2 * y.cornerMultiplicity i
-  rw [oldSplit, hNew]
-  ring
-
-/-- A high section corner strictly decreases the total multiplicity on the new base. -/
-theorem ruledCorner_totalMultiplicity_decreases
-    (high : (s.ruledCoefficients marking source target).sectionCoeff <
-      2 * (s.ruledCoefficients marking source target).cornerMultiplicity i) :
-    ((side.rebaseCorner neighbor marking first edge).totalMultiplicity (s.goalClass target)) <
-      (s.ruledCoefficients marking source target).totalMultiplicity := by
-  rw [s.ruledCorner_totalMultiplicity side neighbor marking source target first edge]
+  rw [Descent.ruledCorner_inverseMultiplicity _ side neighbor marking source (s.goalClass target) first edge, old]
   omega
 
 end ClusterFactorization.Boundary.SynchronizedInput

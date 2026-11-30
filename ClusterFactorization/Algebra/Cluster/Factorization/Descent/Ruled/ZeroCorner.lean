@@ -145,10 +145,12 @@ theorem ruledZeroCorner_degrees (s : SynchronizedInput) {k : ℕ} {base : Fan}
   have a_eq : mid.fiberCoeff = old.fiberCoeff :=
     (hirzebruchPathCoefficients_positive_pairing _ k marking full _).symm.trans
       ((samePair _).trans (hirzebruchPathCoefficients_positive_pairing _ k marking source _))
-  have degrees := out.synchronized.ruledCorner_degrees side .after marking full out.targetPath first
+  have degrees := ruledCorner_degrees out.source side .after marking full
+    (out.synchronized.goalClass out.targetPath) first
     (Fan.StarPath.CornerFirst.head_edge root out.sourcePath)
   dsimp only at degrees ⊢
-  change _ = mid.sectionCoeff ∧ _ = mid.fiberCoeff + _ - mid.cornerMultiplicity _ at degrees
+  change _ = mid.sectionCoeff ∧ _ =
+    mid.fiberCoeff + (if k < side.nextIndex then mid.sectionCoeff else 0) - mid.cornerMultiplicity _ at degrees
   rw [midZero, sub_zero, b_eq, a_eq] at degrees
   exact degrees
 
