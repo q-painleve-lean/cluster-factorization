@@ -54,92 +54,35 @@ theorem hirzebruchPathCoefficients_no_high (p : PresentationShape) {k : ℕ} {ba
   · exact Or.inl ⟨by omega, hlt⟩
   · exact Or.inr ⟨by omega, hlt⟩
 
-end ClusterFactorization.Descent
+section
 
-namespace ClusterFactorization.Boundary.SynchronizedInput
-
-open Descent
-
-variable (s : SynchronizedInput) {k : ℕ} {base : Fan}
-  (frame : Fan.FrameChange (hirzebruchFan k) base)
-  (source : Fan.StarPath base s.sourceSide.target.shape.fan)
-  (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
-
-/-- Coordinates of the target line pulled back to a ruled source refinement. -/
-@[expose] def ruledCoefficients : HirzebruchCoordinates source.edges.length s.sourceSide.target.shape.labels.size :=
-  hirzebruchPathCoefficients s.sourceSide.target.shape k frame source (s.goalClass target)
-
-theorem ruledCoefficients_center (c : Fin source.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size) :
-    let y := s.ruledCoefficients frame source target
-    Sum.elim y.cornerMultiplicity y.labelMultiplicity c =
-        centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c :=
-  congrFun (hirzebruchPathCoefficients_centers _ frame source (s.goalClass target)) c
-
-/-- The ruled coefficients are measured by intersection with the marked base rays. -/
-theorem ruledCoefficients_pairings :
-    let p := s.sourceSide.target.shape
-    let y := s.ruledCoefficients frame source target
-    let L := (p.fan.gram p.labels.size).toBilin' (s.goalClass target)
-    L (source.pullback p.labels.size (base.toricBoundary p.labels.size (frame.rays (hirzebruchFiberRay k)))) =
-      y.sectionCoeff ∧
-    L (source.pullback p.labels.size (base.toricBoundary p.labels.size (frame.rays (hirzebruchSectionRay k)))) =
-      y.fiberCoeff - k * y.sectionCoeff :=
-  hirzebruchPathCoefficients_pairings _ k frame source (s.goalClass target)
-
-/-- The computed fiber degree is positive and the negative section has nonnegative intersection. -/
-theorem ruledCoefficients_bounds :
-    let y := s.ruledCoefficients frame source target
-    0 < y.sectionCoeff ∧ k * y.sectionCoeff ≤ y.fiberCoeff :=
-  hirzebruchPathCoefficients_bounds _ k frame source _
-    (s.goalClass_square target) (s.goalClass_toric_nonnegative target)
-
-/-- If no center exceeds half the fiber degree, only the two numerical exits are possible. -/
-theorem ruled_no_high
-    (small : ∀ c, 2 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c ≤
-      (s.ruledCoefficients frame source target).sectionCoeff) :
-    let y := s.ruledCoefficients frame source target
-    (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) :=
-  hirzebruchPathCoefficients_no_high _ frame source _
-    (s.goalClass_square target) (s.goalClass_canonical target) (s.goalClass_toric_nonnegative target)
-    (s.centerMultiplicity_nonnegative target source) small
-
-/-- Select the first proper center above half the fiber degree, when one exists. -/
-def findRuledCenter :
-    Option { c // IsProperCenter s.sourceSide.target.shape source c ∧
-      (s.ruledCoefficients frame source target).sectionCoeff <
-        2 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c } :=
-  s.findProperHighCenter target source 2 (s.ruledCoefficients frame source target).sectionCoeff
-
-/-- When the search returns none, the ruled coordinates are in one of the two exit cases. -/
-theorem findRuledCenter_none (h : s.findRuledCenter frame source target = none) :
-    let y := s.ruledCoefficients frame source target
-    (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) := by
-  unfold findRuledCenter at h
-  exact s.ruled_no_high frame source target
-    ((s.findProperHighCenter_none_iff target source 2 _ (by decide)).mp h)
+variable (p : PresentationShape) {k : ℕ} {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
+    (source : Fan.StarPath base p.fan) (x : p.LatticeCoordinates)
+    (nonnegative : ∀ c, 0 ≤ centerMultiplicity p source x c)
+    (boundary : ∀ u, 0 ≤ (p.fan.gram p.labels.size).toBilin' x (p.boundaryClass u))
 
 /-- Select a largest incident center when its multiplicity exceeds half the fiber degree. -/
 def findRuledCenterOnRay (u : Fin 4) :
-    Option { c // (IsProperCenter s.sourceSide.target.shape source c ∧
-      (s.ruledCoefficients frame source target).sectionCoeff <
-        2 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c) ∧
-      OnBaseRay s.sourceSide.target.shape source (frame.rays u) c } :=
-  (s.findMaxCenterOnRay target source (frame.rays u)).bind fun c =>
-    if high : (s.ruledCoefficients frame source target).sectionCoeff <
-        2 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c.val then
+    Option { c // (IsProperCenter p source c ∧
+      (hirzebruchPathCoefficients p k frame source x).sectionCoeff <
+        2 * centerMultiplicity p source x c) ∧
+      OnBaseRay p source (frame.rays u) c } :=
+  (Descent.findMaxCenterOnRay p source x nonnegative boundary (frame.rays u)).bind fun c =>
+    if high : (hirzebruchPathCoefficients p k frame source x).sectionCoeff <
+        2 * centerMultiplicity p source x c.val then
       some ⟨c.val, ⟨c.property.1, high⟩, c.property.2.1⟩
     else none
 
 theorem findRuledCenterOnRay_none_iff (u : Fin 4) :
-    s.findRuledCenterOnRay frame source target u = none ↔ ∀ c,
-      IsProperCenter s.sourceSide.target.shape source c →
-      OnBaseRay s.sourceSide.target.shape source (frame.rays u) c →
-      2 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c ≤
-        (s.ruledCoefficients frame source target).sectionCoeff := by
+    findRuledCenterOnRay p frame source x nonnegative boundary u = none ↔ ∀ c,
+      IsProperCenter p source c →
+      OnBaseRay p source (frame.rays u) c →
+      2 * centerMultiplicity p source x c ≤
+        (hirzebruchPathCoefficients p k frame source x).sectionCoeff := by
   unfold findRuledCenterOnRay
-  cases found : s.findMaxCenterOnRay target source (frame.rays u) with
+  cases found : Descent.findMaxCenterOnRay p source x nonnegative boundary (frame.rays u) with
   | none =>
-    have absent := (s.findMaxCenterOnRay_none_iff target source (frame.rays u)).mp found
+    have absent := (Descent.findMaxCenterOnRay_none_iff p source x nonnegative boundary (frame.rays u)).mp found
     exact ⟨fun _ c _ on => (absent c on).elim, fun _ => rfl⟩
   | some c =>
     simp only [Option.bind_some]
@@ -152,7 +95,9 @@ theorem findRuledCenterOnRay_none_iff (u : Fin 4) :
       intro d _ on
       exact (mul_le_mul_of_nonneg_left (c.property.2.2 d on) (by decide)).trans (le_of_not_gt low)
 
-end ClusterFactorization.Boundary.SynchronizedInput
+end
+
+end ClusterFactorization.Descent
 
 namespace ClusterFactorization.Boundary.AlignedSynchronization
 

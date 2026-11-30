@@ -41,9 +41,6 @@ private def completeHistoryStep (state : PresentationShape × StarWord) (address
       · exact Move.isStar_starAt _ _
       · exact reverseWord.property _ older⟩)
 
-private def ReplaysHistory (start : CoordinateData) (state : PresentationShape × StarWord) : Prop :=
-  ∃ action, replayChecked start state.2.val.reverse = .ok action ∧ action.target.shape = state.1
-
 private theorem completeHistoryStep_preserves {P : PresentationShape × StarWord → Prop}
     (extend : ∀ (s : PresentationShape) (word : StarWord) (edge : Fin s.cycle.vertices.length)
       (stars : ∀ m ∈ Move.starAt s edge :: word.val, m.IsStar), P (s, word) →
@@ -79,19 +76,6 @@ private theorem completeHistoryFold_preserves {P : PresentationShape × StarWord
     | some next =>
       rw [step] at checked
       exact ih (completeHistoryStep_preserves extend previous step) checked
-
-private theorem replaysHistory_star (start : CoordinateData) (s : PresentationShape) (word : StarWord)
-    (edge : Fin s.cycle.vertices.length) (stars : ∀ m ∈ Move.starAt s edge :: word.val, m.IsStar)
-    (previous : ReplaysHistory start (s, word)) :
-    ReplaysHistory start (s.starSubdivide edge, ⟨Move.starAt s edge :: word.val, stars⟩) := by
-  obtain ⟨action, replayed, same⟩ := previous
-  change action.target.shape = s at same
-  subst s
-  let step := PresentationShape.starStep action.target edge
-  have forward := replayChecked_single (Move.interpret_starAt action.target edge) step.source_eq
-  have replay := replayChecked_append replayed forward
-  exact ⟨_, by simpa only [List.reverse_cons] using replay,
-    (congrArg CoordinateData.shape (ValidInput.comp_target _ _ _)).trans step.target_shape⟩
 
 private def ReplaysStructuralHistory (start : ValidatedPresentation) (state : PresentationShape × StarWord) : Prop :=
   ∃ action, replayStructural start state.2.val.reverse = .ok action ∧ action.val.target.shape = state.1 ∧
@@ -182,8 +166,6 @@ private structure HistoryCompletion (s t : PresentationShape) where
   size : shape.n = s.n
   members : ∀ b, b ∈ shape.history.addressed.splits.map Prod.fst ↔
     b ∈ s.history.addressed.splits.map Prod.fst ∨ b ∈ t.history.addressed.splits.map Prod.fst
-  replay : ∀ start : CoordinateData, start.shape = s →
-    ∃ action, replayChecked start word.val = .ok action ∧ action.target.shape = shape
   replayStructural : ∀ start : ValidatedPresentation, start.shape = s →
     ∃ action, ClusterFactorization.replayStructural start word.val = .ok action ∧ action.val.target.shape = shape ∧
       action.val.HasIdentityMarking ∧ action.val.Admissible
@@ -201,10 +183,6 @@ private def completeHistory (s t : PresentationShape) (size : s.n = t.n) : Histo
       exact ⟨base, members⟩
     ⟨shape, ⟨reverseWord.val.reverse, fun m hm => reverseWord.property m (List.mem_reverse.mp hm)⟩,
       facts.1.trans size.symm, facts.2, by
-        intro data same
-        have initial : ReplaysHistory data start :=
-          ⟨ValidInput.refl data, replayChecked_nil _, (congrArg CoordinateData.shape (ValidInput.refl_target _)).trans same⟩
-        exact completeHistoryFold_preserves (replaysHistory_star data) _ initial h, by
         intro data same
         have initial : ReplaysStructuralHistory data start :=
           ⟨⟨StructuralInput.refl data, rfl⟩, replayStructural_nil data, same, rfl,
@@ -226,10 +204,6 @@ structure SynchronizedShapes (startSource startTarget : PresentationShape) where
   leaves_eq : source.history.addressed.leaves = target.history.addressed.leaves
   source_stars : ∀ m ∈ sourceWord, m.IsStar
   target_stars : ∀ m ∈ targetWord, m.IsStar
-  source_replays : ∀ start : CoordinateData, start.shape = startSource →
-    ∃ action, replayChecked start sourceWord = .ok action ∧ action.target.shape = source
-  target_replays : ∀ start : CoordinateData, start.shape = startTarget →
-    ∃ action, replayChecked start targetWord = .ok action ∧ action.target.shape = target
   source_replaysStructural : ∀ start : ValidatedPresentation, start.shape = startSource →
     ∃ action, replayStructural start sourceWord = .ok action ∧ action.val.target.shape = source ∧
       action.val.HasIdentityMarking ∧ action.val.Admissible
@@ -248,7 +222,7 @@ def synchronizeShapes (source target : PresentationShape) (size : source.n = tar
   have sameBase : left.shape.n = right.shape.n := left.size.trans (size.trans right.size.symm)
   have leaves := History.addressed_leaves_eq_of_splits left.shape.history right.shape.history sameBase splits
   ⟨left.shape, right.shape, left.word.val, right.word.val, splits, leaves, left.word.property, right.word.property,
-    left.replay, right.replay, left.replayStructural, right.replayStructural⟩
+    left.replayStructural, right.replayStructural⟩
 
 /-- The accumulated admissible action at one side of a synchronized boundary. -/
 structure ReplayedSide (start : ValidatedPresentation) (finish : PresentationShape) where
@@ -299,6 +273,17 @@ private def replayRefinement (start : ValidatedPresentation) (finish : Presentat
       rw [checked] at ok
       exact Except.ok.inj ok ▸ facts
     exact ⟨word, action, checked, facts.1, facts.2.1, facts.2.2⟩
+
+private theorem replayRefinement_word (start : ValidatedPresentation) (finish : PresentationShape) (word : List Move)
+    (works : ∃ a, replayStructural start word = .ok a ∧ a.val.target.shape = finish ∧
+      a.val.HasIdentityMarking ∧ a.val.Admissible) : (replayRefinement start finish word works).word = word := by
+  unfold replayRefinement
+  split
+  · rename_i err failure
+    obtain ⟨a, checked, _⟩ := works
+    rw [failure] at checked
+    cases checked
+  · rfl
 
 /-- Reframe a replayed side using the ordinary two frame moves. -/
 def ReplayedSide.inFrame {start : ValidatedPresentation} {finish : PresentationShape}
@@ -381,6 +366,7 @@ structure AlignedSynchronization (input : StructuralInput) where
   targetShape : PresentationShape
   source : ReplayedSide input.source sourceShape
   target : ReplayedSide input.target targetShape
+  targetUndo : target.action.val.InverseReplay
   leaves : targetShape.history.addressed.leaves = sourceShape.history.addressed.leaves
   splits : ∀ a, a ∈ targetShape.history.addressed.splits.map Prod.fst ↔
     a ∈ sourceShape.history.addressed.splits.map Prod.fst
@@ -420,7 +406,7 @@ theorem AlignedSynchronization.rayEquiv_succ {input : StructuralInput} (sync : A
     (splits : ∀ a, a ∈ q.history.addressed.splits.map Prod.fst ↔
       a ∈ sync.source.action.val.target.shape.history.addressed.splits.map Prod.fst) :
     AlignedSynchronization input :=
-  ⟨q, sync.targetShape, sync.source.appendWord (.ofAuxiliary replay), sync.target,
+  ⟨q, sync.targetShape, sync.source.appendWord (.ofAuxiliary replay), sync.target, sync.targetUndo,
     (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.target.shape).symm.trans
       (sync.same_leaves.trans leaves.symm), fun a => by
         rw [← sync.target.shape]
@@ -462,8 +448,10 @@ def AlignedSynchronization.inTargetFrame {input : StructuralInput} (sync : Align
     {next : AlignedSynchronization input //
       next.target.action.val.target.shape.fan = f ∧ next.source.action = sync.source.action} := by
   let step := sync.target.inFrame e
+  let undo := sync.targetUndo.append (frameReplayStructural_inverse e)
+    (frameReplayStructural sync.target.action.val.target e).step.source_eq
   let next : AlignedSynchronization input :=
-    ⟨sync.sourceShape, _, sync.source, step,
+    ⟨sync.sourceShape, _, sync.source, step, undo,
       sync.same_leaves.trans (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.source.shape),
       fun a => by
         rw [← sync.source.shape]
@@ -473,9 +461,14 @@ def AlignedSynchronization.inTargetFrame {input : StructuralInput} (sync : Align
 /-- Refine the two directed histories by taking their union in abstract addresses. -/
 def synchronizeAligned (input : StructuralInput) : AlignedSynchronization input :=
   let shapes := synchronizeShapes input.source.shape input.target.shape input.sameBoundarySize.symm
+  let works := shapes.target_replaysStructural input.target rfl
+  let right := replayRefinement input.target shapes.target shapes.targetWord works
+  have stars : ∀ m ∈ right.word, m.IsStar := by
+    rw [replayRefinement_word input.target shapes.target shapes.targetWord works]
+    exact shapes.target_stars
   ⟨shapes.source, shapes.target,
     replayRefinement input.source shapes.source shapes.sourceWord (shapes.source_replaysStructural input.source rfl),
-    replayRefinement input.target shapes.target shapes.targetWord (shapes.target_replaysStructural input.target rfl),
+    right, StructuralInput.InverseReplay.ofStars right.replayed stars,
     shapes.leaves_eq.symm, fun a => (shapes.same_splits a).symm⟩
 
 theorem AlignedSynchronization.residual_hasIdentityMarking {input : StructuralInput}
@@ -739,547 +732,62 @@ private theorem alignmentStructuralWord_succeeds (input : StructuralInput) :
   exact (StructuralInput.comp_marking (first := input) (second := align) turn.property rfl HEq.rfl inverse).trans
     (heq_of_eq (input.marking.comp_symm positive))
 
-/-- Align the target of an arbitrary signed input and synchronize the two resulting histories. -/
-structure StructuralSynchronization (input : StructuralInput) where
-  alignmentWord : List Move
-  alignment : {a : StructuralInput // a.source = input.target}
-  replayed : replayStructural input.target alignmentWord = .ok alignment
-  admissible : alignment.val.Admissible
-  marking : (input.comp alignment.val alignment.property).HasIdentityMarking
-  synchronized : AlignedSynchronization (input.comp alignment.val alignment.property)
+/-- The initial admissible word on the source and its effect on the boundary marking. -/
+structure SourceAlignment (input : StructuralInput) where
+  word : List Move
+  action : {a : StructuralInput // a.source = input.source}
+  replayed : replayStructural input.source word = .ok action
+  admissible : action.val.Admissible
+  marked : (input.symm.comp action.val action.property).HasIdentityMarking
 
-/-- Construct the two finite words used for alignment and history synchronization. -/
-def synchronizeStructural (input : StructuralInput) : StructuralSynchronization input :=
-  let word := alignmentStructuralWord input
-  match checked : replayStructural input.target word with
+namespace SourceAlignment
+
+variable {input : StructuralInput} (align : SourceAlignment input)
+
+/-- The resulting action from the new source to the original target. -/
+def residual : StructuralInput :=
+  (input.symm.comp align.action.val align.action.property).symm
+
+@[simp] theorem residual_source : align.residual.source = align.action.val.target := by
+  unfold residual
+  rfl
+
+@[simp] theorem residual_target : align.residual.target = input.target := by
+  unfold residual
+  rfl
+
+theorem residual_marked : align.residual.HasIdentityMarking :=
+  (input.symm.comp align.action.val align.action.property).symm_hasIdentityMarking align.marked
+
+theorem residual_admissible (valid : input.Admissible) : align.residual.Admissible :=
+  (StructuralInput.Admissible.comp align.action.property valid.symm align.admissible).symm
+
+/-- Prepending the alignment to its residual recovers the original action. -/
+theorem comp_residual : align.action.val.comp align.residual align.residual_source = input := by
+  let a := align.action.val
+  let inverse := input.symm.comp a align.action.property
+  have cancels : inverse.comp a.symm rfl = input.symm :=
+    input.symm.comp_cancel_right a align.action.property
+  change a.comp inverse.symm rfl = input
+  exact (StructuralInput.comp_congr (b := inverse.symm) a.symm_symm.symm rfl rfl rfl).trans
+    ((inverse.symm_comp a.symm rfl).symm.trans
+      ((congrArg StructuralInput.symm cancels).trans input.symm_symm))
+
+end SourceAlignment
+
+/-- Use the same signed alignment word on the inverse arrow to align the source. -/
+def alignSource (input : StructuralInput) : SourceAlignment input :=
+  let word := alignmentStructuralWord input.symm
+  match checked : replayStructural input.source word with
   | .error _ => False.elim (by
-    obtain ⟨action, replayed, _⟩ := alignmentStructuralWord_succeeds input
-    rw [show replayStructural input.target (alignmentStructuralWord input) = .error _ from checked] at replayed
+    obtain ⟨action, replayed, _⟩ := alignmentStructuralWord_succeeds input.symm
+    rw [show replayStructural input.symm.target (alignmentStructuralWord input.symm) = .error _ from checked] at replayed
     cases replayed)
   | .ok alignment => by
-    have facts : (input.comp alignment.val alignment.property).HasIdentityMarking ∧ alignment.val.Admissible := by
-      obtain ⟨action, replayed, facts⟩ := alignmentStructuralWord_succeeds input
+    have facts : (input.symm.comp alignment.val alignment.property).HasIdentityMarking ∧ alignment.val.Admissible := by
+      obtain ⟨action, replayed, facts⟩ := alignmentStructuralWord_succeeds input.symm
       have eq : action = alignment := Except.ok.inj (replayed.symm.trans checked)
       exact eq ▸ facts
-    exact ⟨word, alignment, checked, facts.2, facts.1, synchronizeAligned (input.comp alignment.val alignment.property)⟩
-
-/-- Correct the target direction and then rotate its marked boundary to cancel the input marking. -/
-def alignmentWord (input : ValidInput) : List Move :=
-  haveI := input.marking.shift.neZero
-  alignmentDirection input.marking.orientation ++ alignmentRotation (-input.marking.shift)
-
-private theorem nil_marking {start : CoordinateData} {result : ValidInput} {n : ℕ}
-    (size : start.shape.n = n) {marking : BoundaryMarking n}
-    (direction : marking.orientation = .preserving) (shift : marking.shift.val = 0)
-    (replayed : replayChecked start [] = .ok result) : HEq result.marking marking := by
-  rw [replayChecked_nil] at replayed
-  have eq := Except.ok.inj replayed
-  subst result
-  have identity := ValidInput.refl_hasIdentityMarking start
-  unfold ValidInput.HasIdentityMarking at identity
-  have same := (congrArg (fun c : CoordinateData => c.shape.n) (ValidInput.refl_source start)).trans size
-  exact (heq_of_eq identity).trans (BoundaryMarking.heq_of_fields same direction.symm shift.symm)
-
-private theorem alignmentDirection_marking {start : CoordinateData} {result : ValidInput} {n : ℕ}
-    (size : start.shape.n = n) (positive : 0 < n) (orientation : Orientation)
-    (replayed : replayChecked start (alignmentDirection orientation) = .ok result) :
-    HEq result.marking (⟨orientation, ⟨0, positive⟩⟩ : BoundaryMarking n) := by
-  cases orientation with
-  | preserving => exact nil_marking size rfl rfl replayed
-  | reversing =>
-    have marking := Move.interpret_reverseOrientation_marking (replayChecked_single_of_ok replayed)
-    exact marking.trans (BoundaryMarking.heq_of_fields size rfl rfl)
-
-private theorem alignmentRotation_marking {start : CoordinateData} {result : ValidInput} {n : ℕ}
-    (size : start.shape.n = n) (shift : Fin n)
-    (replayed : replayChecked start (alignmentRotation shift) = .ok result) :
-    HEq result.marking (⟨.preserving, shift⟩ : BoundaryMarking n) := by
-  by_cases zero : shift.val = 0
-  · rw [alignmentRotation, ite_eq_left zero] at replayed
-    exact nil_marking size rfl zero replayed
-  · rw [alignmentRotation, ite_eq_right zero] at replayed
-    let localShift := finCongr size.symm shift
-    have marking := Move.interpret_rotateBoundary_marking localShift (replayChecked_single_of_ok replayed)
-    exact marking.trans (BoundaryMarking.heq_of_fields size rfl rfl)
-
-private theorem alignmentDirection_inverse {start : CoordinateData} {result : ValidInput}
-    (orientation : Orientation) (replayed : replayChecked start (alignmentDirection orientation) = .ok result) :
-    replayChecked result.target (alignmentDirection orientation) = .ok result.symm := by
-  cases orientation with
-  | preserving =>
-    simp only [alignmentDirection, replayChecked_nil, Except.ok.injEq] at replayed
-    subst result
-    simp only [alignmentDirection, replayChecked_nil, ValidInput.refl_target, ValidInput.symm_refl]
-  | reversing =>
-    exact replayChecked_single
-      (Move.interpret_reverseOrientation_inverse (replayChecked_single_of_ok replayed)) result.symm_source
-
-private theorem alignmentRotation_inverse {start : CoordinateData} {result : ValidInput} {n : ℕ}
-    (size : start.shape.n = n) (shift : Fin n)
-    (replayed : replayChecked start (alignmentRotation shift) = .ok result) :
-    haveI := shift.neZero
-    replayChecked result.target (alignmentRotation (-shift)) = .ok result.symm := by
-  subst n
-  have := shift.neZero
-  by_cases zero : shift = 0
-  · subst shift
-    simp only [alignmentRotation, Fin.val_zero, ite_true, replayChecked_nil, Except.ok.injEq] at replayed
-    subst result
-    simp only [neg_zero, alignmentRotation, Fin.val_zero, ite_true, replayChecked_nil,
-      ValidInput.refl_target, ValidInput.symm_refl]
-  · have nz : shift.val ≠ 0 := fun h => zero (Fin.ext h)
-    have backNz : (-shift).val ≠ 0 := fun h => zero (neg_eq_zero.mp (Fin.ext h))
-    rw [alignmentRotation, ite_eq_right nz] at replayed
-    rw [alignmentRotation, ite_eq_right backNz]
-    exact replayChecked_single
-      (Move.interpret_rotateBoundary_inverse shift (replayChecked_single_of_ok replayed)) result.symm_source
-
-private theorem alignmentWord_marking (input : ValidInput) {alignment : ValidInput}
-    (replayed : replayChecked input.target (alignmentWord input) = .ok alignment) :
-    HEq alignment.marking input.marking.symm := by
-  have := input.marking.shift.neZero
-  obtain ⟨direction, rotation, turned, shifted, rfl⟩ := replayChecked_append_of_ok replayed
-  let size : direction.source.shape.n = input.source.shape.n :=
-    (congrArg (fun c : CoordinateData => c.shape.n) (replayChecked_source turned)).trans input.boundary_size
-  have hdir := alignmentDirection_marking input.boundary_size input.source.shape.history.base_pos
-    input.marking.orientation turned
-  have hshift := alignmentRotation_marking (direction.boundary_size.trans size) (-input.marking.shift) shifted
-  exact (ValidInput.comp_marking (replayChecked_source shifted) size hdir hshift).trans
-    (heq_of_eq (input.marking.symm_eq_reflect_rotate input.source.shape.history.base_pos))
-
-private theorem alignmentWord_correct (input : ValidInput) {alignment : ValidInput}
-    (replayed : replayChecked input.target (alignmentWord input) = .ok alignment) :
-    (input.comp alignment (replayChecked_source replayed)).HasIdentityMarking := by
-  let action := input.comp alignment (replayChecked_source replayed)
-  have marking := ValidInput.comp_marking (replayChecked_source replayed) rfl HEq.rfl
-    (alignmentWord_marking input replayed)
-  have identity := input.marking.comp_symm input.source.shape.history.base_pos
-  have size := congrArg (fun c : CoordinateData => c.shape.n)
-    (ValidInput.comp_source input alignment (replayChecked_source replayed)).symm
-  change action.marking = ⟨.preserving, ⟨0, action.source.shape.history.base_pos⟩⟩
-  exact eq_of_heq (marking.trans ((heq_of_eq identity).trans (BoundaryMarking.heq_of_fields size rfl rfl)))
-
-/-- The synchronized presentations and their extended target-to-source lattice map. -/
-structure SynchronizedInput where
-  input : ValidInput
-  sourceSide : ValidInput
-  targetSide : ValidInput
-  source_start : sourceSide.source = input.source
-  target_start : targetSide.source = input.target
-  pullback : targetSide.target.shape.LatticeCoordinates ≃ₗ[ℤ]
-    sourceSide.target.shape.LatticeCoordinates
-  preservesPairing : ∀ x y, (sourceSide.target.shape.fan.gram sourceSide.target.shape.labels.size).toBilin'
-      (pullback x) (pullback y) =
-    (targetSide.target.shape.fan.gram targetSide.target.shape.labels.size).toBilin' x y
-  minimal_action :
-    pullback.toLinearMap.comp targetSide.target.contracted.embedding =
-      sourceSide.target.contracted.embedding.comp
-        (((targetSide.pullbackEquiv.trans input.pullbackEquiv).trans
-          sourceSide.pullbackEquiv.symm).toLinearMap)
-  cycle_size : targetSide.target.shape.cycle.vertices.length =
-    sourceSide.target.shape.cycle.vertices.length
-  leaves_eq : targetSide.target.shape.history.addressed.leaves = sourceSide.target.shape.history.addressed.leaves
-  preservesBoundary : ∀ i,
-    pullback (targetSide.target.shape.boundaryClass (targetSide.target.shape.rayOfVertex i)) =
-      sourceSide.target.shape.boundaryClass
-        (sourceSide.target.shape.rayOfVertex (finCongr cycle_size i))
-
-/-- The ray identification induced by the synchronized directed boundary. -/
-@[expose] def SynchronizedInput.rayEquiv (s : SynchronizedInput) :
-    Fin s.targetSide.target.shape.fan.rays.size ≃ Fin s.sourceSide.target.shape.fan.rays.size :=
-  s.sourceSide.target.shape.boundaryRayEquiv s.targetSide.target.shape s.cycle_size
-
-@[simp] theorem SynchronizedInput.rayEquiv_succ (s : SynchronizedInput)
-    (u : Fin s.targetSide.target.shape.fan.rays.size) :
-    s.rayEquiv (finRotate _ u) = finRotate _ (s.rayEquiv u) :=
-  PresentationShape.boundaryRayEquiv_succ _ _ _ u
-
-/-- The auxiliary pullback carries the strict boundary along the marked ray identification. -/
-theorem SynchronizedInput.pullback_boundaryClass (s : SynchronizedInput)
-    (u : Fin s.targetSide.target.shape.fan.rays.size) :
-    s.pullback (s.targetSide.target.shape.boundaryClass u) =
-      s.sourceSide.target.shape.boundaryClass (s.rayEquiv u) := by
-  have h := s.preservesBoundary (s.targetSide.target.shape.rayOfVertex.symm u)
-  rwa [Equiv.apply_symm_apply] at h
-
-/-- The two recorded words extend both side actions while retaining the original input. -/
-structure SynchronizedInput.Advances (s : SynchronizedInput) (sourceWord targetWord : List Move)
-    (t : SynchronizedInput) : Prop where
-  input_eq : t.input = s.input
-  source : ReplayExtends s.sourceSide sourceWord t.sourceSide
-  target : ReplayExtends s.targetSide targetWord t.targetSide
-  target_stars : ∀ m ∈ targetWord, m.IsStar
-  source_marking : s.sourceSide.HasIdentityMarking → t.sourceSide.HasIdentityMarking
-
-namespace SynchronizedInput.Advances
-
-/-- Keeping the same presentation on both sides contributes no moves. -/
-theorem refl (s : SynchronizedInput) : s.Advances [] [] s :=
-  ⟨rfl, ReplayExtends.nil _, ReplayExtends.nil _, by simp, id⟩
-
-/-- Concatenate both synchronized replay words and retain their original input. -/
-theorem append {s t u : SynchronizedInput} {a b c d : List Move} (first : s.Advances a b t)
-    (second : t.Advances c d u) : s.Advances (a ++ c) (b ++ d) u where
-  input_eq := second.input_eq.trans first.input_eq
-  source := first.source.append second.source
-  target := first.target.append second.target
-  target_stars m hm := (List.mem_append.mp hm).elim (first.target_stars m) (second.target_stars m)
-  source_marking := second.source_marking ∘ first.source_marking
-
-end SynchronizedInput.Advances
-
-/-- A synchronized state with a specified original input and a prescribed auxiliary pullback
-on the two terminal presentations. -/
-structure SynchronizedInput.WithPullback (input : ValidInput) (p q : PresentationShape)
-    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates) where
-  synchronized : SynchronizedInput
-  input_eq : synchronized.input = input
-  source_shape : synchronized.sourceSide.target.shape = p
-  target_shape : synchronized.targetSide.target.shape = q
-  pullback_eq : (source_shape ▸ (target_shape ▸ synchronized.pullback :
-    q.LatticeCoordinates ≃ₗ[ℤ] synchronized.sourceSide.target.shape.LatticeCoordinates) :
-    q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates) = L
-
-/-- Assemble a synchronized state from the two composed side actions on its terminal presentations. -/
-@[expose] def SynchronizedInput.ofSides (input left right : ValidInput)
-    (hl : left.source = input.source) (hr : right.source = input.target)
-    {p q : PresentationShape} (hp : left.target.shape = p) (hq : right.target.shape = q)
-    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
-      (q.fan.gram q.labels.size).toBilin' x y)
-    (minimal : ∀ x, L ((hq ▸ right.target.contracted : Boundary.Coordinates q 10).embedding x) =
-      (hp ▸ left.target.contracted : Boundary.Coordinates p 10).embedding
-        (left.pullbackEquiv.symm (input.pullbackEquiv (right.pullbackEquiv x))))
-    (cycleSize : q.cycle.vertices.length = p.cycle.vertices.length)
-    (leaves : q.history.addressed.leaves = p.history.addressed.leaves)
-    (boundary : ∀ i, L (q.boundaryClass (q.rayOfVertex i)) =
-      p.boundaryClass (p.rayOfVertex (finCongr cycleSize i))) :
-    SynchronizedInput.WithPullback input p q L := by
-  let cached := L.cacheReindexed (q.fan.coordinateIndex q.labels.size) (p.fan.coordinateIndex p.labels.size)
-  let actual : right.target.shape.LatticeCoordinates ≃ₗ[ℤ] left.target.shape.LatticeCoordinates :=
-    hp.symm ▸ (hq.symm ▸ cached : right.target.shape.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-  let lengthEq := (congrArg (fun x : PresentationShape => x.cycle.vertices.length) hq).trans
-    (cycleSize.trans (congrArg (fun x : PresentationShape => x.cycle.vertices.length) hp.symm))
-  refine ⟨⟨input, left, right, hl, hr, actual, ?_, ?_, lengthEq, ?_, ?_⟩, rfl, hp, hq, ?_⟩
-  · subst p q
-    simpa only [actual, cached, LinearEquiv.cacheReindexed_eq] using pairing
-  · subst p q
-    simpa only [actual, cached, LinearEquiv.cacheReindexed_eq] using LinearMap.ext minimal
-  · subst p q
-    exact leaves
-  · subst p q
-    simpa only [actual, cached, LinearEquiv.cacheReindexed_eq] using boundary
-  · subst p q
-    exact LinearEquiv.cacheReindexed_eq _ _ _
-
-/-- Apply a checked boundary-preserving change to the source while transporting
-the exact residual target-to-source map. -/
-def SynchronizedInput.applySource (s : SynchronizedInput) {p : PresentationShape}
-    (A : p.LatticeCoordinates ≃ₗ[ℤ] s.sourceSide.target.shape.LatticeCoordinates)
-    (step : ValidInput.AuxiliaryStep A ⟨s.sourceSide.target, rfl⟩)
-    (isometry : ∀ x y, (s.sourceSide.target.shape.fan.gram
-      s.sourceSide.target.shape.labels.size).toBilin' (A x) (A y) =
-        (p.fan.gram p.labels.size).toBilin' x y)
-    (size : p.cycle.vertices.length = s.sourceSide.target.shape.cycle.vertices.length)
-    (leaves : p.history.addressed.leaves = s.sourceSide.target.shape.history.addressed.leaves)
-    (marked : ∀ i : Fin p.cycle.vertices.length,
-      A (p.boundaryClass (p.rayOfVertex i)) =
-        s.sourceSide.target.shape.boundaryClass (s.sourceSide.target.shape.rayOfVertex (finCongr size i))) :
-    SynchronizedInput.WithPullback s.input p s.targetSide.target.shape (s.pullback.trans A.symm) := by
-  let left := s.sourceSide.comp step.input step.source_eq
-  have hleft : left.target = step.input.target := ValidInput.comp_target _ _ _
-  refine SynchronizedInput.ofSides s.input left s.targetSide
-    ((ValidInput.comp_source _ _ _).trans s.source_start) s.target_start
-    ((congrArg CoordinateData.shape hleft).trans step.target_shape) rfl
-    (s.pullback.trans A.symm) ?_ ?_ (s.cycle_size.trans size.symm) (s.leaves_eq.trans leaves.symm) ?_
-  · intro x y
-    rw [← isometry]
-    simpa only [LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply] using s.preservesPairing x y
-  · intro x
-    rw [CoordinateData.contracted_cast_of_eq hleft step.target_shape]
-    apply A.injective
-    change A (A.symm (s.pullback (s.targetSide.target.contracted.embedding x))) =
-      A ((step.target_shape ▸ step.input.target.contracted : Boundary.Coordinates p 10).embedding
-        (left.pullbackEquiv.symm (s.input.pullbackEquiv (s.targetSide.pullbackEquiv x))))
-    rw [LinearEquiv.apply_symm_apply, step.embedding_apply]
-    have hmin := LinearMap.congr_fun s.minimal_action x
-    simpa only [left, ValidInput.comp_pullbackEquiv, LinearEquiv.trans_apply, LinearEquiv.trans_symm,
-      LinearEquiv.apply_symm_apply, LinearMap.comp_apply, LinearEquiv.coe_coe] using hmin
-  · intro i
-    apply A.injective
-    rw [LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply, s.preservesBoundary, marked]
-    rfl
-
-/-- A source update extends the synchronized replay when its certified step is the replay result. -/
-theorem SynchronizedInput.applySource_advances (s : SynchronizedInput) {p : PresentationShape}
-    (A : p.LatticeCoordinates ≃ₗ[ℤ] s.sourceSide.target.shape.LatticeCoordinates)
-    (step : ValidInput.AuxiliaryStep A ⟨s.sourceSide.target, rfl⟩)
-    (isometry : ∀ x y, (s.sourceSide.target.shape.fan.gram
-      s.sourceSide.target.shape.labels.size).toBilin' (A x) (A y) =
-        (p.fan.gram p.labels.size).toBilin' x y)
-    (size : p.cycle.vertices.length = s.sourceSide.target.shape.cycle.vertices.length)
-    (leaves : p.history.addressed.leaves = s.sourceSide.target.shape.history.addressed.leaves)
-    (marked : ∀ i : Fin p.cycle.vertices.length,
-      A (p.boundaryClass (p.rayOfVertex i)) =
-        s.sourceSide.target.shape.boundaryClass (s.sourceSide.target.shape.rayOfVertex (finCongr size i)))
-    {word : List Move} (replayed : replayChecked s.sourceSide.target word = .ok step.input) :
-    s.Advances word [] (s.applySource A step isometry size leaves marked).synchronized := by
-  refine ⟨(s.applySource A step isometry size leaves marked).input_eq, ?_, ?_, by simp, ?_⟩
-  · change ReplayExtends s.sourceSide word (s.sourceSide.comp step.input step.source_eq)
-    exact ReplayExtends.ofSuffix replayed
-  · change ReplayExtends s.targetSide [] s.targetSide
-    exact ReplayExtends.nil _
-  · exact fun original => ValidInput.comp_hasIdentityMarking step.source_eq original step.marking_eq
-
-/-- Normalize the source to the frame of a new base refinement. The same
-certified step is used by independent replay of the two frame moves. -/
-def SynchronizedInput.normalizeSource (s : SynchronizedInput) {f : Fan}
-    (e : Fan.FrameChange f s.sourceSide.target.shape.fan) :
-    let p := s.sourceSide.target.shape
-    SynchronizedInput.WithPullback s.input (p.inFrame e) s.targetSide.target.shape
-      (s.pullback.trans (p.inFramePullback e).symm) :=
-  let p := s.sourceSide.target.shape
-  s.applySource (p.inFramePullback e) (frameReplay s.sourceSide.target e).step
-    (p.inFramePullback_pairing e) rfl rfl (p.inFramePullback_marked e)
-
-/-- Normalization contributes exactly the independent replay of its two frame moves. -/
-theorem SynchronizedInput.normalizeSource_advances (s : SynchronizedInput) {f : Fan}
-    (e : Fan.FrameChange f s.sourceSide.target.shape.fan) :
-    s.Advances (Move.frameWord e) [] (s.normalizeSource e).synchronized := by
-  unfold normalizeSource
-  exact s.applySource_advances _ _ _ _ _ _ (frameReplay s.sourceSide.target e).replay_eq
-
-/-- The common auxiliary boundary correspondence carries the full canonical class. -/
-theorem SynchronizedInput.preserves_canonical (s : SynchronizedInput) :
-    s.pullback s.targetSide.target.shape.canonicalClass =
-      s.sourceSide.target.shape.canonicalClass := by
-  simp only [PresentationShape.canonicalClass, map_neg, map_sum]
-  exact congrArg Neg.neg (Fintype.sum_equiv s.rayEquiv _ _ s.pullback_boundaryClass)
-
-/-- The auxiliary map carries the total transform of the minimal boundary sum. -/
-theorem SynchronizedInput.preserves_weightedBoundary (s : SynchronizedInput) :
-    s.pullback s.targetSide.target.shape.weightedBoundary =
-      s.sourceSide.target.shape.weightedBoundary := by
-  rw [← s.targetSide.target.identities.1, ← s.sourceSide.target.identities.1]
-  have h := LinearMap.congr_fun s.minimal_action s.targetSide.target.delta
-  change s.pullback (s.targetSide.target.contracted.embedding s.targetSide.target.delta) =
-    s.sourceSide.target.contracted.embedding (s.sourceSide.pullbackEquiv.symm
-      (s.input.pullbackEquiv (s.targetSide.pullbackEquiv s.targetSide.target.delta))) at h
-  rw [s.targetSide.preserves_delta, s.target_start, s.input.preserves_delta, ← s.source_start,
-    ← s.sourceSide.preserves_delta, s.sourceSide.pullbackEquiv.symm_apply_apply] at h
-  exact h
-
-/-- The initial synchronized state and the checked words that prepare both endpoints. -/
-structure Synchronization (input : ValidInput) where
-  synchronized : SynchronizedInput
-  input_eq : synchronized.input = input
-  sourceWord : List Move
-  source_replay : replayChecked input.source sourceWord = .ok synchronized.sourceSide
-  source_marking : synchronized.sourceSide.HasIdentityMarking
-  alignment : ValidInput
-  alignment_replay : replayChecked input.target (alignmentWord input) = .ok alignment
-  alignment_marking : (input.comp alignment (replayChecked_source alignment_replay)).HasIdentityMarking
-  targetUndo : ReplayExtends.InverseSuffix alignment synchronized.targetSide
-
-/-- Extend the initial synchronized presentations by certified preparation moves. -/
-@[expose] def Synchronization.advance {input : ValidInput} (initial : Synchronization input)
-    {state : SynchronizedInput} {sourceWord targetWord : List Move}
-    (prep : initial.synchronized.Advances sourceWord targetWord state) : Synchronization input :=
-  ⟨state, prep.input_eq.trans initial.input_eq, initial.sourceWord ++ sourceWord,
-    prep.source.replay initial.source_replay, prep.source_marking initial.source_marking,
-    initial.alignment, initial.alignment_replay, initial.alignment_marking,
-    initial.targetUndo.append (prep.target.invertStars prep.target_stars)⟩
-
-/-- Normalize the target frame while retaining the inverse of that change for target recovery. -/
-def Synchronization.normalizeTarget {input : ValidInput} (initial : Synchronization input)
-    {f : Fan} (e : Fan.FrameChange f initial.synchronized.targetSide.target.shape.fan) :
-    { out : Synchronization input // out.synchronized.targetSide.target.shape.fan = f } := by
-  let s := initial.synchronized
-  let q := s.targetSide.target.shape
-  let p := s.sourceSide.target.shape
-  let framed := frameReplay s.targetSide.target e
-  let step := framed.step
-  let right := s.targetSide.comp step.input step.source_eq
-  let A := q.inFramePullback e
-  let dst := q.inFrame e
-  have target : right.target = step.input.target := ValidInput.comp_target _ _ _
-  have shape : right.target.shape = dst :=
-    (congrArg CoordinateData.shape target).trans step.target_shape
-  let prepared := SynchronizedInput.ofSides s.input s.sourceSide right s.source_start
-    ((ValidInput.comp_source _ _ _).trans s.target_start) (p := p) (q := dst) rfl shape
-    (A.trans s.pullback) (fun x y => (s.preservesPairing (A x) (A y)).trans (q.inFramePullback_pairing e x y))
-    (fun x => by
-      rw [CoordinateData.contracted_cast_of_eq target step.target_shape, LinearEquiv.trans_apply, step.embedding_apply]
-      have old := LinearMap.congr_fun s.minimal_action (step.input.pullbackEquiv x)
-      simpa only [right, ValidInput.comp_pullbackEquiv, LinearMap.comp_apply, LinearEquiv.coe_coe,
-        LinearEquiv.trans_apply] using old)
-    s.cycle_size s.leaves_eq (fun i =>
-      (congrArg s.pullback (q.inFramePullback_marked e i)).trans (s.preservesBoundary i))
-  let inverse := framed.inverse
-  let undo := ReplayExtends.InverseSuffix.ofReplay framed.replay_eq inverse.val inverse.property step.marking_eq
-  have unchanged : prepared.synchronized.sourceSide = s.sourceSide := rfl
-  have nextTarget : prepared.synchronized.targetSide = right := rfl
-  have preparedUndo : ReplayExtends.InverseSuffix initial.alignment prepared.synchronized.targetSide :=
-    nextTarget.symm ▸ initial.targetUndo.append (show ReplayExtends.InverseSuffix s.targetSide right from undo)
-  refine ⟨⟨prepared.synchronized, prepared.input_eq.trans initial.input_eq, initial.sourceWord,
-    unchanged.symm ▸ initial.source_replay, unchanged.symm ▸ initial.source_marking,
-    initial.alignment, initial.alignment_replay, initial.alignment_marking, preparedUndo⟩, ?_⟩
-  exact congrArg PresentationShape.fan prepared.target_shape
-
-/-- Undo the initial boundary rotation, then undo its direction change. -/
-def alignmentUndoWord (input : ValidInput) : List Move :=
-  alignmentRotation input.marking.shift ++ alignmentDirection input.marking.orientation
-
-/-- The computed word recovers exactly the inverse of the original target alignment. -/
-theorem Synchronization.alignmentUndo_replay {input : ValidInput} (initial : Synchronization input) :
-    replayChecked initial.alignment.target (alignmentUndoWord input) = .ok initial.alignment.symm := by
-  have := input.marking.shift.neZero
-  obtain ⟨direction, rotation, turned, shifted, eq⟩ := replayChecked_append_of_ok initial.alignment_replay
-  let size : direction.target.shape.n = input.source.shape.n :=
-    (direction.boundary_size.trans (congrArg (fun c : CoordinateData => c.shape.n) (replayChecked_source turned))).trans
-      input.boundary_size
-  have undoRotation := alignmentRotation_inverse size (-input.marking.shift) shifted
-  have revertShift : replayChecked rotation.target (alignmentRotation input.marking.shift) = .ok rotation.symm := by
-    simpa only [neg_neg] using undoRotation
-  have undoDirection := alignmentDirection_inverse input.marking.orientation turned
-  have reverseSource : rotation.symm.target = direction.target :=
-    rotation.symm_target.trans (replayChecked_source shifted)
-  rw [← reverseSource] at undoDirection
-  have undo := replayChecked_append revertShift undoDirection
-  rw [alignmentUndoWord, eq, ValidInput.symm_comp, ValidInput.comp_target]
-  exact undo
-
-private theorem alignmentRotation_succeeds (start : CoordinateData) {n : ℕ}
-    (size : start.shape.n = n) (shift : Fin n) :
-    ∃ action, replayChecked start (alignmentRotation shift) = .ok action := by
-  by_cases zero : shift.val = 0
-  · rw [alignmentRotation, ite_eq_left zero]
-    exact ⟨_, replayChecked_nil start⟩
-  · rw [alignmentRotation, ite_eq_right zero]
-    obtain ⟨action, interpreted, same⟩ := Move.interpret_rotateBoundary_succeeds start (finCongr size.symm shift)
-    exact ⟨action, replayChecked_single interpreted same⟩
-
-private theorem alignmentDirection_succeeds (start : CoordinateData) (orientation : Orientation) :
-    ∃ action, replayChecked start (alignmentDirection orientation) = .ok action := by
-  cases orientation with
-  | preserving => exact ⟨_, replayChecked_nil start⟩
-  | reversing =>
-    obtain ⟨action, interpreted, same⟩ := Move.interpret_reverseOrientation_succeeds start
-    exact ⟨action, replayChecked_single interpreted same⟩
-
-private theorem alignmentWord_succeeds (input : ValidInput) :
-    ∃ action, replayChecked input.target (alignmentWord input) = .ok action := by
-  obtain ⟨direction, replayed⟩ := alignmentDirection_succeeds input.target input.marking.orientation
-  let _ := input.marking.shift.neZero
-  have size : direction.target.shape.n = input.source.shape.n := direction.boundary_size.trans
-    ((congrArg (fun c : CoordinateData => c.shape.n) (replayChecked_source replayed)).trans input.boundary_size)
-  obtain ⟨rotation, shifted⟩ := alignmentRotation_succeeds direction.target size (-input.marking.shift)
-  exact ⟨direction.comp rotation (replayChecked_source shifted), replayChecked_append replayed shifted⟩
-
-private def synchronizeReplay (input : ValidInput) :
-    { result : ValidInput // replayChecked input.target (alignmentWord input) = .ok result } :=
-  match replayed : replayChecked input.target (alignmentWord input) with
-  | .error _ => False.elim (by
-      obtain ⟨_, success⟩ := alignmentWord_succeeds input
-      rw [replayed] at success
-      cases success)
-  | .ok action => ⟨action, rfl⟩
-
-private def replaySynchronizedShape (start : CoordinateData) (word : List Move) (shape : PresentationShape)
-    (valid : ∃ action, replayChecked start word = .ok action ∧ action.target.shape = shape) :
-    { action : ValidInput // replayChecked start word = .ok action ∧ action.target.shape = shape } :=
-  match replayed : replayChecked start word with
-  | .error _ => False.elim (by
-      obtain ⟨_, h, _⟩ := valid
-      rw [replayed] at h
-      cases h)
-  | .ok action => ⟨action, rfl, by
-      obtain ⟨other, h, target⟩ := valid
-      exact (Except.ok.inj (replayed.symm.trans h)).symm ▸ target⟩
-
-/-- Align the directed minimal marking, replay both star lists, and extend the prescribed
-isometry by matching exceptional classes at identical abstract addresses. -/
-def synchronize (input : ValidInput) : Synchronization input := by
-  let ⟨rearranged, reoriented⟩ := synchronizeReplay input
-  have size : rearranged.target.shape.n = input.source.shape.n :=
-    rearranged.boundary_size.trans
-      ((congrArg (fun c : CoordinateData => c.shape.n) (replayChecked_source reoriented)).trans input.boundary_size)
-  let shapes := synchronizeShapes input.source.shape rearranged.target.shape size.symm
-  let ⟨sourceSide, sourceReplay, sourceShape⟩ := replaySynchronizedShape input.source shapes.sourceWord
-    shapes.source (shapes.source_replays input.source rfl)
-  let ⟨suffix, starReplay, targetShape⟩ := replaySynchronizedShape rearranged.target shapes.targetWord
-    shapes.target (shapes.target_replays rearranged.target rfl)
-  let targetSide := rearranged.comp suffix (replayChecked_source starReplay)
-  have hsStart := replayChecked_source sourceReplay
-  have htStart : targetSide.source = input.target :=
-    (ValidInput.comp_source _ _ _).trans (replayChecked_source reoriented)
-  let source := sourceSide.target
-  let target := targetSide.target
-  let p := source.shape
-  let q := target.shape
-  have hp : p = shapes.source := sourceShape
-  have hq : q = shapes.target := (congrArg CoordinateData.shape (ValidInput.comp_target _ _ _)).trans targetShape
-  have leaves : q.history.addressed.leaves = p.history.addressed.leaves := by
-    rw [hp, hq]
-    exact shapes.leaves_eq.symm
-  have hs : q.cycle.vertices.length = p.cycle.vertices.length :=
-    q.history.addressed.length_eq.symm.trans
-      ((congrArg List.length leaves).trans p.history.addressed.length_eq)
-  have sameSplits (a : Address) : a ∈ q.history.addressed.splits.map Prod.fst ↔
-      a ∈ p.history.addressed.splits.map Prod.fst := by
-    rw [hp, hq]
-    exact (shapes.same_splits a).symm
-  let minimal := (targetSide.pullbackEquiv.trans input.pullbackEquiv).trans sourceSide.pullbackEquiv.symm
-  let markedTarget := input.comp targetSide htStart
-  have sourceMarking := replayChecked_stars_hasIdentityMarking shapes.source_stars sourceReplay
-  have targetMarking : markedTarget.HasIdentityMarking := by
-    unfold markedTarget targetSide
-    rw [← ValidInput.comp_assoc _ _ _ (replayChecked_source reoriented) (replayChecked_source starReplay)]
-    exact ValidInput.comp_hasIdentityMarking _ (alignmentWord_correct input reoriented)
-      (replayChecked_stars_hasIdentityMarking shapes.target_stars starReplay)
-  let joins : markedTarget.source = sourceSide.symm.target :=
-    (ValidInput.comp_source input targetSide htStart).trans (hsStart.symm.trans sourceSide.symm_target.symm)
-  let residual := sourceSide.symm.comp markedTarget joins
-  have identity : residual.HasIdentityMarking :=
-    ValidInput.comp_hasIdentityMarking joins (sourceSide.symm_marking_of_preserving_zero sourceMarking) targetMarking
-  have sameMap : residual.pullbackEquiv = minimal := by
-    simp only [residual, markedTarget, ValidInput.comp_pullbackEquiv, ValidInput.symm_pullbackEquiv, minimal]
-  have residualSource : residual.source = source := (ValidInput.comp_source _ _ _).trans sourceSide.symm_source
-  have residualTarget : residual.target = target := (ValidInput.comp_target _ _ _).trans (ValidInput.comp_target _ _ _)
-  have minimal_pairing (x y : Fin 10 → ℤ) :
-      source.contracted.gram.toBilin' (minimal x) (minimal y) = target.contracted.gram.toBilin' x y := by
-    rw [← sameMap, ← residualSource, ← residualTarget]
-    exact residual.preserves_pairing x y
-  have base : q.n = p.n :=
-    (congrArg (fun c : CoordinateData => c.shape.n) residualTarget).symm.trans
-      (residual.boundary_size.trans (congrArg (fun c : CoordinateData => c.shape.n) residualSource))
-  have preserves_of (g : ValidInput) (marking : g.HasIdentityMarking)
-      (a b : CoordinateData) (ha : g.source = a) (hb : g.target = b)
-      (size : b.shape.n = a.shape.n) (j : Fin b.shape.n) :
-      g.pullbackEquiv (b.contracted.boundaryAt j) =
-        a.contracted.boundaryAt (finCongr size j) := by
-    subst a b
-    have moved := g.pullbackEquiv_boundary j
-    rw [marking, BoundaryMarking.vertices_preserving_zero] at moved
-    simpa only [CoordinateData.boundaryAt_eq] using moved
-  have preserves (j : Fin q.n) : minimal (target.contracted.boundaryAt j) =
-      source.contracted.boundaryAt (finCongr base j) := by
-    rw [← sameMap]
-    exact preserves_of residual identity source target residualSource residualTarget base j
-  let extension := Coordinates.extendByHistory source.contraction_eq target.contraction_eq
-    minimal base hs leaves sameSplits preserves
-  let pullback := source.contracted.extendByExceptional target.contracted minimal extension.exceptionals
-  have hmin : pullback.toLinearMap.comp target.contracted.embedding =
-      source.contracted.embedding.comp minimal.toLinearMap := by
-    apply LinearMap.ext
-    intro x
-    exact source.contracted.extendByExceptional_embedding target.contracted minimal extension.exceptionals x
-  let synchronized : SynchronizedInput := ⟨input, sourceSide, targetSide, hsStart, htStart, pullback,
-    source.contracted.extendByExceptional_pairing target.contracted minimal extension.exceptionals minimal_pairing,
-    hmin, hs, leaves, extension.boundary⟩
-  exact ⟨synchronized, rfl, shapes.sourceWord, sourceReplay,
-    sourceMarking, rearranged, reoriented,
-    alignmentWord_correct input reoriented,
-    (ReplayExtends.ofSuffix starReplay).invertStars shapes.target_stars⟩
+    exact ⟨word, alignment, checked, facts.2, facts.1⟩
 
 end ClusterFactorization.Boundary

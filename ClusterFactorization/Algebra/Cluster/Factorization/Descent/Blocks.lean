@@ -9,7 +9,6 @@ module
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Corner
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Interior
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Preparation
-public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.State
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.TrackedExit
 
 /-! # The finite blocks of degree descent -/
@@ -17,8 +16,6 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.T
 public section
 
 namespace ClusterFactorization.Descent
-
-open Boundary.SynchronizedInput
 
 /-- Select a proper high center and carry the plane state to a lower ruled degree. -/
 def PlanePreparation.descend {input : StructuralInput} (s : PlanePreparation input)
@@ -50,279 +47,216 @@ def PlanePreparation.descend {input : StructuralInput} (s : PlanePreparation inp
     exact ⟨⟨0, next⟩, w.planeInteriorPivot_decreases marked s.source s.target axis.val i
       axis.property.charge_eq large high⟩
 
-/-- The two kinds of marked source used during descent. -/
-inductive DescentState
-  | plane (state : PlaneState)
-  | ruled {k : ℕ} (state : RuledState k)
+namespace RuledPreparation
 
-namespace DescentState
+variable {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
 
-/-- The common synchronization carried by either kind of source. -/
-def synchronized : DescentState → Boundary.SynchronizedInput
-  | .plane s => s.synchronized
-  | .ruled s => s.synchronized
+/-- A section pivot keeps the fiber degree and decreases the total multiplicity. -/
+private abbrev SectionDecrease (marking : input.HasIdentityMarking) :=
+  { next : Σ j : ℕ, RuledPreparation input j //
+    (next.2.coefficients marking).sectionCoeff = (s.coefficients marking).sectionCoeff ∧
+      (next.2.coefficients marking).totalMultiplicity < (s.coefficients marking).totalMultiplicity }
 
-@[simp] theorem synchronized_plane (s : PlaneState) :
-    (DescentState.plane s).synchronized = s.synchronized := by
-  unfold synchronized
-  rfl
+private def sectionStep (side : HirzebruchSection k) (marking : input.HasIdentityMarking)
+    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size)
+    (proper : IsProperCenter _ s.source c)
+    (hit : OnBaseRay _ s.source (s.frame.rays side.ray) c)
+    (high : (s.coefficients marking).sectionCoeff <
+      2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) c) : s.SectionDecrease marking := by
+  let next := s.pivotAt side marking c proper hit
+  exact ⟨⟨side.nextIndex, next.val⟩, next.property.1, by
+    rw [next.property.2.2]
+    omega⟩
 
-/-- The first component of the descent measure in integer coordinates. -/
-def degreeWeight : DescentState → ℤ
-  | .plane s => 2 * s.degree
-  | .ruled s => 3 * s.coefficients.sectionCoeff
-
-/-- The second component of the descent measure in integer coordinates. -/
-def totalMultiplicity : DescentState → ℤ
-  | .plane s => s.totalMultiplicity
-  | .ruled s => s.coefficients.totalMultiplicity
-
-theorem degreeWeight_pos (s : DescentState) : 0 < s.degreeWeight := by
-  cases s with
-  | plane p => exact mul_pos (by decide) p.degree_pos
-  | ruled r =>
-    have pos := (r.synchronized.ruledCoefficients_bounds r.marking r.source r.target).1
-    change 0 < r.coefficients.sectionCoeff at pos
-    exact mul_pos (by decide) pos
-
-theorem totalMultiplicity_nonnegative (s : DescentState) : 0 ≤ s.totalMultiplicity := by
-  cases s with
-  | plane p => exact p.totalMultiplicity_nonnegative
-  | ruled r => exact r.totalMultiplicity_nonnegative
-
-/-- Lexicographic measure of a marked state, calculated without any choice of eigenspaces. -/
-def measure (s : DescentState) : ℕ × ℕ :=
-  (s.degreeWeight.toNat, s.totalMultiplicity.toNat)
-
-/-- A positive-degree plane of degree one is ready for endpoint identification. -/
-def IsTerminal : DescentState → Prop
-  | .plane s => s.degree = 1
-  | .ruled _ => False
-
-end DescentState
-
-/-- A computed block and its strict decrease. The target word records paired refinements. -/
-structure DescentStep (s : DescentState) where
-  next : DescentState
-  sourceWord : List Move
-  targetWord : List Move
-  advances : s.synchronized.Advances sourceWord targetWord next.synchronized
-  decrease : Prod.Lex (· < ·) (· < ·) next.measure s.measure
-
-/-- A choice of a degree-one endpoint or a strict descent block. -/
-inductive DescentDecision (s : DescentState)
-  | terminal (degreeOne : s.IsTerminal)
-  | more (step : DescentStep s)
-
-namespace DescentStep
-
-private def ofDegree {s : DescentState} (next : DescentState) (sourceWord targetWord : List Move)
-    (advances : s.synchronized.Advances sourceWord targetWord next.synchronized)
-    (lt : next.degreeWeight < s.degreeWeight) : DescentStep s := by
-  refine ⟨next, sourceWord, targetWord, advances, ?_⟩
-  have pos := next.degreeWeight_pos
-  exact Prod.Lex.left _ _ (by omega : next.degreeWeight.toNat < s.degreeWeight.toNat)
-
-private def ofMultiplicity {s : DescentState} (next : DescentState) (sourceWord targetWord : List Move)
-    (advances : s.synchronized.Advances sourceWord targetWord next.synchronized)
-    (same : next.degreeWeight = s.degreeWeight) (lt : next.totalMultiplicity < s.totalMultiplicity) :
-    DescentStep s := by
-  refine ⟨next, sourceWord, targetWord, advances, ?_⟩
-  have nonnegative := next.totalMultiplicity_nonnegative
-  unfold DescentState.measure
-  rw [same]
-  exact Prod.Lex.right _ (by omega : next.totalMultiplicity.toNat < s.totalMultiplicity.toNat)
-
-private def toPlane {s : DescentState} (sync : Boundary.SynchronizedInput)
-    (source : PlaneRefinement sync.sourceSide.target.shape.fan)
-    (target : Fan.StarPath planeFan sync.targetSide.target.shape.fan)
-    (sourceWord targetWord : List Move)
-    (advances : s.synchronized.Advances sourceWord targetWord sync)
-    (lt : let p := sync.sourceSide.target.shape
-      2 * (p.fan.gram p.labels.size).toBilin' (sync.goalClass target) (source.line p.labels.size) <
-        s.degreeWeight) : DescentStep s :=
-  ofDegree (.plane (PlaneState.normalize sync source target))
-    (sourceWord ++ Move.frameWord source.frame) targetWord
-    (by
-      change s.synchronized.Advances (sourceWord ++ Move.frameWord source.frame) targetWord
-        (PlaneState.normalize sync source target).synchronized
-      simpa only [List.append_nil] using advances.append (PlaneState.normalize_advances sync source target)) (by
-      change 2 * (PlaneState.normalize sync source target).degree < _
-      rw [PlaneState.normalize_degree]
-      exact lt)
-
-end DescentStep
-
-/-- Perform the chosen plane pivot once the degree exceeds one. -/
-def PlaneState.descend (s : PlaneState) (large : 1 < s.degree) : DescentStep (.plane s) := by
-  let w := s.synchronized
-  let c := w.firstPlaneCenter s.source s.target large
-  cases choice : c.val with
-  | inl i =>
-    have proper : IsProperCenter w.sourceSide.target.shape s.source (.inl i) := choice ▸ c.property.1
-    have high : s.degree < 3 * centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) (.inl i) :=
-      choice ▸ c.property.2
-    let pivot := w.planeCornerPivot s.source s.target i proper high
-    let next : RuledState 1 := ⟨w, _, planeCornerFrame pivot.val.edge, pivot.val.remaining, s.target⟩
-    exact DescentStep.ofDegree (.ruled next) [] [] (.refl w) pivot.property.2
-  | inr i =>
-    have proper : IsProperCenter w.sourceSide.target.shape s.source (.inr i) := choice ▸ c.property.1
-    have high : s.degree < 3 * centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) (.inr i) :=
-      choice ▸ c.property.2
-    let axis := properLabelBaseRay _ s.source i proper
-    have charge := axis.property.charge_eq
-    let pivot := w.planeInteriorPivot s.source s.target axis.val i charge
-    let next := RuledState.ofPullback pivot.synchronized (planePivotFrame axis.val)
-      pivot.pivot.sourcePath.val pivot.prepared.targetPath
-    have deg := RuledState.ofPullback_degrees pivot.synchronized (planePivotFrame axis.val)
-      pivot.pivot.sourcePath.val pivot.prepared.targetPath
-    have bound := w.planeInteriorPivot_decreases s.source s.target axis.val i charge large high
-    have out : 3 * next.coefficients.sectionCoeff < 2 * s.degree := by
-      change 3 * (RuledState.ofPullback pivot.synchronized (planePivotFrame axis.val)
-        pivot.pivot.sourcePath.val pivot.prepared.targetPath).coefficients.sectionCoeff < 2 * s.degree
-      rw [deg.1]
-      exact bound.2
-    exact DescentStep.ofDegree (.ruled next) pivot.sourceWord pivot.prepared.targetWord pivot.advances out
-
-namespace RuledState
-
-private def descendHigh {k : ℕ} (s : RuledState k) (side : HirzebruchSection k)
-    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.synchronized.sourceSide.target.shape s.source c)
-    (hit : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays side.ray) c)
-    (high : s.coefficients.sectionCoeff <
-      2 * centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) c) :
-    DescentStep (.ruled s) := by
-  let pivot := s.pivotAt side c proper hit
-  refine DescentStep.ofMultiplicity (.ruled pivot.next) pivot.sourceWord pivot.targetWord (s.pivotAt_advances side c proper hit) ?_ ?_
-  · change 3 * pivot.next.coefficients.sectionCoeff = 3 * s.coefficients.sectionCoeff
-    rw [(s.pivotAt_degrees side c proper hit).1]
-  · change pivot.next.coefficients.totalMultiplicity < s.coefficients.totalMultiplicity
-    rw [s.pivotAt_totalMultiplicity side c proper hit]
-    omega
-
-private def descendWithoutSection {k : ℕ} (s : RuledState k)
-    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 →
-      s.synchronized.findRuledCenterOnRay s.marking s.source s.target u = none) : DescentStep (.ruled s) := by
-  let w := s.synchronized
-  if high : (w.ruledHighCenters s.marking s.source s.target).Nonempty then
-    match s.trackedFiberExit sections high with
-    | .inl exit =>
-      exact DescentStep.toPlane exit.val.synchronized exit.val.source exit.val.target
-        exit.val.sourceWord exit.val.targetWord exit.property.2.2 exit.property.2.1
-    | .inr exit =>
-      exact DescentStep.ofDegree (.ruled exit.val.next) exit.val.sourceWord exit.val.targetWord exit.property.2.2
-        (mul_lt_mul_of_pos_left exit.property.2.1 (by decide : (0 : ℤ) < 3))
-  else
-    have small (c : Fin s.source.edges.length ⊕ Fin w.sourceSide.target.shape.labels.size) :
-        2 * centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) c ≤
-          s.coefficients.sectionCoeff :=
-      le_of_not_gt (fun hc => high ⟨c, (w.mem_ruledHighCenters s.marking s.source s.target c).mpr hc⟩)
-    have exits := w.ruled_no_high s.marking s.source s.target small
-    if zero : k = 0 then
-      subst k
-      have lt := (exits.resolve_right (by omega)).2
-      let switched := w.swapRuling s.target s.marking s.source lt
-      exact DescentStep.ofDegree (.ruled {s with marking := switched.val}) [] [] (.refl w)
-        (mul_lt_mul_of_pos_left switched.property (by decide : (0 : ℤ) < 3))
-    else
-      have h := exits.resolve_left (fun bad => zero bad.1)
-      have one := h.1
-      subst k
-      let exit := w.exitRuledOne s.marking s.source s.target h.2
-      exact DescentStep.toPlane w exit.val s.target [] [] (.refl w) exit.property.2
-
-private def descendOpposite {k : ℕ} (s : RuledState k)
-    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.synchronized.sourceSide.target.shape s.source c)
-    (hit : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays (2 : Fin 4)) c)
-    (high : s.coefficients.sectionCoeff <
-      2 * centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) c) :
-    DescentStep (.ruled s) := by
+private def oppositeSectionStep (marking : input.HasIdentityMarking)
+    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size)
+    (proper : IsProperCenter _ s.source c)
+    (hit : OnBaseRay _ s.source (s.frame.rays (2 : Fin 4)) c)
+    (high : (s.coefficients marking).sectionCoeff <
+      2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) c) : s.SectionDecrease marking := by
   cases k with
-  | succ k => exact s.descendHigh (.positive k) c proper hit high
+  | succ k => exact s.sectionStep (.positive k) marking c proper hit high
   | zero =>
     let swap := hirzebruchRulingSwap
-    let rotated : RuledState 0 := {s with marking := swap.trans (swap.trans s.marking)}
-    have ray : rotated.marking.rays (HirzebruchSection.negative 0).ray = s.marking.rays (2 : Fin 4) := by
+    let rotated : RuledPreparation input 0 := {s with frame := swap.trans (swap.trans s.frame)}
+    let p := s.synchronized.source.action.val.target.shape
+    let H := s.synchronized.goalClass marking s.target
+    have ray : rotated.frame.rays (HirzebruchSection.negative 0).ray = s.frame.rays (2 : Fin 4) := by
       let zero : Fin (hirzebruchFan 0).rays.size := (0 : Fin 4)
-      change (swap.trans (swap.trans s.marking)).rays zero = _
+      change (swap.trans (swap.trans s.frame)).rays zero = _
       calc
-        _ = (swap.trans s.marking).rays (swap.rays zero) := swap.trans_rays _ _
-        _ = s.marking.rays (swap.rays (swap.rays zero)) := swap.trans_rays _ _
-        _ = s.marking.rays (2 : Fin 4) := congrArg s.marking.rays (by
+        _ = (swap.trans s.frame).rays (swap.rays zero) := swap.trans_rays _ _
+        _ = s.frame.rays (swap.rays (swap.rays zero)) := swap.trans_rays _ _
+        _ = s.frame.rays (2 : Fin 4) := congrArg s.frame.rays (by
           change hirzebruchRulingSwap.rays (hirzebruchRulingSwap.rays zero) = _
           rw [hirzebruchRulingSwap_rays, hirzebruchRulingSwap_rays]
           rfl)
-    have degree : rotated.coefficients.sectionCoeff = s.coefficients.sectionCoeff :=
-      (s.synchronized.ruledCoefficients_swap s.target (swap.trans s.marking) s.source).1.trans
-        (s.synchronized.ruledCoefficients_swap s.target s.marking s.source).2
-    have total : rotated.coefficients.totalMultiplicity = s.coefficients.totalMultiplicity :=
-      rotated.totalMultiplicity_eq_sum.trans s.totalMultiplicity_eq_sum.symm
-    have measure : (DescentState.ruled rotated).measure = (DescentState.ruled s).measure := by
-      change ((3 * rotated.coefficients.sectionCoeff).toNat, rotated.coefficients.totalMultiplicity.toNat) =
-        ((3 * s.coefficients.sectionCoeff).toNat, s.coefficients.totalMultiplicity.toNat)
-      rw [degree, total]
-    let next := rotated.descendHigh (.negative 0) c proper (ray.symm ▸ hit) (degree.symm ▸ high)
-    exact ⟨next.next, next.sourceWord, next.targetWord, next.advances, measure ▸ next.decrease⟩
+    have degree : (rotated.coefficients marking).sectionCoeff = (s.coefficients marking).sectionCoeff :=
+      (hirzebruchPathCoefficients_swap p (swap.trans s.frame) s.source H).1.trans
+        (hirzebruchPathCoefficients_swap p s.frame s.source H).2
+    have total : (rotated.coefficients marking).totalMultiplicity = (s.coefficients marking).totalMultiplicity := by
+      unfold RuledPreparation.coefficients HirzebruchCoordinates.totalMultiplicity
+      rw [hirzebruchPathCoefficients_centers, hirzebruchPathCoefficients_centers]
+    let next := rotated.sectionStep (.negative 0) marking c proper (ray.symm ▸ hit) (degree.symm ▸ high)
+    exact ⟨next.val, next.property.1.trans degree, next.property.2.trans_eq total⟩
 
-/-- Choose a marked section pivot if possible, then dispatch the remaining fiber and low cases. -/
-def descend {k : ℕ} (s : RuledState k) : DescentStep (.ruled s) := by
-  let w := s.synchronized
-  let m := centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target)
-  cases negative : w.findRuledCenterOnRay s.marking s.source s.target 0 with
+/-- Descend at the highest-priority section center, or certify absence on both sections. -/
+private def descendOnSection (marking : input.HasIdentityMarking) (valid : input.Admissible) :
+    s.SectionDecrease marking ⊕ PLift
+      (∀ u : Fin 4, u = 0 ∨ u = 2 → s.findHighCenterOnRay marking valid u = none) := by
+  let m := centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target)
+  cases negative : s.findHighCenterOnRay marking valid 0 with
   | some n =>
-    match w.findRuledCenterOnRay s.marking s.source s.target 2 with
-    | none => exact s.descendHigh (.negative k) n.val n.property.1.1 n.property.2 n.property.1.2
+    match s.findHighCenterOnRay marking valid 2 with
+    | none => exact .inl (s.sectionStep (.negative k) marking n.val n.property.1.1 n.property.2 n.property.1.2)
     | some p =>
       if centerPriority m n.val < centerPriority m p.val then
-        exact s.descendOpposite p.val p.property.1.1 p.property.2 p.property.1.2
+        exact .inl (s.oppositeSectionStep marking p.val p.property.1.1 p.property.2 p.property.1.2)
       else
-        exact s.descendHigh (.negative k) n.val n.property.1.1 n.property.2 n.property.1.2
+        exact .inl (s.sectionStep (.negative k) marking n.val n.property.1.1 n.property.2 n.property.1.2)
   | none =>
-    cases positive : w.findRuledCenterOnRay s.marking s.source s.target 2 with
-    | some p => exact s.descendOpposite p.val p.property.1.1 p.property.2 p.property.1.2
+    cases positive : s.findHighCenterOnRay marking valid 2 with
+    | some p => exact .inl (s.oppositeSectionStep marking p.val p.property.1.1 p.property.2 p.property.1.2)
     | none =>
-      apply s.descendWithoutSection
+      refine .inr ⟨?_⟩
       rintro u (rfl | rfl)
       · exact negative
       · exact positive
 
-end RuledState
+end RuledPreparation
 
-/-- Compute one block of descent, or detect that the remaining plane has degree one. -/
-def DescentState.decideBlock (s : DescentState) : DescentDecision s :=
+/-- The two supported source bases of an admissible structural descent. -/
+inductive DescentState (input : StructuralInput)
+  | plane (state : PlanePreparation input)
+  | ruled {k : ℕ} (state : RuledPreparation input k)
+
+namespace DescentState
+
+variable {input : StructuralInput}
+
+/-- The degree component of the lexicographic descent measure. -/
+def degreeWeight (marked : input.HasIdentityMarking) : DescentState input → ℤ
+  | .plane p => 2 * planeDegree _ p.source (p.synchronized.goalClass marked p.target)
+  | .ruled r => 3 * (r.coefficients marked).sectionCoeff
+
+/-- The total multiplicity at all current centers. -/
+def totalMultiplicity (marked : input.HasIdentityMarking) : DescentState input → ℤ
+  | .plane p => ∑ c, centerMultiplicity _ p.source (p.synchronized.goalClass marked p.target) c
+  | .ruled r => (r.coefficients marked).totalMultiplicity
+
+theorem degreeWeight_pos (marked : input.HasIdentityMarking) (valid : input.Admissible) (s : DescentState input) :
+    0 < s.degreeWeight marked := by
+  cases s with
+  | plane p =>
+    exact mul_pos (by decide) (p.synchronized.goalClass_planeDegree_pos marked valid p.source p.target)
+  | ruled r => exact mul_pos (by decide) (r.coefficients_bounds marked valid).1
+
+theorem totalMultiplicity_nonnegative (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (s : DescentState input) : 0 ≤ s.totalMultiplicity marked := by
+  cases s with
+  | plane p => exact Finset.sum_nonneg fun c _ => p.synchronized.centerMultiplicity_nonnegative marked valid p.target p.source c
+  | ruled r =>
+    change 0 ≤ (r.coefficients marked).totalMultiplicity
+    unfold RuledPreparation.coefficients HirzebruchCoordinates.totalMultiplicity
+    rw [hirzebruchPathCoefficients_centers]
+    exact Finset.sum_nonneg fun c _ => r.synchronized.centerMultiplicity_nonnegative marked valid r.target r.source c
+
+/-- The natural-number lexicographic measure used to bound the number of blocks. -/
+def measure (s : DescentState input) (marked : input.HasIdentityMarking) : ℕ × ℕ :=
+  ((s.degreeWeight marked).toNat, (s.totalMultiplicity marked).toNat)
+
+/-- A computed next state at the prescribed input, together with a strict measure decrease. -/
+abbrev Step (s : DescentState input) (marked : input.HasIdentityMarking) :=
+  { next : DescentState input // Prod.Lex (· < ·) (· < ·) (next.measure marked) (s.measure marked) }
+
+private def degreeStep {s : DescentState input} (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (next : DescentState input) (lt : next.degreeWeight marked < s.degreeWeight marked) : s.Step marked := by
+  have pos := next.degreeWeight_pos marked valid
+  refine ⟨next, Prod.Lex.left _ _ ?_⟩
+  omega
+
+private def multiplicityStep {s : DescentState input} (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (next : DescentState input) (same : next.degreeWeight marked = s.degreeWeight marked)
+    (lt : next.totalMultiplicity marked < s.totalMultiplicity marked) : s.Step marked := by
+  have nonnegative := next.totalMultiplicity_nonnegative marked valid
+  refine ⟨next, ?_⟩
+  unfold measure
+  rw [same]
+  exact Prod.Lex.right _ (by omega)
+
+private def descendWithoutSection {k : ℕ} (s : RuledPreparation input k)
+    (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 → s.findHighCenterOnRay marked valid u = none) :
+    (DescentState.ruled s).Step marked := by
+  let w := s.synchronized
+  let p := w.source.action.val.target.shape
+  let H := w.goalClass marked s.target
+  let nonnegative := w.centerMultiplicity_nonnegative marked valid s.target s.source
+  let boundary := w.goalClass_boundary_bounds marked s.target
+  match found : s.highFiberCenters marked valid with
+  | [] =>
+    have length : (s.highFiberCenters marked valid).length = (ruledHighCenters p s.frame s.source H).card :=
+      ruledHighFiberCenters_length p s.frame s.source H nonnegative boundary sections
+    rw [found, List.length_nil] at length
+    have empty : ruledHighCenters p s.frame s.source H = ∅ := Finset.card_eq_zero.mp length.symm
+    have small (c) : 2 * centerMultiplicity p s.source H c ≤ (s.coefficients marked).sectionCoeff := by
+      by_contra! high
+      have mem := (mem_ruledHighCenters p s.frame s.source H c).mpr high
+      rw [empty] at mem
+      exact Finset.notMem_empty c mem
+    match s.descendOfSmallMultiplicities marked valid small with
+    | .inl out => exact degreeStep marked valid (.ruled out.val) out.property
+    | .inr out => exact degreeStep marked valid (.plane out.val) out.property
+  | [(u, c)] =>
+    let out := s.singleTrackedFiberExit marked valid sections found
+    exact degreeStep marked valid (.plane out.val) out.property
+  | [(u, c), (v, d)] =>
+    have marks := ruledHighFiberCenters_marks_of_two p s.frame s.source H nonnegative boundary (u, c) (v, d) found
+    obtain ⟨rfl, rfl⟩ := marks
+    let out := s.doubleTrackedFiberExit marked valid sections found
+    exact degreeStep marked valid (.ruled out.val) (mul_lt_mul_of_pos_left out.property (by decide : (0 : ℤ) < 3))
+  | a :: b :: c :: rest =>
+    have length : (s.highFiberCenters marked valid).length ≤ 2 :=
+      ruledHighFiberCenters_length_le_two p s.frame s.source H nonnegative boundary
+    rw [found] at length
+    simp only [List.length_cons] at length
+    omega
+
+/-- Select the next strictly smaller state for every ruled source. -/
+def ruledStep {k : ℕ} (s : RuledPreparation input k) (marked : input.HasIdentityMarking) (valid : input.Admissible) :
+    (DescentState.ruled s).Step marked :=
+  match s.descendOnSection marked valid with
+  | .inl out =>
+    multiplicityStep marked valid (.ruled out.val.2) (congrArg (3 * ·) out.property.1) out.property.2
+  | .inr absent => descendWithoutSection s marked valid absent.down
+
+/-- A terminal plane and the degree-one certificate for its actual residual. -/
+abbrev Terminal (input : StructuralInput) (marked : input.HasIdentityMarking) :=
+  { p : PlanePreparation input // planeDegree _ p.source (p.synchronized.goalClass marked p.target) = 1 }
+
+/-- The finite decision at a descent state either terminates or computes a strictly smaller state. -/
+def decideBlock (s : DescentState input) (marked : input.HasIdentityMarking) (valid : input.Admissible) :
+    Terminal input marked ⊕ s.Step marked :=
   match s with
+  | .ruled r => .inr (ruledStep r marked valid)
   | .plane p =>
-    if one : p.degree = 1 then .terminal one
-    else .more (p.descend (by have positive := p.degree_pos; omega))
-  | .ruled r => .more r.descend
+    if large : 1 < planeDegree _ p.source (p.synchronized.goalClass marked p.target) then
+      let out := p.descend marked valid large
+      .inr (degreeStep marked valid (.ruled out.val.2) out.property.2)
+    else
+      .inl ⟨p, by
+        have pos := p.synchronized.goalClass_planeDegree_pos marked valid p.source p.target
+        omega⟩
 
-/-- The remaining plane state and both certified replay words after degree descent. -/
-structure ReducedDescent (s : Boundary.SynchronizedInput) where
-  plane : PlaneState
-  degreeOne : plane.degree = 1
-  sourceWord : List Move
-  targetWord : List Move
-  advances : s.Advances sourceWord targetWord plane.synchronized
+/-- Follow the strictly decreasing blocks until the degree-one endpoint is reached. -/
+def reduce (s : DescentState input) (marked : input.HasIdentityMarking) (valid : input.Admissible) :
+    Terminal input marked :=
+  match s.decideBlock marked valid with
+  | .inl terminal => terminal
+  | .inr next => next.val.reduce marked valid
+termination_by s.measure marked
+decreasing_by exact next.property
 
-/-- Include the words used to prepare a descent state in the certified reduction. -/
-def ReducedDescent.prepend {s t : Boundary.SynchronizedInput} {sourceWord targetWord : List Move}
-    (run : ReducedDescent t) (preparation : s.Advances sourceWord targetWord t) : ReducedDescent s :=
-  ⟨run.plane, run.degreeOne, sourceWord ++ run.sourceWord, targetWord ++ run.targetWord,
-    preparation.append run.advances⟩
-
-/-- Compute the degree-one state using well-founded descent on the two integer measures. -/
-def DescentState.reduce (s : DescentState) : ReducedDescent s.synchronized :=
-  match s.decideBlock with
-  | .terminal one =>
-    match s, one with
-    | .plane p, one => ⟨p, one, [], [], .refl _⟩
-    | .ruled _, impossible => impossible.elim
-  | .more step =>
-    let rest := step.next.reduce
-    rest.prepend step.advances
-termination_by s.measure
-decreasing_by exact step.decrease
+end DescentState
 
 end ClusterFactorization.Descent

@@ -509,18 +509,89 @@ theorem replay_coefficients {input : StructuralInput} {k : ℕ} (s : RuledPrepar
   exact (hirzebruchPathCoefficients_toEndpoint shape frame path new).trans
     (congrArg (fields ∘ hirzebruchPathCoefficients pivot.mutation.shape side.nextIndex frame path) moved)
 
+/-- On the continued positive section, the replay erases the selected label's multiplicity. -/
+theorem replay_positiveSection {input : StructuralInput} {k : ℕ} (s : RuledPreparation input (k + 1))
+    {i : Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (pivot : RuledInteriorMutation s.synchronized.source.action.val.target.shape (.positive k) s.frame i)
+    (marking : input.HasIdentityMarking) :
+    (pivot.replay s).positiveSectionMultiplicities marking =
+      (s.positiveSectionMultiplicities marking).erase
+        (centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) (.inr i)) := by
+  let out := pivot.replay s
+  let p := s.synchronized.source.action.val.target.shape
+  let q := pivot.mutation.shape
+  let H := s.synchronized.goalClass marking s.target
+  let new := out.synchronized.goalClass marking out.target
+  let path := (pivot.sourcePath s.source).val
+  let v := pivot.sheared.marking.rays (hirzebruchPositiveSectionRay k)
+  let shape : out.synchronized.source.action.val.target.shape = q := out.synchronized.source.shape
+  have moved := s.synchronized.goalClass_mutateSource marking pivot.mutation_eq s.target
+  change (shape ▸ new : q.LatticeCoordinates) = pivot.goalClass H at moved
+  have same := centerMultiplicitiesOnRay_toEndpoint shape path new v
+  rw [moved] at same
+  refine same.trans ?_
+  have updated := pivot.sectionMultiplicities_eq s.source H
+  have old := hirzebruchPathCoefficients_centers p s.frame s.source H
+  have next := hirzebruchPathCoefficients_centers q pivot.sheared.marking path (pivot.goalClass H)
+  have selected := congrFun old (.inr i)
+  dsimp only [Sum.elim_inr] at selected
+  dsimp only at updated
+  rw [show Sum.elim (pivot.coefficients s.source H).cornerMultiplicity
+      (pivot.coefficients s.source H).labelMultiplicity = _ from next,
+    old, selected] at updated
+  exact updated
+
+/-- Carry an old center into the path of the actual replayed mutation. -/
+def replay_retainedCenterIndex {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
+    {side : HirzebruchSection k} {i : Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (pivot : RuledInteriorMutation s.synchronized.source.action.val.target.shape side s.frame i)
+    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size) :
+    let out := pivot.replay s
+    Fin out.source.edges.length ⊕ Fin out.synchronized.source.action.val.target.shape.labels.size :=
+  let out := pivot.replay s
+  (centerIndexToEndpoint out.synchronized.source.shape (pivot.sourcePath s.source).val).symm
+    (pivot.retainedCenterIndex s.source c)
+
+/-- Every distinct retained center keeps its proximity, marked incidence, and exact multiplicity after replay. -/
+theorem replay_retainedCenterData {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
+    {side : HirzebruchSection k} {i : Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (pivot : RuledInteriorMutation s.synchronized.source.action.val.target.shape side s.frame i)
+    (marked : input.HasIdentityMarking) (u : Fin 4)
+    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size)
+    (proper : IsProperCenter _ s.source c) (hit : OnBaseRay _ s.source (s.frame.rays u) c) (distinct : c ≠ .inr i) :
+    let out := pivot.replay s
+    let d := pivot.replay_retainedCenterIndex s c
+    IsProperCenter _ out.source d ∧ OnBaseRay _ out.source (out.frame.rays u) d ∧
+      centerMultiplicity _ out.source (out.synchronized.goalClass marked out.target) d =
+        centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) c := by
+  let out := pivot.replay s
+  let q := pivot.mutation.shape
+  let path := (pivot.sourcePath s.source).val
+  let H := s.synchronized.goalClass marked s.target
+  let new := out.synchronized.goalClass marked out.target
+  let shape : out.synchronized.source.action.val.target.shape = q := out.synchronized.source.shape
+  have data := centerData_toEndpoint shape path new (pivot.sheared.marking.rays u)
+    (pivot.retainedCenterIndex s.source c)
+  have old := pivot.retainedCenterData s.source H u c proper hit distinct
+  refine ⟨data.1.mpr old.1, data.2.1.mpr old.2.1, data.2.2.trans ?_⟩
+  have moved := s.synchronized.goalClass_mutateSource marked pivot.mutation_eq s.target
+  change (shape ▸ new : q.LatticeCoordinates) = pivot.goalClass H at moved
+  rw [moved]
+  exact old.2.2
+
 end RuledInteriorMutation
 
-/-- A high interior center on a marked section keeps the fiber degree and decreases total multiplicity. -/
-def RuledPreparation.descendAtInterior {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
+/-- Replay a proper interior pivot and compute the three updated coefficients. -/
+@[expose] def RuledPreparation.pivotAtInterior {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
     (side : HirzebruchSection k) (marking : input.HasIdentityMarking)
     (i : Fin s.synchronized.source.action.val.target.shape.labels.size)
-    (hit : OnBaseRay _ s.source (s.frame.rays side.ray) (.inr i))
-    (high : (s.coefficients marking).sectionCoeff <
-      2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) (.inr i)) :
+    (hit : OnBaseRay _ s.source (s.frame.rays side.ray) (.inr i)) : let y := s.coefficients marking
+    let m := centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) (.inr i)
     { next : RuledPreparation input side.nextIndex //
-      (next.coefficients marking).sectionCoeff = (s.coefficients marking).sectionCoeff ∧
-        (next.coefficients marking).totalMultiplicity < (s.coefficients marking).totalMultiplicity } := by
+      (next.coefficients marking).sectionCoeff = y.sectionCoeff ∧
+        (next.coefficients marking).fiberCoeff =
+          y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - m ∧
+        (next.coefficients marking).totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * m } := by
   let w := s.synchronized
   let p := w.source.action.val.target.shape
   let H := w.goalClass marking s.target
@@ -536,10 +607,11 @@ def RuledPreparation.descendAtInterior {input : StructuralInput} {k : ℕ} (s : 
     pivot.totalMultiplicity_eq s.source H square canonical
   have selected : y.labelMultiplicity i = centerMultiplicity p s.source H (.inr i) :=
     congrFun (hirzebruchPathCoefficients_centers p s.frame s.source H) (.inr i)
-  have decreased : z.totalMultiplicity < y.totalMultiplicity := by
-    rw [total, selected]
-    change y.sectionCoeff < 2 * centerMultiplicity p s.source H (.inr i) at high
-    omega
-  exact ⟨next, (congrArg Prod.fst same).trans degree, (congrArg (fun v => v.2.2) same).trans_lt decreased⟩
+  refine ⟨next, (congrArg Prod.fst same).trans degree, ?_, ?_⟩
+  · have eq := (congrArg (fun v => v.2.1) same).trans (pivot.fiberCoefficient_eq s.source H)
+    change _ = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.labelMultiplicity i at eq
+    rwa [selected] at eq
+  · have eq := (congrArg (fun v => v.2.2) same).trans total
+    rwa [selected] at eq
 
 end ClusterFactorization.Descent

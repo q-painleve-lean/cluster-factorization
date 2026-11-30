@@ -831,6 +831,38 @@ theorem replayStructural_inverseStars {start : Boundary.ValidatedPresentation} {
   obtain ⟨inverses, found, rfl⟩ := Option.map_eq_some_iff.mp inverted
   exact replayStructural_inverseStars_aux found replayed
 
+/-- A word independently replaying to the inverse of an exact structural certificate. -/
+structure StructuralInput.InverseReplay (action : StructuralInput) where
+  word : List Move
+  replayed : replayStructural action.target word = .ok ⟨action.symm, rfl⟩
+
+namespace StructuralInput.InverseReplay
+
+/-- Reverse two known inverse words in composition order. -/
+def append {a b : StructuralInput} (first : a.InverseReplay) (second : b.InverseReplay)
+    (adjacent : b.source = a.target) : (a.comp b adjacent).InverseReplay := by
+  have back (p : Boundary.ValidatedPresentation) (h : a.symm.source = p) :
+      replayStructural p first.word = .ok ⟨a.symm, h⟩ := by
+    subst p
+    exact first.replayed
+  have replayed := replayStructural_append second.replayed (back _ adjacent.symm)
+  have equal : (⟨b.symm.comp a.symm adjacent.symm, rfl⟩ :
+      {action : StructuralInput // action.source = b.target}) = ⟨(a.comp b adjacent).symm, rfl⟩ :=
+    Subtype.ext (a.symm_comp b adjacent).symm
+  exact ⟨second.word ++ first.word, replayed.trans (congrArg Except.ok equal)⟩
+
+/-- Invert a replay of stars by the corresponding inverse stars in reverse order. -/
+def ofStars {start : Boundary.ValidatedPresentation} {word : List Move}
+    {action : {a : StructuralInput // a.source = start}}
+    (replayed : replayStructural start word = .ok action) (stars : ∀ m ∈ word, m.IsStar) : action.val.InverseReplay :=
+  match found : Move.inverseStars word with
+  | none => False.elim (by
+    have nonempty := Move.inverseStars_isSome stars
+    simp only [found, Option.isSome, Bool.false_eq_true] at nonempty)
+  | some undo => ⟨undo, replayStructural_inverseStars found replayed⟩
+
+end StructuralInput.InverseReplay
+
 /-- An accumulated certified action extended by replaying another word from its current target. -/
 def ReplayExtends (first : ValidInput) (word : List Move) (next : ValidInput) : Prop :=
   ∃ (suffix : ValidInput) (replayed : replayChecked first.target word = .ok suffix),
@@ -1014,6 +1046,40 @@ def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
   · rw [input]
     exact StructuralInput.Admissible.comp second.source_eq (PresentationShape.frameStructuralStep_admissible source c)
       (PresentationShape.frameStructuralStep_admissible rotated d)
+
+/-- Replaying the inverse frame restores the full structural action at arbitrary rank. -/
+def frameReplayStructural_inverse {source : Boundary.ValidatedPresentation} {f : Fan}
+    (e : Fan.FrameChange f source.shape.fan) : (frameReplayStructural source e).step.input.InverseReplay := by
+  let forward := frameReplayStructural source e
+  let p := source.shape
+  let q := p.inFrame e
+  let a := forward.step.input
+  let mid := a.target
+  let midShape : mid.shape = q := forward.step.target_shape
+  let reverseFrame (m : PresentationShape) (h : m = q) : Fan.FrameChange p.fan m.fan :=
+    (congrArg PresentationShape.fan h).symm ▸ e.symm
+  have restored (m : PresentationShape) (h : m = q) : m.inFrame (reverseFrame m h) = p := by
+    subst m
+    exact p.inFrame_cancel e
+  have restoredAction (m : PresentationShape) (h : m = q)
+      (x : (m.inFrame (reverseFrame m h)).LatticeCoordinates) :
+      p.inFramePullback e ((LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) h)
+        (m.inFramePullback (reverseFrame m h) x)) = (restored m h ▸ x : p.LatticeCoordinates) := by
+    subst m
+    exact p.inFramePullback_cancel e x
+  let d := reverseFrame mid.shape midShape
+  let back := frameReplayStructural mid d
+  let combined := forward.step.comp back.step
+  let closed := combined.transportTarget (M := LinearEquiv.refl ℤ _)
+    (restored mid.shape midShape) (fun x => (restoredAction mid.shape midShape x).symm)
+  have acted : a.comp back.step.input back.step.source_eq = StructuralInput.refl a.source :=
+    ((StructuralInput.AuxiliaryRestriction.comp_input forward.step back.step).symm.trans
+      ((StructuralInput.AuxiliaryRestriction.transportTarget_input combined _ _).symm.trans closed.identity_input)).trans
+      (congrArg StructuralInput.refl forward.step.source_eq.symm)
+  have action := a.eq_symm_of_comp_eq_refl back.step.input back.step.source_eq acted
+  have equal : (⟨back.step.input, back.step.source_eq⟩ : {b : StructuralInput // b.source = mid}) =
+      ⟨a.symm, rfl⟩ := Subtype.ext action
+  exact ⟨Move.frameWord d, back.replayed.trans (congrArg Except.ok equal)⟩
 
 private theorem contracted_cast_trans {p q r : PresentationShape} (h₁ : p = q) (h₂ : q = r)
     (C : Boundary.Coordinates p 10) :

@@ -6,8 +6,8 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.State
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Preparation
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Proximity
 
 /-! # Integral rigidity at plane degree one -/
 
@@ -143,24 +143,6 @@ def _root_.ClusterFactorization.Boundary.AlignedSynchronization.centerEquiv {inp
     (eq_planeLine_of_degree_one _ source _ one (planeLinePullback_square L pairing target))
     (sync.pullback_canonical marked)
 
-/-- Compute the exact bijection of all plane centers in a degree-one synchronized state. -/
-def PlaneState.centerEquiv (s : PlaneState) (one : s.degree = 1) :
-    (Fin s.target.edges.length ⊕ Fin s.synchronized.targetSide.target.shape.labels.size) ≃
-      (Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size) :=
-  let w := s.synchronized
-  (planeCenterEquiv s.source s.target w.pullback w.preservesPairing
-    (w.goalClass_eq_line_of_degree_one s.source s.target one) w.preserves_canonical).val
-
-/-- The computed center correspondence realizes the given residual isometry. -/
-theorem PlaneState.centerEquiv_apply (s : PlaneState) (one : s.degree = 1)
-    (i : Fin s.target.edges.length ⊕ Fin s.synchronized.targetSide.target.shape.labels.size) :
-    let w := s.synchronized
-    w.pullback (planeCenterClass w.targetSide.target.shape s.target i) =
-      planeCenterClass w.sourceSide.target.shape s.source (s.centerEquiv one i) :=
-  let w := s.synchronized
-  (planeCenterEquiv s.source s.target w.pullback w.preservesPairing
-    (w.goalClass_eq_line_of_degree_one s.source s.target one) w.preserves_canonical).property i
-
 /-- The interior-label classes are exactly the centers meeting the whole boundary nonnegatively. -/
 theorem planeCenterClass_boundary_nonnegative_iff (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (i : Fin path.edges.length ⊕ Fin p.labels.size) :
@@ -217,13 +199,6 @@ private theorem planeCenterEquiv_label_iff {p q : PresentationShape}
     have h := nonnegative (rays.symm u)
     rw [← pairing, center, boundary, rays.apply_symm_apply] at h
     exact h
-
-/-- The computed correspondence preserves the distinction between label and corner centers. -/
-theorem PlaneState.centerEquiv_label_iff (s : PlaneState) (one : s.degree = 1)
-    (i : Fin s.target.edges.length ⊕ Fin s.synchronized.targetSide.target.shape.labels.size) :
-    (∃ j, s.centerEquiv one i = Sum.inr j) ↔ ∃ j, i = Sum.inr j := by
-  exact planeCenterEquiv_label_iff s.source s.target s.synchronized.pullback s.synchronized.rayEquiv
-    s.synchronized.preservesPairing s.synchronized.pullback_boundaryClass (s.centerEquiv one) (s.centerEquiv_apply one) i
 
 private def restrictLabels {a b m n : ℕ} (e : (Fin a ⊕ Fin m) ≃ (Fin b ⊕ Fin n))
     (right : ∀ i, (∃ j, e i = Sum.inr j) ↔ ∃ j, i = Sum.inr j) : Fin m ≃ Fin n :=
@@ -316,13 +291,5 @@ def PlanePreparation.recoverFrame {input : StructuralInput} (s : PlanePreparatio
   let w := s.synchronized
   TerminalFrame.ofCenters s.source s.target (w.pullback marked) w.rayEquiv w.rayEquiv_succ
     (w.pullback_pairing marked) (w.pullback_boundaryClass marked) (w.centerEquiv marked s.source s.target one)
-
-/-- Recover the decorated frame of the degree-one plane. -/
-def PlaneState.recoverFrame (s : PlaneState) (one : s.degree = 1) :
-    TerminalFrame s.synchronized.sourceSide.target.shape s.synchronized.targetSide.target.shape
-      s.synchronized.pullback s.synchronized.rayEquiv :=
-  let w := s.synchronized
-  TerminalFrame.ofCenters s.source s.target w.pullback w.rayEquiv w.rayEquiv_succ w.preservesPairing
-    w.pullback_boundaryClass ⟨s.centerEquiv one, s.centerEquiv_apply one⟩
 
 end ClusterFactorization.Descent

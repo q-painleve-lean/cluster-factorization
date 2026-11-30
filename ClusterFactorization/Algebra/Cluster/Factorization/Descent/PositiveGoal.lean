@@ -262,6 +262,28 @@ theorem goalClass_toric_nonneg (valid : input.Admissible)
   · exact Finset.sum_nonneg fun i _ =>
       sync.goalClass_pairing_nonneg marking valid target _ (label_mem_positiveNumericalExceptionals _ i)
 
+/-- The pullback of the target line pairs with a strict boundary by an integer between zero and one. -/
+theorem goalClass_boundary_bounds {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (u : Fin sync.source.action.val.target.shape.fan.rays.size) :
+    let p := sync.source.action.val.target.shape
+    let pairing := (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) (p.boundaryClass u)
+    0 ≤ pairing ∧ pairing ≤ 1 := by
+  dsimp only
+  rcases sync.goalClass_boundary marking target u with h | h
+  · simp [h]
+  · simp [h]
+
+/-- The pullback of the target line has nonnegative intersection with every strict boundary. -/
+theorem goalClass_boundary_nonnegative {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (u : Fin sync.source.action.val.target.shape.fan.rays.size) :
+    let p := sync.source.action.val.target.shape
+    0 ≤ (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) (p.boundaryClass u) := by
+  exact (sync.goalClass_boundary_bounds marking target u).1
+
 /-- The two Hirzebruch coefficients satisfy the descent bounds in arbitrary rank. -/
 theorem goalClass_ruled_bounds (valid : input.Admissible) (k : ℕ) {base : Fan}
     (frame : Fan.FrameChange (hirzebruchFan k) base)

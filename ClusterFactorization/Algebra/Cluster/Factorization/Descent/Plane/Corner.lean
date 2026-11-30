@@ -86,14 +86,8 @@ private theorem planeCornerDegrees (x : p.LatticeCoordinates) :
   · rw [planeCornerFiber_add_section]
     exact he
 
-end ClusterFactorization.Descent
-
-namespace ClusterFactorization.Boundary.SynchronizedInput
-
-open Descent
-
 /-- The basis change at a proper corner gives ruled coefficients d and d − m. -/
-theorem _root_.ClusterFactorization.Descent.planeCorner_ruledCoefficients (p : PresentationShape)
+theorem planeCorner_ruledCoefficients (p : PresentationShape)
     (source : Fan.StarPath planeFan p.fan) (x : p.LatticeCoordinates) (c : Fin source.edges.length)
     (rebase : source.CornerFirst c) :
     let y := hirzebruchPathCoefficients p 1 (planeCornerFrame rebase.edge) rebase.remaining x
@@ -109,48 +103,7 @@ theorem _root_.ClusterFactorization.Descent.planeCorner_ruledCoefficients (p : P
     planeDegree p source x ∧ _
   exact ⟨by omega, hF.symm.trans hdiff⟩
 
-/-- The computed ruled degrees on the rebase are the original plane degree and
-the difference between that degree and the corner multiplicity. -/
-theorem planeCorner_ruledCoefficients (s : SynchronizedInput)
-    (source : Fan.StarPath planeFan s.sourceSide.target.shape.fan)
-    (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
-    (c : Fin source.edges.length) (rebase : source.CornerFirst c) :
-    let x := s.goalClass target
-    let p := s.sourceSide.target.shape
-    let y := s.ruledCoefficients (planeCornerFrame rebase.edge) rebase.remaining target
-    y.fiberCoeff = planeDegree p source x ∧
-      y.sectionCoeff = planeDegree p source x - centerMultiplicity p source x (.inl c) :=
-  Descent.planeCorner_ruledCoefficients _ source (s.goalClass target) c rebase
-
-/-- Absorb a proper high corner into the source base and certify the decrease
-in fiber degree. The refinement retains the same two actual presentations. -/
-def planeCornerPivot (s : SynchronizedInput)
-    (source : Fan.StarPath planeFan s.sourceSide.target.shape.fan)
-    (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
-    (c : Fin source.edges.length) (proper : IsProperCenter s.sourceSide.target.shape source (.inl c))
-    (high : planeDegree s.sourceSide.target.shape source (s.goalClass target) <
-      3 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) (.inl c)) :
-    { rebase : source.CornerFirst c //
-      let p := s.sourceSide.target.shape
-      let b := (s.ruledCoefficients (planeCornerFrame rebase.edge) rebase.remaining target).sectionCoeff
-      0 < b ∧ 3 * b < 2 * planeDegree p source (s.goalClass target) } := by
-  let p := s.sourceSide.target.shape
-  let x := s.goalClass target
-  let rebase := source.cornerFirst c proper
-  refine ⟨rebase, ?_⟩
-  have he := (s.planeCorner_ruledCoefficients source target c rebase).2
-  have hlt := planeCenterMultiplicity_lt_degree p source x (.inl c) (s.goalClass_planeDegree_pos source target)
-    (s.goalClass_square target)
-  dsimp only
-  rw [he]
-  let d := planeDegree p source x
-  let m := centerMultiplicity p source x (.inl c)
-  change d < 3 * m at high
-  change m < d at hlt
-  change 0 < d - m ∧ 3 * (d - m) < 2 * d
-  omega
-
-end ClusterFactorization.Boundary.SynchronizedInput
+end ClusterFactorization.Descent
 
 namespace ClusterFactorization.Boundary.AlignedSynchronization
 

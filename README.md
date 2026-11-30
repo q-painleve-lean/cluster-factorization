@@ -16,7 +16,7 @@ find ClusterFactorization -name '*.lean' -print |
 
 Mathlib のリビジョンは TauCeti の依存関係を通じて固定しています。`scripts.DependencySmoke` は着手時に確認する供給 API の import を集めたモジュールです。上のコマンドはライブラリ内の全モジュールと供給 API の import 閉包を検査します。主題ごとの配置と依存方向は [SPEC.md](SPEC.md) にあります。
 
-`RawPresentation.validate` は、正則完備扇の有限表示、階数二の電荷、指定縮約列を検証し、任意階数の境界格子の標準座標を返します。`RawInput.validateStructure` は、両端点の座標、境界の符号とシフト、指定された等長行列を有限検査します。一般の射の admissibility は、有限標識と双対整数錐から定めた正錐成分と正の数値的例外類の保存を証明して与える条件です。
+`RawPresentation.validate` は、正則完備扇の有限表示、階数二の電荷、指定縮約列を検証し、任意階数の境界格子の標準座標を返します。`RawInput.validateStructure` は、両端点の座標、境界の符号とシフト、指定された等長行列を有限検査します。一般の射の admissibility は、有限標識と双対整数錐から定めた正錐成分と正の数値的例外類の保存を証明して与える条件です。`ClusterFactorization.factorize input admissible` は操作列と、独立再実行が指定入力そのものを返す証明を計算します。
 
 ## PR のレビュー
 

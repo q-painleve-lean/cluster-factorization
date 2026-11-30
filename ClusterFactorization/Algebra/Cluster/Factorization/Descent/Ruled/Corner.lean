@@ -863,17 +863,18 @@ theorem ruledCorner_totalMultiplicity :
   rw [oldSplit, hNew]
   ring
 
-/-- Execute the framed replay of a high corner on either ruled section. -/
-def RuledPreparation.descendAtCorner {input : StructuralInput} {k : ℕ} (state : RuledPreparation input k)
+/-- Replay a proper corner pivot and compute the three updated coefficients. -/
+@[expose] def RuledPreparation.pivotAtCorner {input : StructuralInput} {k : ℕ} (state : RuledPreparation input k)
     (side : HirzebruchSection k) (marking : input.HasIdentityMarking)
     (i : Fin state.source.edges.length)
     (proper : IsProperCenter _ state.source (.inl i))
-    (hit : OnBaseRay _ state.source (state.frame.rays side.ray) (.inl i))
-    (high : (state.coefficients marking).sectionCoeff <
-      2 * centerMultiplicity _ state.source (state.synchronized.goalClass marking state.target) (.inl i)) :
+    (hit : OnBaseRay _ state.source (state.frame.rays side.ray) (.inl i)) : let y := state.coefficients marking
+    let m := centerMultiplicity _ state.source (state.synchronized.goalClass marking state.target) (.inl i)
     { next : RuledPreparation input side.nextIndex //
-      (next.coefficients marking).sectionCoeff = (state.coefficients marking).sectionCoeff ∧
-        (next.coefficients marking).totalMultiplicity < (state.coefficients marking).totalMultiplicity } := by
+      (next.coefficients marking).sectionCoeff = y.sectionCoeff ∧
+        (next.coefficients marking).fiberCoeff =
+          y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - m ∧
+        (next.coefficients marking).totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * m } := by
   let sync := state.synchronized
   let p := sync.source.action.val.target.shape
   let H := sync.goalClass marking state.target
@@ -887,50 +888,47 @@ def RuledPreparation.descendAtCorner {input : StructuralInput} {k : ℕ} (state 
   have actual := normalizeRuled_coefficients sync r marking state.target
   have selected : y.cornerMultiplicity i = centerMultiplicity p state.source H (.inl i) :=
     congrFun (hirzebruchPathCoefficients_centers p state.frame state.source H) (.inl i)
-  have decrease : r.totalMultiplicity H < y.totalMultiplicity := by
-    change r.totalMultiplicity H = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i at total
-    rw [total, selected]
-    change y.sectionCoeff < 2 * centerMultiplicity p state.source H (.inl i) at high
-    omega
-  exact ⟨next, (congrArg Prod.fst actual).trans degrees.1, (congrArg (fun v => v.2.2) actual).trans_lt decrease⟩
+  refine ⟨next, (congrArg Prod.fst actual).trans degrees.1, ?_, ?_⟩
+  · have eq := (congrArg (fun v => v.2.1) actual).trans degrees.2
+    change _ = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.cornerMultiplicity i at eq
+    rwa [selected] at eq
+  · have eq := (congrArg (fun v => v.2.2) actual).trans total
+    change _ = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i at eq
+    rwa [selected] at eq
 
-end ClusterFactorization.Descent
+section
 
-namespace ClusterFactorization.Boundary.SynchronizedInput
-
-open Descent
-
-variable (s : SynchronizedInput) {k : ℕ} {base : Fan}
-    (side : HirzebruchSection k) (neighbor : SectionNeighbor)
-    (marking : Fan.FrameChange (hirzebruchFan k) base)
-    (source : Fan.StarPath base s.sourceSide.target.shape.fan)
-    (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
+variable (p : PresentationShape) {k : ℕ} {base : Fan} (side : HirzebruchSection k) (neighbor : SectionNeighbor)
+    (marking : Fan.FrameChange (hirzebruchFan k) base) (source : Fan.StarPath base p.fan) (H : p.LatticeCoordinates)
     {i : Fin source.edges.length} (first : source.CornerFirst i)
     (edge : first.edge = marking.rays (side.cornerEdge neighbor))
 
 /-- A tracked center on the replaced fiber can switch to the inverse corner without losing multiplicity. -/
 theorem ruledCorner_inverseMultiplicity_ge
-    (c : Fin source.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size)
+    (nonnegative : ∀ c, 0 ≤ centerMultiplicity p source H c)
+    (boundary : ∀ u, let b := (p.fan.gram p.labels.size).toBilin' H (p.boundaryClass u)
+      0 ≤ b ∧ b ≤ 1)
+    (c : Fin source.edges.length ⊕ Fin p.labels.size)
     (different : c ≠ .inl i)
-    (onFiber : OnBaseRay s.sourceSide.target.shape source (marking.rays (side.cornerFiberRay neighbor)) c) :
-    let p := s.sourceSide.target.shape
+    (onFiber : OnBaseRay p source (marking.rays (side.cornerFiberRay neighbor)) c) :
     let new := side.rebaseCorner neighbor marking first edge
     let inverse := side.rebaseCorner_inverseIndex neighbor marking first edge
-    centerMultiplicity p source (s.goalClass target) c ≤
-      (p.fan.gram p.labels.size).toBilin' (s.goalClass target)
+    centerMultiplicity p source H c ≤
+      (p.fan.gram p.labels.size).toBilin' H
         (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size inverse)) := by
   let u := side.cornerFiberRay neighbor
-  have selected : OnBaseRay s.sourceSide.target.shape source (marking.rays u) (.inl i) := by
+  have selected : OnBaseRay p source (marking.rays u) (.inl i) := by
     change source.rayIncidence (marking.rays u) i ≠ 0
     rw [side.rebaseCorner_selectedFiberIncidence neighbor marking first edge]
     exact Int.one_ne_zero
-  have pair := s.ruledFiber_pair_multiplicity_le marking source target u (side.cornerFiberRay_isFiber neighbor)
+  have pair := Descent.ruledFiber_pair_multiplicity_le p marking source H nonnegative boundary u (side.cornerFiberRay_isFiber neighbor)
     different onFiber selected
-  simp only [ruledCoefficients] at pair
-  have old := s.ruledCoefficients_center marking source target (.inl i)
-  simp only [Sum.elim_inl, ruledCoefficients] at old
+  have old := congrFun (hirzebruchPathCoefficients_centers p marking source H) (.inl i)
+  simp only [Sum.elim_inl] at old
   dsimp only
-  rw [Descent.ruledCorner_inverseMultiplicity _ side neighbor marking source (s.goalClass target) first edge, old]
+  rw [ruledCorner_inverseMultiplicity p side neighbor marking source H first edge, old]
   omega
 
-end ClusterFactorization.Boundary.SynchronizedInput
+end
+
+end ClusterFactorization.Descent

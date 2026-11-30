@@ -545,6 +545,87 @@ theorem StructuralInput.comp_assoc (a b c : StructuralInput)
           ((congrArg (fun g => g.trans (e.trans a.pullbackEquiv)) (b.comp_pullbackEquiv c bc).symm).trans
             right.symm)))
 
+/-- Equality of two pairs of structural actions respects their composition. -/
+theorem StructuralInput.comp_congr {a a' b b' : StructuralInput} (left : a = a') (right : b = b')
+    (h : b.source = a.target) (h' : b'.source = a'.target) : a.comp b h = a'.comp b' h' := by
+  subst a' b'
+  rfl
+
+/-- A structural action followed by its inverse restores the complete source certificate. -/
+theorem StructuralInput.comp_symm (a : StructuralInput) :
+    a.comp a.symm rfl = StructuralInput.refl a.source := by
+  refine StructuralInput.ext rfl rfl ?_ ?_
+  · change HEq (a.marking.comp ((a.marking.symm.transport a.sameBoundarySize.symm).transport a.sameBoundarySize))
+      (StructuralInput.refl a.source).marking
+    apply heq_of_eq
+    rw [BoundaryMarking.transport_transport]
+    exact a.marking.comp_symm a.source.shape.history.base_pos
+  · apply heq_of_eq
+    refine (a.comp_pullbackEquiv a.symm rfl).trans ?_
+    change a.symm.pullbackEquiv.trans ((LinearEquiv.refl ℤ _).trans a.pullbackEquiv) = _
+    rw [StructuralInput.symm_pullbackEquiv, StructuralInput.refl_pullbackEquiv]
+    exact LinearEquiv.ext fun x => a.pullbackEquiv.apply_symm_apply x
+
+/-- Cancelling an appended certificate restores the original action with its exact marking. -/
+theorem StructuralInput.comp_cancel_right (a b : StructuralInput) (adjacent : b.source = a.target) :
+    (a.comp b adjacent).comp b.symm rfl = a := by
+  refine (a.comp_assoc b b.symm adjacent rfl).trans ?_
+  refine (StructuralInput.comp_congr rfl b.comp_symm adjacent adjacent).trans ?_
+  have refl_eq (p : Boundary.ValidatedPresentation) (h : p = a.target) :
+      a.comp (StructuralInput.refl p) h = a := by
+    subst p
+    exact a.comp_refl
+  exact refl_eq _ adjacent
+
+@[simp] theorem StructuralInput.symm_symm (a : StructuralInput) : a.symm.symm = a := by
+  refine StructuralInput.ext rfl rfl ?_ ?_
+  · change HEq ((a.marking.symm.transport a.sameBoundarySize.symm).symm.transport a.sameBoundarySize) a.marking
+    apply heq_of_eq
+    simp only [BoundaryMarking.symm_transport, BoundaryMarking.symm_symm, BoundaryMarking.transport_transport]
+    rfl
+  · apply heq_of_eq
+    exact a.symm.symm_pullbackEquiv.trans
+      ((congrArg LinearEquiv.symm a.symm_pullbackEquiv).trans a.pullbackEquiv.symm_symm)
+
+/-- A structural certificate that composes on the right to the identity is the inverse. -/
+theorem StructuralInput.eq_symm_of_comp_eq_refl (a b : StructuralInput) (adjacent : b.source = a.target)
+    (identity : a.comp b adjacent = StructuralInput.refl a.source) : b = a.symm := by
+  have atSource : b.symm.source = a.source :=
+    (congrArg StructuralInput.target identity)
+  have id_comp (p : Boundary.ValidatedPresentation) (h : b.symm.source = p) :
+      (StructuralInput.refl p).comp b.symm h = b.symm := by
+    subst p
+    exact b.symm.refl_comp
+  have eq := (id_comp _ atSource).symm.trans
+    ((StructuralInput.comp_congr identity rfl rfl atSource).symm.trans (a.comp_cancel_right b adjacent))
+  exact b.symm_symm.symm.trans (congrArg StructuralInput.symm eq)
+
+/-- Restriction of the identity auxiliary map on the same presentation is the identity certificate. -/
+theorem StructuralInput.AuxiliaryRestriction.identity_input {source : Boundary.ValidatedPresentation}
+    (step : StructuralInput.AuxiliaryRestriction source source.shape (LinearEquiv.refl ℤ _)
+      ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩) : step.input = StructuralInput.refl source := by
+  have target : step.input.target = source := by
+    have raw := step.input.target.validate_toRaw
+    rw [step.target_shape] at raw
+    exact Except.ok.inj (raw.symm.trans source.validate_toRaw)
+  have action (a : StructuralInput) (hs : a.source = source) (ht : a.target = source)
+      (embedded : ∀ x, ((congrArg Boundary.ValidatedPresentation.shape ht ▸ a.target.contracted :
+        Boundary.Coordinates source.shape a.target.rank).embedding x) =
+        source.contracted.embedding (hs ▸ a.pullbackEquiv x)) :
+      HEq a.pullbackEquiv (StructuralInput.refl source).pullbackEquiv := by
+    cases a with
+    | mk left right rank size mark A cert =>
+      change left = source at hs
+      change right = source at ht
+      subst left right
+      apply heq_of_eq
+      rw [StructuralInput.refl_pullbackEquiv]
+      apply LinearEquiv.ext
+      intro x
+      exact (Function.LeftInverse.injective source.contracted.project_embed) (embedded x).symm
+  exact StructuralInput.ext step.source_eq target step.marking_eq
+    (action step.input step.source_eq target step.embedding_apply)
+
 /-- Inverting a composed certificate reverses composition. -/
 theorem StructuralInput.symm_comp (first second : StructuralInput) (adjacent : second.source = first.target) :
     (first.comp second adjacent).symm = second.symm.comp first.symm adjacent.symm := by

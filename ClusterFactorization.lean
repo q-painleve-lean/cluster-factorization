@@ -8,6 +8,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.B
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Corner
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Interior
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Proximity
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Recovery
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.Exit
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.Fiber
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.SectionBlock

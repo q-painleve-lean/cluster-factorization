@@ -15,10 +15,6 @@ public section
 
 namespace ClusterFactorization.Descent
 
-namespace RuledState
-
-open Boundary.SynchronizedInput
-
 private def fiberToSection (u : Fin 4) : Fan.FrameChange (hirzebruchFan 0) (hirzebruchFan 0) :=
   if u = 1 then hirzebruchRulingSwap else hirzebruchRulingSwap.symm
 
@@ -33,156 +29,69 @@ private theorem fiberToSection_ray (u : Fin 4) (fiber : u = 1 ∨ u = 3) :
     rw [Equiv.apply_symm_apply]
     exact (hirzebruchRulingSwap_rays (show Fin (hirzebruchFan 0).rays.size from (3 : Fin 4))).symm
 
-private theorem fiberToSection_degrees (s : RuledState 0) (u : Fin 4) :
-    let swapped := { s with marking := (fiberToSection u).trans s.marking }
-    swapped.coefficients.sectionCoeff = s.coefficients.fiberCoeff ∧
-      swapped.coefficients.fiberCoeff = s.coefficients.sectionCoeff := by
-  let w := s.synchronized
+private theorem fiberToSection_coefficients (p : PresentationShape) {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 0) base) (source : Fan.StarPath base p.fan)
+    (H : p.LatticeCoordinates) (u : Fin 4) :
+    let old := hirzebruchPathCoefficients p 0 frame source H
+    let swapped := hirzebruchPathCoefficients p 0 ((fiberToSection u).trans frame) source H
+    swapped.sectionCoeff = old.fiberCoeff ∧
+      swapped.fiberCoeff = old.sectionCoeff := by
   by_cases first : u = 1
-  · simpa only [coefficients, fiberToSection, ite_eq_left first] using w.ruledCoefficients_swap s.target s.marking s.source
+  · simpa only [fiberToSection, ite_eq_left first] using hirzebruchPathCoefficients_swap p frame source H
   · let e := hirzebruchRulingSwap
-    let marking := e.symm.trans s.marking
-    have eq : e.trans marking = s.marking := by
+    let marking := e.symm.trans frame
+    have eq : e.trans marking = frame := by
       apply Fan.FrameChange.ext_rays
       ext j
       simp only [marking, Fan.FrameChange.trans_rays, Fan.FrameChange.symm_rays, Equiv.symm_apply_apply]
-    have swap := w.ruledCoefficients_swap s.target marking s.source
+    have swap := hirzebruchPathCoefficients_swap p marking source H
     change _ = _ ∧ _ = _ at swap
-    have forward : (w.ruledCoefficients (e.trans marking) s.source s.target).sectionCoeff =
-        (w.ruledCoefficients marking s.source s.target).fiberCoeff ∧
-        (w.ruledCoefficients (e.trans marking) s.source s.target).fiberCoeff =
-        (w.ruledCoefficients marking s.source s.target).sectionCoeff := swap
+    have forward : (hirzebruchPathCoefficients p 0 (e.trans marking) source H).sectionCoeff =
+        (hirzebruchPathCoefficients p 0 marking source H).fiberCoeff ∧
+        (hirzebruchPathCoefficients p 0 (e.trans marking) source H).fiberCoeff =
+        (hirzebruchPathCoefficients p 0 marking source H).sectionCoeff := swap
     rw [eq] at forward
-    simpa only [coefficients, fiberToSection, ite_eq_right first] using And.intro forward.2.symm forward.1.symm
+    simpa only [fiberToSection, ite_eq_right first] using And.intro forward.2.symm forward.1.symm
 
-/-- An exit with a plane source, a fixed plane target, and the two words
-connecting the actual presentations to the initial ends of the block. -/
-structure TrackedPlaneExit where
-  synchronized : Boundary.SynchronizedInput
-  source : PlaneRefinement synchronized.sourceSide.target.shape.fan
-  target : Fan.StarPath planeFan synchronized.targetSide.target.shape.fan
-  sourceWord : List Move
-  targetWord : List Move
-
-/-- Read the degree of the new line in the actual lattice. -/
-@[expose] def TrackedPlaneExit.degree (x : TrackedPlaneExit) : ℤ :=
-  let p := x.synchronized.sourceSide.target.shape
-  (p.fan.gram p.labels.size).toBilin' (x.synchronized.goalClass x.target) (x.source.line p.labels.size)
-
-/-- With exactly one tracked high fiber, pivot on that section after swapping
-rulings and return to a plane of strictly smaller descent measure. -/
-def singleTrackedFiberExit {k : ℕ} (s : RuledState k)
-    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 →
-      s.synchronized.findRuledCenterOnRay s.marking s.source s.target u = none)
-    {u : Fin 4} {c : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size}
-    (singleton : s.synchronized.ruledHighFiberCenters s.marking s.source s.target = [(u, c)]) :
-    { exit : TrackedPlaneExit // 0 < exit.degree ∧ 2 * exit.degree < 3 * s.coefficients.sectionCoeff ∧
-      s.synchronized.Advances exit.sourceWord exit.targetWord exit.synchronized } := by
-  let w := s.synchronized
-  have tracked : (u, c) ∈ w.ruledHighFiberCenters s.marking s.source s.target := by
-    rw [singleton]
-    exact List.mem_cons_self
-  have fiber := ((w.mem_ruledHighFiberCenters s.marking s.source s.target u c).mp tracked).1
-  let block := s.reduceToSquare
-  let square := block.next
-  let found := s.trackedFiberAtSquare sections tracked
-  let swapped := { square with marking := (fiberToSection u).trans square.marking }
-  have hit : OnBaseRay swapped.synchronized.sourceSide.target.shape swapped.source
-      (swapped.marking.rays (HirzebruchSection.negative 0).ray) found.val := by
-    have ray : swapped.marking.rays (HirzebruchSection.negative 0).ray = square.marking.rays u := by
-      change ((fiberToSection u).trans square.marking).rays (hirzebruchSectionRay 0) = square.marking.rays u
-      rw [Fan.FrameChange.trans_rays, fiberToSection_ray u fiber]
-    rw [ray]
-    exact found.property.2.1
-  let pivot := swapped.pivotAt (.negative 0) found.val found.property.1 hit
-  let next := pivot.next
-  let out : TrackedPlaneExit :=
-    ⟨next.synchronized, ruledOneToPlane next.marking next.source, next.target,
-      block.sourceWord ++ pivot.sourceWord, block.targetWord ++ pivot.targetWord⟩
-  have nd : out.degree = next.coefficients.fiberCoeff :=
-    next.synchronized.ruledOneToPlane_degree next.marking next.source next.target
-  have pos := (next.synchronized.ruledCoefficients_bounds next.marking next.source next.target)
-  dsimp only at pos
-  change 0 < next.coefficients.sectionCoeff ∧ _ ≤ next.coefficients.fiberCoeff at pos
-  simp only [HirzebruchSection.nextIndex] at pos
-  have step := (swapped.pivotAt_degrees (.negative 0) found.val found.property.1 hit).2
-  let mu := centerMultiplicity square.synchronized.sourceSide.target.shape square.source
-    (square.synchronized.goalClass square.target) found.val
-  change next.coefficients.fiberCoeff =
-    swapped.coefficients.fiberCoeff + swapped.coefficients.sectionCoeff - mu at step
-  have swap := square.fiberToSection_degrees u
-  change swapped.coefficients.sectionCoeff = square.coefficients.fiberCoeff ∧
-    swapped.coefficients.fiberCoeff = square.coefficients.sectionCoeff at swap
-  have retained : square.coefficients.sectionCoeff = s.coefficients.sectionCoeff := s.reduceToSquare_degrees.1
-  have step' : next.coefficients.fiberCoeff =
-      s.coefficients.sectionCoeff + square.coefficients.fiberCoeff - mu :=
-    step.trans (congrArg (fun total => total - mu)
-      (congrArg₂ (· + ·) (swap.2.trans retained) swap.1))
-  let weight := centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target)
-  have nonempty : (w.ruledHighCenters s.marking s.source s.target).Nonempty :=
-    ⟨c, ((w.mem_ruledHighFiberCenters s.marking s.source s.target u c).mp tracked).2.2.2⟩
-  have bound := s.reduceToSquare_highFiberExitBound sections nonempty
-  have card := w.ruledHighFiberCenters_length s.marking s.source s.target sections
-  rw [singleton] at card
-  have card' : (w.ruledHighCenters s.marking s.source s.target).card = 1 := card.symm
-  have sum := w.ruledHighFiberCenters_sum s.marking s.source s.target sections weight
-  rw [singleton] at sum
-  have sum' : (∑ d ∈ w.ruledHighCenters s.marking s.source s.target, weight d) = weight c := by
-    simpa only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Function.comp_apply, add_zero] using sum.symm
-  change 2 * (square.coefficients.fiberCoeff -
-      ∑ d ∈ w.ruledHighCenters s.marking s.source s.target, weight d) <
-    (2 - ((w.ruledHighCenters s.marking s.source s.target).card : ℤ)) * square.coefficients.sectionCoeff at bound
-  rw [card', sum', retained] at bound
-  have carried : weight c ≤ mu := found.property.2.2
-  refine ⟨out, ?_, ?_, ?_⟩
-  · have le : next.coefficients.sectionCoeff ≤ next.coefficients.fiberCoeff := by
-      have h : (1 : ℤ) * next.coefficients.sectionCoeff ≤ next.coefficients.fiberCoeff := pos.2
-      simpa only [one_mul] using h
-    exact nd.symm ▸ pos.1.trans_le le
-  · have lt : 2 * (s.coefficients.sectionCoeff + square.coefficients.fiberCoeff - mu) <
-        3 * s.coefficients.sectionCoeff := by omega
-    exact (congrArg (2 * ·) (nd.trans step')).symm ▸ lt
-  · exact s.reduceToSquare_advances.append (swapped.pivotAt_advances (.negative 0) found.val found.property.1 hit)
-
-private def oppositeCenterAfterCorner {s : Boundary.SynchronizedInput} {base : Fan}
+private def oppositeCenterAfterCorner (p : PresentationShape) {base : Fan}
     (marking : Fan.FrameChange (hirzebruchFan 0) base)
-    {source : Fan.StarPath base s.sourceSide.target.shape.fan}
+    {source : Fan.StarPath base p.fan}
     {i : Fin source.edges.length} (first : source.CornerFirst i) (neighbor : SectionNeighbor)
     (edge : first.edge = marking.rays ((HirzebruchSection.negative 0).cornerEdge neighbor))
-    (c : Fin source.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size) :
+    (c : Fin source.edges.length ⊕ Fin p.labels.size) :
     let next := (HirzebruchSection.negative 0).rebaseCorner neighbor marking first edge
-    Fin next.view.path.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size :=
+    Fin next.view.path.edges.length ⊕ Fin p.labels.size :=
   let side := HirzebruchSection.negative 0
   c.map
     (fun i => finCongr (side.rebaseCorner_length neighbor marking first edge).symm
       (finCongr first.length_eq (first.headIndex i)))
     id
 
-private theorem oppositeCenterAfterCorner_data {s : Boundary.SynchronizedInput} {base : Fan}
+private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : Fan}
     (marking : Fan.FrameChange (hirzebruchFan 0) base)
-    {source : Fan.StarPath base s.sourceSide.target.shape.fan}
-    (target : Fan.StarPath planeFan s.targetSide.target.shape.fan)
+    {source : Fan.StarPath base p.fan}
+    (H : p.LatticeCoordinates) (nonnegative : ∀ c, 0 ≤ centerMultiplicity p source H c)
+    (boundary : ∀ u, let b := (p.fan.gram p.labels.size).toBilin' H (p.boundaryClass u)
+      0 ≤ b ∧ b ≤ 1)
     {i : Fin source.edges.length} (first : source.CornerFirst i) (neighbor : SectionNeighbor)
     (edge : first.edge = marking.rays ((HirzebruchSection.negative 0).cornerEdge neighbor))
-    (iProper : IsProperCenter s.sourceSide.target.shape source (.inl i))
-    (iHit : OnBaseRay s.sourceSide.target.shape source (marking.rays (0 : Fin 4)) (.inl i))
-    (c : Fin source.edges.length ⊕ Fin s.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.sourceSide.target.shape source c)
-    (hit : OnBaseRay s.sourceSide.target.shape source (marking.rays (2 : Fin 4)) c)
-    (excess : (s.ruledCoefficients marking source target).sectionCoeff <
-      centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) (.inl i) +
-        centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c) :
-    let p := s.sourceSide.target.shape
+    (iProper : IsProperCenter p source (.inl i))
+    (iHit : OnBaseRay p source (marking.rays (0 : Fin 4)) (.inl i))
+    (c : Fin source.edges.length ⊕ Fin p.labels.size)
+    (proper : IsProperCenter p source c)
+    (hit : OnBaseRay p source (marking.rays (2 : Fin 4)) c)
+    (excess : (hirzebruchPathCoefficients p 0 marking source H).sectionCoeff <
+      centerMultiplicity p source H (.inl i) +
+        centerMultiplicity p source H c) :
     let next := (HirzebruchSection.negative 0).rebaseCorner neighbor marking first edge
-    let c' := oppositeCenterAfterCorner marking first neighbor edge c
-    let m j := (p.fan.gram p.labels.size).toBilin' (s.goalClass target) j
+    let c' := oppositeCenterAfterCorner p marking first neighbor edge c
+    let m j := (p.fan.gram p.labels.size).toBilin' H j
     let u := next.marking.rays (2 : Fin 4)
     Sum.elim (fun i => ∀ j, next.view.path.cornerIncidence j i = 0) (fun _ => True) c' ∧
       Sum.elim (fun i => next.view.path.rayIncidence u i ≠ 0)
         (fun j => p.labels[j] = next.view.frame.rays (next.view.path.rayPosition u)) c' ∧
       Sum.elim (fun j => m (next.view.frame.coordinates p.labels.size (next.view.path.cornerExceptional p.labels.size j)))
-        (fun j => m (p.exceptional j)) c' = centerMultiplicity p source (s.goalClass target) c := by
-  let p := s.sourceSide.target.shape
+        (fun j => m (p.exceptional j)) c' = centerMultiplicity p source H c := by
   let side := HirzebruchSection.negative 0
   let next := side.rebaseCorner neighbor marking first edge
   let v := side.cornerFiberRay neighbor
@@ -196,10 +105,10 @@ private theorem oppositeCenterAfterCorner_data {s : Boundary.SynchronizedInput} 
     refine ⟨True.intro, ?_, ?_⟩
     · exact (show p.labels[j] = source.rayPosition (marking.rays (2 : Fin 4)) from hit).trans
         (side.rebaseCorner_rayPosition neighbor marking first edge 2 twoOff).symm
-    · exact (centerMultiplicity_label p source (s.goalClass target) j).symm
+    · exact (centerMultiplicity_label p source H j).symm
   | inl j =>
     have distinct : j ≠ i := fun eq =>
-      oppositeSections_distinct marking source (.inl i) (.inl j) iProper iHit hit
+      oppositeSections_distinct p marking source (.inl i) (.inl j) iProper iHit hit
         (congrArg Sum.inl eq.symm)
     have iFiber : OnBaseRay p source (marking.rays v) (.inl i) := by
       change source.rayIncidence (marking.rays v) i ≠ 0
@@ -207,9 +116,12 @@ private theorem oppositeCenterAfterCorner_data {s : Boundary.SynchronizedInput} 
       change source.rayIncidence (marking.rays v) i = 1 at inc
       rw [inc]
       exact one_ne_zero
-    have off := oppositeSections_not_sameFiber marking source target (.inl i) (.inl j)
-      iProper iHit hit excess v vFiber iFiber
-    obtain ⟨u, uFiber, jFiber⟩ := properCorner_on_markedFiber marking source proper
+    have off : ¬ OnBaseRay p source (marking.rays v) (.inl j) := by
+      intro jFiber
+      have bound := ruledFiber_pair_multiplicity_le p marking source H nonnegative boundary v vFiber
+        (fun eq => distinct (Sum.inl.inj eq).symm) iFiber jFiber
+      exact (not_lt_of_ge bound) excess
+    obtain ⟨u, uFiber, jFiber⟩ := properCorner_on_markedFiber p marking source proper
     have other : u ≠ v := by
       intro eq
       subst u
@@ -217,7 +129,7 @@ private theorem oppositeCenterAfterCorner_data {s : Boundary.SynchronizedInput} 
     obtain ⟨t, rfl⟩ := first.exists_remainingIndex distinct
     let nextIndex := finCongr (side.rebaseCorner_length neighbor marking first edge).symm
       (finCongr first.length_eq t.succ)
-    have index : oppositeCenterAfterCorner marking first neighbor edge (.inl (first.remainingIndex t)) =
+    have index : oppositeCenterAfterCorner p marking first neighbor edge (.inl (first.remainingIndex t)) =
         .inl nextIndex := by
       unfold oppositeCenterAfterCorner
       simp only [Sum.map_inl, first.headIndex_remaining]
@@ -230,242 +142,222 @@ private theorem oppositeCenterAfterCorner_data {s : Boundary.SynchronizedInput} 
     · have inc := side.rebaseCorner_remainingRayIncidence neighbor marking first edge 2 twoOff t
       exact fun zero => hit (inc.symm.trans zero)
     · rw [centerMultiplicity_corner]
-      exact congrArg ((p.fan.gram p.labels.size).toBilin' (s.goalClass target))
+      exact congrArg ((p.fan.gram p.labels.size).toBilin' H)
         (side.rebaseCorner_oldCorner neighbor marking first edge p.labels.size t)
 
 
-private structure SquareOppositePivot (s : RuledState 0)
-    (c : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.synchronized.sourceSide.target.shape s.source c)
-    (hit : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays (HirzebruchSection.negative 0).ray) c)
-    (d : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size) where
-  block : SectionBlock 1
-  second : Fin block.next.source.edges.length ⊕ Fin block.next.synchronized.sourceSide.target.shape.labels.size
-  block_eq : block = s.pivotAt (.negative 0) c proper hit
-  secondProper : IsProperCenter block.next.synchronized.sourceSide.target.shape block.next.source second
-  secondOnSection : OnBaseRay block.next.synchronized.sourceSide.target.shape block.next.source
-    (block.next.marking.rays (HirzebruchSection.positive 0).ray) second
-  secondWeight : centerMultiplicity block.next.synchronized.sourceSide.target.shape block.next.source
-    (block.next.synchronized.goalClass block.next.target) second =
-    centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) d
+namespace RuledPreparation
 
-private def pivotAtWithOppositeCenter (s : RuledState 0)
-    (c d : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.synchronized.sourceSide.target.shape s.source c)
-    (hit : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays (HirzebruchSection.negative 0).ray) c)
-    (otherProper : IsProperCenter s.synchronized.sourceSide.target.shape s.source d)
-    (otherHit : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays (2 : Fin 4)) d)
-    (excess : s.coefficients.sectionCoeff <
-      centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) c +
-      centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) d) :
-    SquareOppositePivot s c proper hit d := by
+variable {input : StructuralInput}
+
+/-- The bound for the computed square expressed using the actual list of tracked fibers. -/
+private theorem trackedSquareExitBound {k : ℕ} (s : RuledPreparation input k)
+    (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 → s.findHighCenterOnRay marked valid u = none)
+    {u : Fin 4} {c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (tracked : (u, c) ∈ s.highFiberCenters marked valid) :
+    let w := s.synchronized
+    let m := centerMultiplicity _ s.source (w.goalClass marked s.target)
+    let square := (s.reduceToSquare marked valid).val
+    let found := s.highFiberCenters marked valid
+    2 * ((square.coefficients marked).fiberCoeff - (found.map (m ∘ Prod.snd)).sum) <
+      (2 - (found.length : ℤ)) * (square.coefficients marked).sectionCoeff := by
   let w := s.synchronized
-  let p := w.sourceSide.target.shape
-  let side := HirzebruchSection.negative 0
-  let h := w.goalClass s.target
-  cases c with
-  | inr i =>
-    let pivot := RuledInteriorMutation.compute w.sourceSide.target.shape side s.marking s.source i hit.charge_eq
-    let f := pivot.sheared.marking
-    let path := (pivot.sourcePath s.source).val
-    let next := ofPullback (w.mutateSource pivot.mutation.auxiliaryPullback) f path s.target
-    let c' := pivot.retainedCenterIndex s.source d
-    let d' := ofPullback_centerIndex (w.mutateSource pivot.mutation.auxiliaryPullback) f path s.target c'
-    have distinct := oppositeSections_distinct s.marking s.source (.inr i) d proper hit otherHit
-    have a := pivot.retainedCenterData s.source h 2 d otherProper otherHit distinct.symm
-    have b := ofPullback_centerData (w.mutateSource pivot.mutation.auxiliaryPullback) f path s.target c' 2
-    refine ⟨⟨next, [.mutate i.val], [], centerMultiplicity p s.source h (.inr i)⟩,
-      d', (s.pivotAt_inr side i proper hit).symm, b.1.2 a.1, b.2.1.2 a.2.1, ?_⟩
-    have eq : w.sourceMutationPullback pivot.mutation.auxiliaryPullback
-        (planePathClass w.targetSide.target.shape s.target 1 (fun _ => 0) (fun _ => 0)) =
-        pivot.goalClass (w.goalClass s.target) := by
-      simp only [Boundary.SynchronizedInput.sourceMutationPullback_apply, Boundary.SynchronizedInput.goalClass,
-        RuledInteriorMutation.goalClass]
-    have wb := b.2.2
-    dsimp only at wb a
-    rw [eq] at wb
-    exact wb.trans a.2.2
-  | inl i =>
-    let first := s.source.cornerFirst i proper
-    let neighbor := side.neighborAt s.marking first hit
-    let r := side.rebaseCorner neighbor.val s.marking first neighbor.property
-    let c' := oppositeCenterAfterCorner s.marking first neighbor.val neighbor.property d
-    let d' := normalizedCenterIndex w r s.target c'
-    have a := oppositeCenterAfterCorner_data s.marking s.target first neighbor.val neighbor.property
-      proper hit d otherProper otherHit excess
-    have b := normalizedCenterData w r s.target 2 c' a.1 a.2.1
-    exact ⟨SectionBlock.atCorner r s.target [] [] (centerMultiplicity p s.source h (.inl i)),
-      d', (s.pivotAt_inl side i proper hit).symm, b.1, b.2.1, b.2.2.trans a.2.2⟩
+  let p := w.source.action.val.target.shape
+  let H := w.goalClass marked s.target
+  let m := centerMultiplicity p s.source H
+  let nonnegative := w.centerMultiplicity_nonnegative marked valid s.target s.source
+  let boundary := w.goalClass_boundary_bounds marked s.target
+  have data := (mem_ruledHighFiberCenters p s.frame s.source H nonnegative boundary u c).mp tracked
+  have nonempty : (ruledHighCenters p s.frame s.source H).Nonempty := ⟨c, data.2.2.2⟩
+  have length : (s.highFiberCenters marked valid).length = (ruledHighCenters p s.frame s.source H).card :=
+    ruledHighFiberCenters_length p s.frame s.source H nonnegative boundary sections
+  have sum : ((s.highFiberCenters marked valid).map (m ∘ Prod.snd)).sum =
+      ∑ c ∈ ruledHighCenters p s.frame s.source H, m c :=
+    ruledHighFiberCenters_sum p s.frame s.source H nonnegative boundary sections m
+  dsimp only
+  rw [length, sum]
+  exact s.reduceToSquare_highFiberExitBound marked valid sections nonempty
 
+/-- Turn the tracked fiber into the negative section of a square without changing the displayed surface lattice. -/
+private theorem fiberToSection_incidence (s : RuledPreparation input 0)
+    {u : Fin 4} (fiber : u = 1 ∨ u = 3)
+    {c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (hit : OnBaseRay _ s.source (s.frame.rays u) c) :
+    OnBaseRay _ s.source (((fiberToSection u).trans s.frame).rays (HirzebruchSection.negative 0).ray) c := by
+  have ray : ((fiberToSection u).trans s.frame).rays (hirzebruchSectionRay 0) = s.frame.rays u := by
+    rw [Fan.FrameChange.trans_rays, fiberToSection_ray u fiber]
+  change OnBaseRay _ s.source (((fiberToSection u).trans s.frame).rays (hirzebruchSectionRay 0)) c
+  rw [ray]
+  exact hit
 
-private structure SquareTrackedPair (s : RuledState 0) where
-  first : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size
-  second : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size
-  firstProper : IsProperCenter s.synchronized.sourceSide.target.shape s.source first
-  secondProper : IsProperCenter s.synchronized.sourceSide.target.shape s.source second
-  firstFiber : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays (1 : Fin 4)) first
-  secondFiber : OnBaseRay s.synchronized.sourceSide.target.shape s.source (s.marking.rays (3 : Fin 4)) second
-  sum_gt : s.coefficients.fiberCoeff <
-    centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) first +
-    centerMultiplicity s.synchronized.sourceSide.target.shape s.source (s.synchronized.goalClass s.target) second
-
-private def twoTrackedFibersAtSquare {k : ℕ} (s : RuledState k)
-    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 →
-      s.synchronized.findRuledCenterOnRay s.marking s.source s.target u = none)
-    {c d : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size}
-    (two : s.synchronized.ruledHighFiberCenters s.marking s.source s.target = [(1, c), (3, d)]) :
-    SquareTrackedPair s.reduceToSquare.next := by
+/-- Replay the one-fiber block and return a plane of strictly smaller weighted degree. -/
+def singleTrackedFiberExit {k : ℕ} (s : RuledPreparation input k)
+    (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 → s.findHighCenterOnRay marked valid u = none)
+    {u : Fin 4} {c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (singleton : s.highFiberCenters marked valid = [(u, c)]) :
+    { out : PlanePreparation input //
+      2 * planeDegree _ out.source (out.synchronized.goalClass marked out.target) < 3 * (s.coefficients marked).sectionCoeff } := by
   let w := s.synchronized
-  let square := s.reduceToSquare.next
-  let final := square.synchronized
-  have hc : ((1 : Fin 4), c) ∈ w.ruledHighFiberCenters s.marking s.source s.target := by
-    rw [two]
+  let H := w.goalClass marked s.target
+  have tracked : (u, c) ∈ s.highFiberCenters marked valid := by
+    rw [singleton]
     exact List.mem_cons_self
-  have hd : ((3 : Fin 4), d) ∈ w.ruledHighFiberCenters s.marking s.source s.target := by
-    rw [two]
-    exact List.mem_cons_of_mem _ List.mem_cons_self
-  let first := s.trackedFiberAtSquare sections hc
-  let second := s.trackedFiberAtSquare sections hd
-  refine ⟨first.val, second.val, first.property.1, second.property.1, first.property.2.1, second.property.2.1, ?_⟩
-  let wt := centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target)
-  let wt' := centerMultiplicity final.sourceSide.target.shape square.source (final.goalClass square.target)
-  have nonempty : (w.ruledHighCenters s.marking s.source s.target).Nonempty :=
-    ⟨c, ((w.mem_ruledHighFiberCenters s.marking s.source s.target 1 c).mp hc).2.2.2⟩
-  have bound := s.reduceToSquare_highFiberExitBound sections nonempty
-  have card := w.ruledHighFiberCenters_length s.marking s.source s.target sections
-  rw [two] at card
-  have card' : (w.ruledHighCenters s.marking s.source s.target).card = 2 := card.symm
-  have sum := w.ruledHighFiberCenters_sum s.marking s.source s.target sections wt
-  rw [two] at sum
-  have sum' : (∑ x ∈ w.ruledHighCenters s.marking s.source s.target, wt x) = wt c + wt d := by
-    simpa only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Function.comp_apply, add_zero] using sum.symm
-  change 2 * (square.coefficients.fiberCoeff - ∑ x ∈ w.ruledHighCenters s.marking s.source s.target, wt x) <
-    (2 - ((w.ruledHighCenters s.marking s.source s.target).card : ℤ)) * square.coefficients.sectionCoeff at bound
-  rw [card', sum'] at bound
-  have carried : wt c ≤ wt' first.val := first.property.2.2
-  have carried' : wt d ≤ wt' second.val := second.property.2.2
-  change square.coefficients.fiberCoeff < wt' first.val + wt' second.val
+  have fiber := ((mem_ruledHighFiberCenters _ s.frame s.source H
+    (w.centerMultiplicity_nonnegative marked valid s.target s.source)
+    (w.goalClass_boundary_bounds marked s.target) u c).mp tracked).1
+  let reduced := s.reduceToSquare marked valid
+  let square := reduced.val
+  let found := s.trackedFiberAtSquare marked valid (sections 2 (.inr rfl)) tracked
+  let swapped : RuledPreparation input 0 := {square with frame := (fiberToSection u).trans square.frame}
+  let pivot := swapped.pivotAt (.negative 0) marked found.val found.property.1
+    (fiberToSection_incidence square fiber found.property.2.1)
+  let next : RuledPreparation input 1 := pivot.val
+  let r := ruledOneToPlane next.frame next.source
+  let out := normalizePlane next.synchronized r next.target
+  have outDegree : planeDegree _ out.source (out.synchronized.goalClass marked out.target) =
+      (next.coefficients marked).fiberCoeff :=
+    (normalizePlane_degree next.synchronized marked r next.target).trans
+      (ruledOneToPlane_pairing _ next.frame next.source (next.synchronized.goalClass marked next.target))
+  let weight := centerMultiplicity _ square.source (square.synchronized.goalClass marked square.target)
+  have changeDegree : (next.coefficients marked).fiberCoeff =
+      (swapped.coefficients marked).fiberCoeff + (swapped.coefficients marked).sectionCoeff - weight found.val :=
+    pivot.property.2.1
+  have swappedDegrees : (swapped.coefficients marked).sectionCoeff = (square.coefficients marked).fiberCoeff ∧
+      (swapped.coefficients marked).fiberCoeff = (square.coefficients marked).sectionCoeff :=
+    fiberToSection_coefficients _ square.frame square.source (square.synchronized.goalClass marked square.target) u
+  have kept : (square.coefficients marked).sectionCoeff = (s.coefficients marked).sectionCoeff := reduced.property.1
+  have lower := s.trackedSquareExitBound marked valid sections tracked
+  dsimp only at lower
+  rw [singleton] at lower
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Function.comp_apply,
+    add_zero, List.length_cons, List.length_nil, Nat.zero_add, Nat.cast_one] at lower
+  have carried : centerMultiplicity _ s.source H c ≤ weight found.val := found.property.2.2
+  have one : (2 : ℤ) - 1 = 1 := by decide
+  rw [one, one_mul, kept] at lower
+  refine ⟨out, ?_⟩
+  rw [outDegree, changeDegree, swappedDegrees.1, swappedDegrees.2, kept]
+  change 2 * ((square.coefficients marked).fiberCoeff - centerMultiplicity _ s.source H c) <
+    (s.coefficients marked).sectionCoeff at lower
   omega
 
+private structure SquareOppositePivot (s : RuledPreparation input 0) (marked : input.HasIdentityMarking)
+    (c d : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size) where
+  next : RuledPreparation input 1
+  second : Fin next.source.edges.length ⊕ Fin next.synchronized.source.action.val.target.shape.labels.size
+  secondProper : IsProperCenter _ next.source second
+  secondOnSection : OnBaseRay _ next.source (next.frame.rays (HirzebruchSection.positive 0).ray) second
+  secondWeight : centerMultiplicity _ next.source (next.synchronized.goalClass marked next.target) second =
+    centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) d
+  fiberCoeff_eq : (next.coefficients marked).fiberCoeff = (s.coefficients marked).fiberCoeff +
+    (s.coefficients marked).sectionCoeff - centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) c
 
-/-- With exactly two high fibers, make the two pivots on opposite sections
-and swap rulings again to obtain a strictly smaller fiber degree. -/
-def doubleTrackedFiberExit {k : ℕ} (s : RuledState k)
-    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 →
-      s.synchronized.findRuledCenterOnRay s.marking s.source s.target u = none)
-    {c d : Fin s.source.edges.length ⊕ Fin s.synchronized.sourceSide.target.shape.labels.size}
-    (two : s.synchronized.ruledHighFiberCenters s.marking s.source s.target = [(1, c), (3, d)]) :
-    { out : SectionBlock 0 // 0 < out.next.coefficients.sectionCoeff ∧
-      out.next.coefficients.sectionCoeff < s.coefficients.sectionCoeff ∧
-      s.synchronized.Advances out.sourceWord out.targetWord out.next.synchronized } := by
-  let reduced := s.reduceToSquare
-  let square := reduced.next
-  let pair := s.twoTrackedFibersAtSquare sections two
-  let swapped := { square with marking := (fiberToSection 1).trans square.marking }
-  let p := square.synchronized.sourceSide.target.shape
-  let H := square.synchronized.goalClass square.target
-  let mu := centerMultiplicity p square.source H
-  have firstOn : OnBaseRay p square.source (swapped.marking.rays (HirzebruchSection.negative 0).ray) pair.first := by
-    have h : swapped.marking.rays (HirzebruchSection.negative 0).ray = square.marking.rays (1 : Fin 4) := by
-      change ((fiberToSection 1).trans square.marking).rays (hirzebruchSectionRay 0) = _
-      rw [Fan.FrameChange.trans_rays, fiberToSection_ray 1 (.inl rfl)]
-    rw [h]
-    exact pair.firstFiber
-  have secondOn : OnBaseRay p square.source (swapped.marking.rays (2 : Fin 4)) pair.second := by
-    have h : swapped.marking.rays (2 : Fin 4) = square.marking.rays (3 : Fin 4) := by
-      have composed : swapped.marking.rays (2 : Fin 4) =
-          square.marking.rays ((fiberToSection 1).rays (2 : Fin 4)) :=
-        Fan.FrameChange.trans_rays (fiberToSection 1) square.marking
+private def pivotAtWithOppositeCenter (s : RuledPreparation input 0)
+    (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (c d : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size)
+    (proper : IsProperCenter _ s.source c)
+    (hit : OnBaseRay _ s.source (s.frame.rays (HirzebruchSection.negative 0).ray) c)
+    (otherProper : IsProperCenter _ s.source d)
+    (otherHit : OnBaseRay _ s.source (s.frame.rays (2 : Fin 4)) d)
+    (excess : (s.coefficients marked).sectionCoeff <
+      centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) c +
+      centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) d) :
+    SquareOppositePivot s marked c d := by
+  let w := s.synchronized
+  let p := w.source.action.val.target.shape
+  let side := HirzebruchSection.negative 0
+  let H := w.goalClass marked s.target
+  cases c with
+  | inr i =>
+    let pivot := RuledInteriorMutation.compute p side s.frame s.source i hit.charge_eq
+    let out := s.pivotAtInterior side marked i hit
+    let second := pivot.replay_retainedCenterIndex s d
+    have distinct := oppositeSections_distinct p s.frame s.source (.inr i) d proper hit otherHit
+    have data := pivot.replay_retainedCenterData s marked 2 d otherProper otherHit distinct.symm
+    exact ⟨out.val, second, data.1, data.2.1, data.2.2, out.property.2.1⟩
+  | inl i =>
+    let first := s.source.cornerFirst i proper
+    let neighbor := side.neighborAt s.frame first hit
+    let r := side.rebaseCorner neighbor.val s.frame first neighbor.property
+    let retained := oppositeCenterAfterCorner p s.frame first neighbor.val neighbor.property d
+    let out := s.pivotAtCorner side marked i proper hit
+    let second := normalizeRuled_centerIndex w r s.target retained
+    have a := oppositeCenterAfterCorner_data p s.frame H (w.centerMultiplicity_nonnegative marked valid s.target s.source)
+      (w.goalClass_boundary_bounds marked s.target) first neighbor.val neighbor.property proper hit d otherProper otherHit excess
+    have b := normalizeRuled_centerData w r s.target marked 2 retained a.1 a.2.1
+    exact ⟨out.val, second, b.1, b.2.1, b.2.2.trans a.2.2, out.property.2.1⟩
+
+/-- Replay the two-fiber block and return a square of strictly smaller fiber degree. -/
+def doubleTrackedFiberExit {k : ℕ} (s : RuledPreparation input k)
+    (marked : input.HasIdentityMarking) (valid : input.Admissible)
+    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 → s.findHighCenterOnRay marked valid u = none)
+    {c d : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size}
+    (two : s.highFiberCenters marked valid = [(1, c), (3, d)]) :
+    { out : RuledPreparation input 0 // (out.coefficients marked).sectionCoeff < (s.coefficients marked).sectionCoeff } := by
+  let w := s.synchronized
+  let H := w.goalClass marked s.target
+  let reduced := s.reduceToSquare marked valid
+  let square := reduced.val
+  let swapped : RuledPreparation input 0 := {square with frame := (fiberToSection 1).trans square.frame}
+  have cTracked : ((1 : Fin 4), c) ∈ s.highFiberCenters marked valid := by
+    rw [two]
+    exact List.mem_cons_self
+  have dTracked : ((3 : Fin 4), d) ∈ s.highFiberCenters marked valid := by
+    rw [two]
+    exact List.mem_cons_of_mem _ List.mem_cons_self
+  let cSquare := s.trackedFiberAtSquare marked valid (sections 2 (.inr rfl)) cTracked
+  let dSquare := s.trackedFiberAtSquare marked valid (sections 2 (.inr rfl)) dTracked
+  have firstOn : OnBaseRay _ square.source (swapped.frame.rays (0 : Fin 4)) cSquare.val :=
+    fiberToSection_incidence square (.inl rfl) cSquare.property.2.1
+  have secondOn : OnBaseRay _ square.source (swapped.frame.rays (2 : Fin 4)) dSquare.val := by
+    have h : swapped.frame.rays (2 : Fin 4) = square.frame.rays (3 : Fin 4) := by
+      have composed : swapped.frame.rays (2 : Fin 4) =
+          square.frame.rays ((fiberToSection 1).rays (2 : Fin 4)) :=
+        Fan.FrameChange.trans_rays (fiberToSection 1) square.frame
           (show Fin (hirzebruchFan 0).rays.size from (2 : Fin 4))
       have rotated : (fiberToSection 1).rays (2 : Fin 4) = (3 : Fin 4) := by
         simp only [fiberToSection, ite_true]
         exact hirzebruchRulingSwap_rays (show Fin (hirzebruchFan 0).rays.size from (2 : Fin 4))
-      exact composed.trans (congrArg square.marking.rays rotated)
+      exact composed.trans (congrArg square.frame.rays rotated)
     rw [h]
-    exact pair.secondFiber
-  have swap := square.fiberToSection_degrees 1
-  change swapped.coefficients.sectionCoeff = square.coefficients.fiberCoeff ∧
-    swapped.coefficients.fiberCoeff = square.coefficients.sectionCoeff at swap
-  have excess : swapped.coefficients.sectionCoeff < mu pair.first + mu pair.second := by
-    rw [swap.1]
-    exact pair.sum_gt
-  let first := pivotAtWithOppositeCenter swapped pair.first pair.second
-    pair.firstProper firstOn pair.secondProper secondOn excess
-  let b := first.block
-  let second := b.next.pivotAt (.positive 0) first.second first.secondProper first.secondOnSection
-  let final := { second.next with marking := (fiberToSection 1).trans second.next.marking }
-  let out : SectionBlock 0 := ⟨final,
-    reduced.sourceWord ++ b.sourceWord ++ second.sourceWord,
-    reduced.targetWord ++ b.targetWord ++ second.targetWord,
-    reduced.selectedMultiplicity + b.selectedMultiplicity + second.selectedMultiplicity⟩
-  have degOne : b.next.coefficients.fiberCoeff =
-      swapped.coefficients.fiberCoeff + swapped.coefficients.sectionCoeff - mu pair.first := by
-    change first.block.next.coefficients.fiberCoeff = _
-    rw [first.block_eq]
-    exact (swapped.pivotAt_degrees (.negative 0) pair.first pair.firstProper firstOn).2
-  have degTwo : second.next.coefficients.fiberCoeff = b.next.coefficients.fiberCoeff - mu pair.second := by
-    have h := (b.next.pivotAt_degrees (.positive 0) first.second first.secondProper first.secondOnSection).2
-    change second.next.coefficients.fiberCoeff = b.next.coefficients.fiberCoeff + 0 -
-      centerMultiplicity b.next.synchronized.sourceSide.target.shape b.next.source
-        (b.next.synchronized.goalClass b.next.target) first.second at h
-    have eq : centerMultiplicity b.next.synchronized.sourceSide.target.shape b.next.source
-        (b.next.synchronized.goalClass b.next.target) first.second = mu pair.second := first.secondWeight
-    rw [add_zero, eq] at h
-    exact h
-  have exchanged : final.coefficients.sectionCoeff = second.next.coefficients.fiberCoeff :=
-    (second.next.fiberToSection_degrees 1).1
-  have kept : square.coefficients.sectionCoeff = s.coefficients.sectionCoeff := s.reduceToSquare_degrees.1
-  have less : final.coefficients.sectionCoeff < s.coefficients.sectionCoeff := by
-    rw [exchanged, degTwo, degOne, swap.2, kept]
+    exact dSquare.property.2.1
+  have swappedDegrees : (swapped.coefficients marked).sectionCoeff = (square.coefficients marked).fiberCoeff ∧
+      (swapped.coefficients marked).fiberCoeff = (square.coefficients marked).sectionCoeff :=
+    fiberToSection_coefficients _ square.frame square.source (square.synchronized.goalClass marked square.target) 1
+  let weight := centerMultiplicity _ square.source (square.synchronized.goalClass marked square.target)
+  have excess : (square.coefficients marked).fiberCoeff < weight cSquare.val + weight dSquare.val := by
+    have bound := s.trackedSquareExitBound marked valid sections cTracked
+    dsimp only at bound
+    rw [two] at bound
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Function.comp_apply,
+      add_zero, List.length_cons, List.length_nil, Nat.zero_add] at bound
+    have zero : (2 : ℤ) - (((1 + 1 : ℕ)) : ℤ) = 0 := by decide
+    rw [zero, zero_mul] at bound
+    have lt : 2 * ((square.coefficients marked).fiberCoeff -
+        (centerMultiplicity _ s.source H c + centerMultiplicity _ s.source H d)) < 0 := bound
+    have cRetained : centerMultiplicity _ s.source H c ≤ weight cSquare.val := cSquare.property.2.2
+    have dRetained : centerMultiplicity _ s.source H d ≤ weight dSquare.val := dSquare.property.2.2
     omega
-  have pos : 0 < final.coefficients.sectionCoeff :=
-    (final.synchronized.ruledCoefficients_bounds final.marking final.source final.target).1
-  have advanceFirst : swapped.synchronized.Advances b.sourceWord b.targetWord b.next.synchronized := by
-    change swapped.synchronized.Advances first.block.sourceWord first.block.targetWord first.block.next.synchronized
-    rw [first.block_eq]
-    exact swapped.pivotAt_advances (.negative 0) pair.first pair.firstProper firstOn
-  have advanceSecond := b.next.pivotAt_advances (.positive 0) first.second first.secondProper first.secondOnSection
-  exact ⟨out, pos, less, (s.reduceToSquare_advances.append advanceFirst).append advanceSecond⟩
+  let first := swapped.pivotAtWithOppositeCenter marked valid cSquare.val dSquare.val
+    cSquare.property.1 firstOn dSquare.property.1 secondOn (swappedDegrees.1.symm ▸ excess)
+  let pivot := first.next.pivotAt (.positive 0) marked first.second first.secondProper first.secondOnSection
+  let second : RuledPreparation input 0 := pivot.val
+  let out : RuledPreparation input 0 := {second with frame := (fiberToSection 1).trans second.frame}
+  have swappedBack : (out.coefficients marked).sectionCoeff = (second.coefficients marked).fiberCoeff :=
+    (fiberToSection_coefficients _ second.frame second.source (second.synchronized.goalClass marked second.target) 1).1
+  have a : (first.next.coefficients marked).fiberCoeff =
+      (swapped.coefficients marked).fiberCoeff + (swapped.coefficients marked).sectionCoeff - weight cSquare.val :=
+    first.fiberCoeff_eq
+  have b : (second.coefficients marked).fiberCoeff =
+      (first.next.coefficients marked).fiberCoeff + 0 -
+        centerMultiplicity _ first.next.source (first.next.synchronized.goalClass marked first.next.target) first.second :=
+    pivot.property.2.1
+  refine ⟨out, ?_⟩
+  rw [swappedBack, b, first.secondWeight, a, swappedDegrees.1, swappedDegrees.2, reduced.property.1]
+  change _ - weight dSquare.val < _
+  omega
 
-
-/-- Exhaust the high-fiber cases when neither marked section has a high proper center. -/
-def trackedFiberExit {k : ℕ} (s : RuledState k)
-    (sections : ∀ u : Fin 4, u = 0 ∨ u = 2 →
-      s.synchronized.findRuledCenterOnRay s.marking s.source s.target u = none)
-    (nonempty : (s.synchronized.ruledHighCenters s.marking s.source s.target).Nonempty) :
-    Sum { out : TrackedPlaneExit // 0 < out.degree ∧ 2 * out.degree < 3 * s.coefficients.sectionCoeff ∧
-      s.synchronized.Advances out.sourceWord out.targetWord out.synchronized }
-      { out : SectionBlock 0 // 0 < out.next.coefficients.sectionCoeff ∧
-        out.next.coefficients.sectionCoeff < s.coefficients.sectionCoeff ∧
-      s.synchronized.Advances out.sourceWord out.targetWord out.next.synchronized } := by
-  let w := s.synchronized
-  cases found : w.ruledHighFiberCenters s.marking s.source s.target with
-  | nil =>
-    have length := w.ruledHighFiberCenters_length s.marking s.source s.target sections
-    rw [found] at length
-    have zero : (w.ruledHighCenters s.marking s.source s.target).card = 0 := length.symm
-    exact False.elim ((Nat.ne_of_gt (Finset.card_pos.mpr nonempty)) zero)
-  | cons a rest =>
-    cases rest with
-    | nil =>
-      obtain ⟨u, c⟩ := a
-      exact .inl (s.singleTrackedFiberExit sections found)
-    | cons b tail =>
-      cases tail with
-      | nil =>
-        obtain ⟨u, c⟩ := a
-        obtain ⟨v, d⟩ := b
-        have marks := w.ruledHighFiberCenters_marks_of_two s.marking s.source s.target (u, c) (v, d) found
-        obtain ⟨e₁, e₂⟩ := marks
-        change u = (1 : Fin 4) at e₁
-        change v = (3 : Fin 4) at e₂
-        subst u v
-        exact .inr (s.doubleTrackedFiberExit sections found)
-      | cons c rest =>
-        have length := w.ruledHighFiberCenters_length_le_two s.marking s.source s.target
-        rw [found] at length
-        exact False.elim (by simp only [List.length_cons] at length; omega)
-
-end RuledState
+end RuledPreparation
 
 end ClusterFactorization.Descent
