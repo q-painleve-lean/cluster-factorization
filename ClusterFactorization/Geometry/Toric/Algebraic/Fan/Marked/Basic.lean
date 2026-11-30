@@ -1,0 +1,455 @@
+/-
+Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The ClusterFactorization contributors
+-/
+
+module
+
+public import ClusterFactorization.Combinatorics.Graph.Cycle.History
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Basic
+
+/-!
+# Input and combinatorial validation
+
+The boundary cycle is aligned with the rays by a cyclic shift. The lattice
+conditions on the contracted boundary are checked separately from this shape.
+-/
+
+public section
+
+namespace ClusterFactorization
+
+/-- Finite input data for a decorated fan with a specified boundary subdivision history. -/
+structure RawPresentation where
+  /-- Candidate primitive rays in positive cyclic order. -/
+  rays : Array (ℤ × ℤ)
+  /-- The position of the ray carrying each interior label. -/
+  labels : Array ℕ
+  /-- The number of components before the boundary subdivisions. -/
+  n : ℕ
+  /-- The edge to subdivide at each step, indexed in the cycle at that step. -/
+  nodeHistory : Array ℕ
+  /-- The ray position corresponding to each vertex position in the final cycle. -/
+  finalCycleMap : Array ℕ
+  deriving DecidableEq, Repr
+
+/-- The rays, label positions and directed boundary history of a presentation. -/
+structure PresentationShape where
+  /-- The validated ray cycle. -/
+  fan : Fan
+  /-- The ray carrying each interior label, with its index bounded by the ray count. -/
+  labels : Array (Fin fan.rays.size)
+  /-- The number of components before the boundary subdivisions. -/
+  n : ℕ
+  /-- The directed boundary cycle obtained by replaying the subdivisions. -/
+  cycle : Boundary.Cycle n
+  /-- The subdivisions linking the minimal boundary to `cycle`. -/
+  history : Boundary.History n cycle
+  cycle_length : cycle.vertices.length = fan.rays.size
+  /-- The ray corresponding to the first vertex. This determines the cyclic correspondence. -/
+  offset : Fin fan.rays.size
+
+/-- Match a position in the directed cycle to its ray. -/
+@[expose] def PresentationShape.rayOfVertex (p : PresentationShape) :
+    Fin p.cycle.vertices.length ≃ Fin p.fan.rays.size :=
+  Fin.cycleIndices p.cycle_length p.offset
+
+/-- Serialize the exact fan, labels and directed history in their current numbering. -/
+@[expose] def PresentationShape.toRaw (p : PresentationShape) : RawPresentation where
+  rays := p.fan.rays
+  labels := p.labels.map Fin.val
+  n := p.n
+  nodeHistory := p.history.edgeIndices.toArray
+  finalCycleMap := Array.ofFn (fun i => (p.rayOfVertex i).val)
+
+namespace PresentationShape
+
+/-- The vertex-to-ray correspondence is addition by the stored offset modulo the cycle length. -/
+theorem rayOfVertex_val (p : PresentationShape) (i : Fin p.cycle.vertices.length) :
+    (p.rayOfVertex i).val = (i.val + p.offset.val) % p.fan.rays.size := by
+  rfl
+
+/-- The cyclic boundary-to-ray marking preserves successor positions. -/
+theorem rayOfVertex_succ (p : PresentationShape) (i : Fin p.cycle.vertices.length) :
+    p.rayOfVertex (finRotate _ i) = finRotate _ (p.rayOfVertex i) :=
+  Fin.cycleIndices_succ p.cycle_length p.offset i
+
+/-- Perform a star step at a directed boundary edge. Old label identities are transported along
+their old rays, and the new vertex is recorded in the subdivision history. -/
+@[expose] def starSubdivide (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    PresentationShape :=
+  let j := p.rayOfVertex edge
+  let hn := p.history.minimal_le
+  { fan := p.fan.starSubdivide j
+    labels := p.labels.map (p.fan.starSubdivideLift j)
+    n := p.n
+    cycle := p.cycle.subdivide hn edge
+    history := .insert p.history hn edge
+    cycle_length := by rw [Boundary.Cycle.length_subdivide, Fan.starSubdivide_size, p.cycle_length]
+    offset := p.fan.starSubdivideLift j p.offset }
+
+/-- No labels are created or removed by the decorated star step. -/
+theorem starSubdivide_labelCount (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    (p.starSubdivide edge).labels.size = p.labels.size := by
+  exact Array.size_map
+
+/-- Every interior label stays on the lift of its original ray. -/
+theorem starSubdivide_label (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (i : Fin p.labels.size) :
+    (p.starSubdivide edge).labels[finCongr (p.starSubdivide_labelCount edge).symm i] =
+      p.fan.starSubdivideLift (p.rayOfVertex edge) p.labels[i] := by
+  exact Array.getElem_map _ _
+
+/-- The inserted ray carries no interior label. -/
+theorem starSubdivide_label_ne_inserted (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (i : Fin (p.starSubdivide edge).labels.size) :
+    (p.starSubdivide edge).labels[i] ≠ p.fan.starSubdivideInserted (p.rayOfVertex edge) := by
+  let e := finCongr (p.starSubdivide_labelCount edge)
+  have h := p.starSubdivide_label edge (e i)
+  change (p.starSubdivide edge).labels[e.symm (e i)] =
+    p.fan.starSubdivideLift (p.rayOfVertex edge) p.labels[e i] at h
+  simp only [Equiv.symm_apply_apply] at h
+  rw [h]
+  exact p.fan.starSubdivideLift_ne_inserted _ _
+
+/-- The new cyclic alignment sends every old boundary vertex to the lift of its ray. -/
+theorem starSubdivide_rayOfVertex (p : PresentationShape) (edge i : Fin p.cycle.vertices.length) :
+    (p.starSubdivide edge).rayOfVertex (p.cycle.subdivideLift p.history.minimal_le edge i) =
+      p.fan.starSubdivideLift (p.rayOfVertex edge) (p.rayOfVertex i) := by
+  apply Fin.ext
+  have h := congrArg Fin.val (Fin.finCycle_succAbove_insert (finCongr p.cycle_length edge)
+    (finCongr p.cycle_length i) p.offset)
+  simp only [finCycle_apply, Fin.val_add, Fin.succAbove_succ_val, finCongr_apply, Fin.val_cast] at h
+  calc
+    _ = ((p.cycle.subdivideLift p.history.minimal_le edge i).val +
+        (p.starSubdivide edge).offset.val) % (p.starSubdivide edge).fan.rays.size :=
+      (p.starSubdivide edge).rayOfVertex_val _
+    _ = _ := by
+      simp only [rayOfVertex_val, starSubdivide, Boundary.Cycle.subdivideLift, Fan.starSubdivideLift,
+        Fan.starSubdivide_size, finCongr_apply, Fin.val_cast, Fin.succAbove_succ_val]
+      exact h
+
+/-- The inserted boundary vertex corresponds to the inserted ray. -/
+theorem starSubdivide_rayOfInsertedVertex (p : PresentationShape)
+    (edge : Fin p.cycle.vertices.length) :
+    (p.starSubdivide edge).rayOfVertex (p.cycle.subdivideInserted p.history.minimal_le edge) =
+      p.fan.starSubdivideInserted (p.rayOfVertex edge) := by
+  apply Fin.ext
+  have h := congrArg Fin.val (Fin.finCycle_inserted (finCongr p.cycle_length edge) p.offset)
+  simp only [finCycle_apply, Fin.val_add, Fin.succAbove_succ_val, finCongr_apply, Fin.val_cast,
+    Fin.val_succ] at h
+  calc
+    _ = ((p.cycle.subdivideInserted p.history.minimal_le edge).val +
+        (p.starSubdivide edge).offset.val) % (p.starSubdivide edge).fan.rays.size :=
+      (p.starSubdivide edge).rayOfVertex_val _
+    _ = _ := by
+      simp only [rayOfVertex_val, starSubdivide, Boundary.Cycle.subdivideInserted, Fan.starSubdivideLift,
+        Fan.starSubdivideInserted, Fan.starSubdivide_size, finCongr_apply, Fin.val_cast,
+        Fin.succAbove_succ_val, Fin.val_succ]
+      exact h
+
+/-- Failures of the inverse star operation on a decorated presentation. -/
+inductive UnstarError
+  | labeledRay
+  | boundary (error : Boundary.History.EraseError)
+  | fan (error : Fan.UnstarError)
+  | inconsistentAlignment
+  deriving DecidableEq, Repr
+
+/-- The old ray index obtained by skipping the deleted ray at `q`. -/
+def rayIndexBeforeErase (q i : ℕ) : ℕ :=
+  if i < q then i else i + 1
+
+/-- A decorated inverse star result preserves the ray of each surviving boundary vertex. -/
+structure UnstarResult (p : PresentationShape) (q : Fin p.fan.rays.size) where
+  shape : PresentationShape
+  fan_ok : p.fan.unstarSubdivide q = .ok shape.fan
+  labels_avoid : ∀ i : Fin p.labels.size, p.labels[i] ≠ q
+  labels_size : shape.labels.size = p.labels.size
+  n_eq : shape.n = p.n
+  erasure : Boundary.History.Erasure p.cycle (p.rayOfVertex.symm q)
+  cycle_eq : shape.cycle.vertices = erasure.cycle.vertices
+  alignment : ∀ i : Fin erasure.cycle.vertices.length,
+    (p.rayOfVertex (erasure.oldPosition i)).val =
+      rayIndexBeforeErase q.val
+        (shape.rayOfVertex (finCongr (congrArg List.length cycle_eq).symm i)).val
+
+private def unstarShape (p : PresentationShape) (q : Fin p.fan.rays.size)
+    (labelsAvoid : ∀ i : Fin p.labels.size, p.labels[i] ≠ q)
+    (erasure : Boundary.History.Erasure p.cycle (p.rayOfVertex.symm q)) {fan : Fan}
+    (fanResult : p.fan.unstarSubdivide q = .ok fan) : PresentationShape :=
+  let moveIndex (i : Fin p.fan.rays.size) (hne : i ≠ q) := Fan.unstarSubdivideIndex q fanResult i hne
+  let alignmentStart :=
+    if h : p.offset = q then
+      moveIndex (finRotate _ p.offset) (h ▸ p.fan.finRotate_ne_self p.offset)
+    else moveIndex p.offset h
+  { fan
+    labels := Array.ofFn (fun i => moveIndex p.labels[i] (labelsAvoid i))
+    n := p.n
+    cycle := erasure.cycle
+    history := erasure.history
+    cycle_length := by rw [erasure.length_eq, p.cycle_length, Fan.unstarSubdivide_size fanResult]
+    offset := alignmentStart }
+
+/-- Remove an unlabeled ray that is a validated inverse star and the leaf of a boundary insertion
+history. Check the induced cyclic alignment on all surviving vertices. -/
+def unstarSubdivide (p : PresentationShape) (q : Fin p.fan.rays.size) :
+    Except UnstarError (UnstarResult p q) := do
+  if labelsAvoid : ∀ i : Fin p.labels.size, p.labels[i] ≠ q then
+    let erasure ← (p.history.erase (p.rayOfVertex.symm q)).mapError .boundary
+    match fanResult : p.fan.unstarSubdivide q with
+    | .error error => throw (.fan error)
+    | .ok fan =>
+      let shape := p.unstarShape q labelsAvoid erasure fanResult
+      if aligned : ∀ i : Fin erasure.cycle.vertices.length,
+          (p.rayOfVertex (erasure.oldPosition i)).val =
+            rayIndexBeforeErase q.val (shape.rayOfVertex i).val then
+        return ⟨shape, fanResult, labelsAvoid, Array.size_ofFn, rfl, erasure, rfl, aligned⟩
+      else
+        throw .inconsistentAlignment
+  else
+    throw .labeledRay
+
+private theorem rayIndexBeforeErase_lift (f : Fan) (edge i : Fin f.rays.size) :
+    rayIndexBeforeErase (f.starSubdivideInserted edge).val i.val = (f.starSubdivideLift edge i).val := by
+  simp only [rayIndexBeforeErase, Fan.starSubdivideInserted, Fan.starSubdivideLift,
+    finCongr_apply, Fin.val_cast, Fin.val_succ, Fin.succAbove_succ_val]
+  split_ifs <;> omega
+
+/-- An inverse step at the newest star succeeds and restores the exact decorated presentation. -/
+theorem unstarSubdivide_starSubdivide (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    ∃ result, (p.starSubdivide edge).unstarSubdivide (p.fan.starSubdivideInserted (p.rayOfVertex edge)) =
+      .ok result ∧ result.shape = p := by
+  let f := p.fan
+  let c := p.cycle
+  let lower := p.history.minimal_le
+  let j := p.rayOfVertex edge
+  let x := p.starSubdivide edge
+  let q : Fin x.fan.rays.size := f.starSubdivideInserted j
+  let z := c.subdivideInserted lower edge
+  have onRay : x.rayOfVertex z = q := p.starSubdivide_rayOfInsertedVertex edge
+  have hz : x.rayOfVertex.symm q = z := x.rayOfVertex.symm_apply_eq.mpr onRay.symm
+  have avoid : ∀ i : Fin x.labels.size, x.labels[i] ≠ q := p.starSubdivide_label_ne_inserted edge
+  have fan : x.fan.unstarSubdivide q = .ok f := f.unstarSubdivide_starSubdivide j
+  let erased := p.history.eraseNewest lower edge
+  let erasure : Boundary.History.Erasure x.cycle (x.rayOfVertex.symm q) := hz.symm ▸ erased
+  have undo : x.history.erase (x.rayOfVertex.symm q) = .ok erasure := by
+    have general (v : Fin x.cycle.vertices.length) (h : v = z) :
+        x.history.erase v = .ok (h.symm ▸ erased : Boundary.History.Erasure x.cycle v) := by
+      subst v
+      exact p.history.erase_inserted lower edge
+    exact general _ hz
+  let out := x.unstarShape q avoid erasure fan
+  have labels : out.labels = p.labels := by
+    let labelLift := finCongr (p.starSubdivide_labelCount edge).symm
+    have count : out.labels.size = p.labels.size := Array.size_ofFn.trans (p.starSubdivide_labelCount edge)
+    apply Array.ext count
+    intro i hi hp
+    let idx : Fin p.labels.size := ⟨i, hp⟩
+    let lifted := labelLift idx
+    let unlift (r : { k : Fin x.fan.rays.size // k ≠ q }) := Fan.unstarSubdivideIndex q fan r.val r.property
+    have images : (⟨x.labels[lifted], avoid lifted⟩ : { k : Fin x.fan.rays.size // k ≠ q }) =
+        ⟨f.starSubdivideLift j p.labels[idx], f.starSubdivideLift_ne_inserted j p.labels[idx]⟩ :=
+      Subtype.ext (p.starSubdivide_label edge idx)
+    have application : out.labels[i] = unlift ⟨x.labels[lifted], avoid lifted⟩ := Array.getElem_ofFn _
+    exact application.trans ((congrArg unlift images).trans (f.unstarSubdivideIndex_lift j p.labels[idx]))
+  have origin : out.offset = p.offset := by
+    change (if h : x.offset = q then
+      Fan.unstarSubdivideIndex q fan (finRotate _ x.offset) (h ▸ x.fan.finRotate_ne_self x.offset)
+      else Fan.unstarSubdivideIndex q fan x.offset h) = _
+    have h : x.offset ≠ q := f.starSubdivideLift_ne_inserted j p.offset
+    rw [dite_eq_right h]
+    exact f.unstarSubdivideIndex_lift j p.offset
+  have historyAfterCast {u v : Fin x.cycle.vertices.length} (h : u = v)
+      (r : Boundary.History.Erasure x.cycle u) :
+      let moved : Boundary.History.Erasure x.cycle v := h ▸ r
+      (⟨moved.cycle, moved.history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) =
+        ⟨r.cycle, r.history⟩ := by
+    subst v
+    rfl
+  have history : (⟨erasure.cycle, erasure.history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) =
+      ⟨p.cycle, p.history⟩ := historyAfterCast hz.symm erased
+  have rebuilt (cycle : Boundary.Cycle p.n) (past : Boundary.History p.n cycle)
+      (h : (⟨cycle, past⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩)
+      (size : cycle.vertices.length = f.rays.size) :
+      (⟨f, out.labels, p.n, cycle, past, size, out.offset⟩ : PresentationShape) = p := by
+    obtain ⟨hc, hh⟩ := Sigma.mk.inj_iff.mp h
+    subst cycle
+    cases eq_of_heq hh
+    change {p with labels := out.labels, offset := out.offset} = p
+    rw [labels, origin]
+  have restores : out = p := rebuilt erasure.cycle erasure.history history out.cycle_length
+  have erasureLift {v : Fin x.cycle.vertices.length} (h : z = v)
+      (i : Fin (h ▸ erased : Boundary.History.Erasure x.cycle v).cycle.vertices.length) :
+      let moved : Boundary.History.Erasure x.cycle v := h ▸ erased
+      moved.oldPosition i = c.subdivideLift lower edge
+        (finCongr (by subst v; rfl) i) := by
+    subst v
+    exact p.history.eraseNewest_oldPosition lower edge i
+  have raySame (y : PresentationShape) (h : y = p) (i : Fin y.cycle.vertices.length) :
+      (y.rayOfVertex i).val = (p.rayOfVertex (finCongr (congrArg (fun s => s.cycle.vertices.length) h) i)).val := by
+    subst y
+    rfl
+  have alignment : ∀ i : Fin erasure.cycle.vertices.length,
+      (x.rayOfVertex (erasure.oldPosition i)).val =
+        rayIndexBeforeErase q.val (out.rayOfVertex (finCongr rfl i)).val := by
+    intro i
+    let i₀ : Fin c.vertices.length := finCongr (congrArg (fun z => z.1.vertices.length) history) i
+    have lift : erasure.oldPosition i = c.subdivideLift lower edge i₀ := erasureLift hz.symm i
+    have same : (out.rayOfVertex (finCongr rfl i)).val = (p.rayOfVertex i₀).val :=
+      raySame out restores (finCongr rfl i)
+    calc
+      _ = (x.rayOfVertex (c.subdivideLift lower edge i₀)).val := congrArg (fun j => (x.rayOfVertex j).val) lift
+      _ = (f.starSubdivideLift j (p.rayOfVertex i₀)).val := congrArg Fin.val (p.starSubdivide_rayOfVertex edge i₀)
+      _ = _ := (rayIndexBeforeErase_lift f j (p.rayOfVertex i₀)).symm.trans (congrArg (rayIndexBeforeErase q.val) same.symm)
+  change ∃ result : UnstarResult x q, x.unstarSubdivide q = .ok result ∧ result.shape = p
+  unfold unstarSubdivide
+  rw [dite_eq_left avoid, undo]
+  dsimp only [Except.mapError, bind, Except.bind]
+  split
+  · rename_i error rejected
+    rw [fan] at rejected
+    cases rejected
+  · rename_i candidate success
+    have same : candidate = f := Except.ok.inj (success.symm.trans fan)
+    subst candidate
+    split
+    · exact ⟨_, rfl, restores⟩
+    · rename_i rejected
+      exact (rejected alignment).elim
+
+end PresentationShape
+
+namespace RawPresentation
+
+/-- Errors detected before computing the intersection lattice of a raw presentation. -/
+inductive ShapeError
+  | fan (error : Fan.InputError)
+  | labelOutOfRange
+  | history (error : Boundary.History.InputError)
+  | cycleLengthMismatch
+  | cycleMapLengthMismatch
+  | noncyclicMap
+  deriving DecidableEq, Repr
+
+/-- Validate the finite ray, label and cycle data before checking the lattice. -/
+def validateShape (raw : RawPresentation) : Except ShapeError PresentationShape := do
+  let fan ← (Fan.validate raw.rays).mapError .fan
+  let labels ← if h : ∀ i : Fin raw.labels.size, raw.labels[i] < fan.rays.size then
+    pure (Array.ofFn fun i => (⟨raw.labels[i], h i⟩ : Fin fan.rays.size))
+    else throw .labelOutOfRange
+  let ⟨cycle, history⟩ ← (Boundary.History.validate raw.n raw.nodeHistory).mapError .history
+  if hcycle : cycle.vertices.length = fan.rays.size then
+    if hmap : raw.finalCycleMap.size = fan.rays.size then
+      let offset := raw.finalCycleMap[0]'(by have := fan.smoothCycle.three_le; omega)
+      if hoff : offset < fan.rays.size then
+        if ∀ i : Fin raw.finalCycleMap.size, raw.finalCycleMap[i] =
+            (i.val + offset) % fan.rays.size then
+          return ⟨fan, labels, raw.n, cycle, history, hcycle, ⟨offset, hoff⟩⟩
+        else throw .noncyclicMap
+      else throw .noncyclicMap
+    else throw .cycleMapLengthMismatch
+  else throw .cycleLengthMismatch
+
+end RawPresentation
+
+/-- Shape validation recovers the exact numbering and history of a serialized presentation. -/
+theorem PresentationShape.validateShape_toRaw (p : PresentationShape) : p.toRaw.validateShape = .ok p := by
+  have hlabels (i : Fin (p.labels.map Fin.val).size) :
+      (p.labels.map Fin.val)[i] < p.fan.rays.size := by
+    rw [Fin.getElem_fin, Array.getElem_map]
+    exact p.labels[i.val].isLt
+  have hl : (Array.ofFn fun i : Fin (p.labels.map Fin.val).size =>
+      (⟨(p.labels.map Fin.val)[i], hlabels i⟩ : Fin p.fan.rays.size)) = p.labels := by
+    apply Array.ext (by simp)
+    intro i h1 h2
+    apply Fin.ext
+    simp only [Array.getElem_ofFn, Fin.getElem_fin, Array.getElem_map]
+  have hmap : p.toRaw.finalCycleMap.size = p.fan.rays.size := by
+    simp only [PresentationShape.toRaw, Array.size_ofFn, p.cycle_length]
+  have hoffset (h : 0 < p.toRaw.finalCycleMap.size) :
+      p.toRaw.finalCycleMap[0]'h = p.offset.val := by
+    simp [PresentationShape.toRaw, p.rayOfVertex_val, Nat.mod_eq_of_lt p.offset.isLt]
+  have hmapAt (i : Fin p.toRaw.finalCycleMap.size) :
+      p.toRaw.finalCycleMap[i] = (i.val + p.offset.val) % p.fan.rays.size := by
+    unfold PresentationShape.toRaw at i ⊢
+    simp only [Fin.getElem_fin, Array.getElem_ofFn, p.rayOfVertex_val]
+  unfold RawPresentation.validateShape
+  have hfan : Fan.validate p.toRaw.rays = .ok p.fan := Fan.validate_complete p.fan.smoothCycle
+  rw [hfan]
+  change (do
+    let labels ← if h : ∀ i : Fin (p.labels.map Fin.val).size,
+      (p.labels.map Fin.val)[i] < p.fan.rays.size then
+        pure (Array.ofFn fun i => (⟨(p.labels.map Fin.val)[i], h i⟩ : Fin p.fan.rays.size))
+      else (Except.error RawPresentation.ShapeError.labelOutOfRange)
+    _) = _
+  rw [dite_eq_left hlabels, hl]
+  have hh : Boundary.History.validate p.toRaw.n p.toRaw.nodeHistory = .ok ⟨p.cycle, p.history⟩ :=
+    p.history.validate_edgeIndices
+  rw [hh]
+  simp only [Except.mapError, dite_eq_left hmap, hoffset, dite_eq_left p.offset.isLt, ite_eq_left hmapAt]
+  change (if h : p.cycle.vertices.length = p.fan.rays.size then
+      Except.ok ⟨p.fan, p.labels, p.n, p.cycle, p.history, h, p.offset⟩
+    else Except.error RawPresentation.ShapeError.cycleLengthMismatch) = .ok p
+  rw [dite_eq_left p.cycle_length]
+
+private theorem RawPresentation.eq_of_fields {a b : RawPresentation}
+    (rays : a.rays = b.rays) (labels : a.labels = b.labels) (n : a.n = b.n)
+    (history : a.nodeHistory = b.nodeHistory) (cycle : a.finalCycleMap = b.finalCycleMap) : a = b := by
+  cases a
+  cases b
+  simp_all
+
+/-- Shape validation retains every submitted ray, label, edge index and cycle position. -/
+theorem RawPresentation.validateShape_serializes {raw : RawPresentation} {shape : PresentationShape}
+    (checked : raw.validateShape = .ok shape) : shape.toRaw = raw := by
+  unfold RawPresentation.validateShape at checked
+  cases result : Fan.validate raw.rays with
+  | error error => simp [result, Except.mapError, Except.bind, bind] at checked
+  | ok fan =>
+    have rays := Fan.validate_rays result
+    simp only [result, Except.mapError, bind, Except.bind] at checked
+    split at checked
+    · rename_i validLabels
+      cases found : Boundary.History.validate raw.n raw.nodeHistory with
+      | error error =>
+        simp only [found, pure, Except.pure] at checked
+        cases checked
+      | ok history =>
+        obtain ⟨cycle, prior⟩ := history
+        have edges := Boundary.History.validate_serializes found
+        simp only [found, pure, Except.pure] at checked
+        split at checked
+        · rename_i length
+          split at checked
+          · rename_i count
+            split at checked
+            · rename_i offsetRange
+              split at checked
+              · rename_i cyclic
+                cases checked
+                refine RawPresentation.eq_of_fields rays ?_ rfl edges ?_
+                · apply Array.ext (by simp [PresentationShape.toRaw])
+                  intro i h₁ h₂
+                  simp only [PresentationShape.toRaw, Array.getElem_ofFn, Array.getElem_map, Fin.getElem_fin]
+                · apply Array.ext (by simpa [PresentationShape.toRaw] using length.trans count.symm)
+                  intro i h₁ h₂
+                  have h := cyclic ⟨i, h₂⟩
+                  simp only [PresentationShape.toRaw, Fin.getElem_fin, Array.getElem_ofFn]
+                  rw [PresentationShape.rayOfVertex_val]
+                  exact h.symm
+              · cases checked
+            · cases checked
+          · cases checked
+        · cases checked
+    · cases checked
+
+/-- The serialized presentation determines the complete checked shape. -/
+theorem PresentationShape.toRaw_injective : Function.Injective PresentationShape.toRaw := by
+  intro p q h
+  have hv := congrArg RawPresentation.validateShape h
+  rw [p.validateShape_toRaw, q.validateShape_toRaw] at hv
+  exact Except.ok.inj hv
+
+end ClusterFactorization

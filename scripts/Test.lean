@@ -1,7 +1,7 @@
 module
 
-import ClusterFactorization.Tests.Input
-meta import ClusterFactorization.Tests.Input
+import ClusterFactorization.Tests.Factorization
+meta import ClusterFactorization.Tests.Factorization
 
 #eval (do
   match ClusterFactorization.Tests.checkInputs with

@@ -21,7 +21,7 @@
 - [ ] `synchronize-boundaries` — §3 の同期細分と指定された残余写像の延長を構成し、初期の引き戻しを保存する (needs: `common-refinement`, `move-replay`)
 - [ ] `descent-markings` — §3.3–4 の基準扇、直線類・ファイバー類、全変換例外類、中心の incidence と次数の等式を構成する (needs: `synchronize-boundaries`)
 - [ ] `multiplicity-positivity` — §5.1–5.4 の有限ジェットによる非負性、正の次数、近接不等式を証明する (needs: `descent-markings`)
-- [ ] `elementary-pivots` — §6 の各操作を実装し、新旧の基準扇、全変換例外類、残余写像の対応と次数の更新を証明する (needs: `descent-markings`)
+- [ ] `elementary-pivots` — §6 の各操作を実装し、新旧の基準扇、全変換例外類、残余写像の対応と次数の更新を証明する (needs: `descent-markings`, `multiplicity-positivity`)
 - [ ] `basic-degree-blocks` — §7.1–7.4 の全分岐で有効な次状態と辞書式減少を構成する (needs: `multiplicity-positivity`, `elementary-pivots`)
 - [ ] `tracked-high-fibers` — §7.5 の全 subcase で追跡中心の輸送、出口の合法性、数値的不等式を証明する (needs: `multiplicity-positivity`, `elementary-pivots`)
 - [ ] `descent-endpoint` — §8 の終端同定、標的側の逆細分、指定行列の回収を証明する (needs: `descent-markings`)

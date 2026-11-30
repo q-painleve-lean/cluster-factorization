@@ -257,9 +257,12 @@ mutate(i)            指定ラベルでの変異
 reframe(A)           向きを保つ整数格子同型による枠変更
 relabel(σ)           内部ラベルの置換
 reverseOrientation   向きの反転
+reorderHistory(steps) 同じ有向細分木の挿入順序の変更
 ```
 
 巡回列の始点の変更を明示的に記録する場合は、ray の巡回移動も有限操作として定義する。内部ラベルを消去・追加する操作は主分解器の基本操作に含めない。内部ラベル数 r は保つ。
+
+履歴順序の変更では、指定した挿入列を検証し、根と左右を区別した葉の巡回列の一致を確認する。扇とラベルは固定し、補助格子の恒等写像を、変更前後に独立に計算された最小格子基底へ制限する。終端では標的に記録された挿入順序も再実行結果に含める。
 
 ### 2.2 星細分とその逆
 
@@ -712,7 +715,7 @@ a−1 ≤ Σ_{j∈J} mⱼ ≤ a
 
 初期 J の多重度を大きい順に整列し、同率では親を先にする。必要なら零で補った上位 k 個の多重度和を W とする。
 
-k 回、現在の正切断上の最大の未使用多重度を持つ proper center を選び §6.1 を行う。正の候補がない場合には正切断上の多重度零の角を選ぶ。必要な角がなければ同期細分によって追加する。
+k 回、現在の正切断上に初期集合 `J` の中心が残る間は、その最大多重度を持つ proper center を選び §6.1 を行う。最大多重度が零の場合も同じ規則で選ぶ。初期集合 `J` の中心が尽きた後は、同期細分で多重度零の角を一つ加え、直ちにその角で pivot する。
 
 操作ごとに指数が 1 減る。選んだ切断の標識を継続し、k=0 に到達した時点でも二切断の役割を保持する。
 
@@ -966,28 +969,25 @@ def solveState (s : State) :
 
 ## 10. 実装構成と順序
 
-分解器とチャレンジの実装・証明は、独立パッケージの `ClusterFactorization` ライブラリに置く。以下はパッケージ内部の依存方向を示す推奨分割である。各段階で §0.2 に従って既存 API を確認し、計算可能な座標表現が必要な箇所に比較定理を備えた実装を追加する。
+分解器とチャレンジの実装・証明は、独立パッケージの `ClusterFactorization` ライブラリに置く。固定版 Tau Ceti の主題別階層を参照し、公開 API を定義する箇所と、その API に必要な依存先で配置を決める。各段階で §0.2 に従って既存 API を確認し、有限計算表現と既存の数学的定義を比較する。
 
-| モジュール | 必須内容 | 主な依存 |
-|---|---|---|
-| `Fan/Basic` | ℤ² の巡回列による計算表現と既存扇への比較、検証、星細分 | Mathlib の整数算術、Tau Ceti の `Fan`・正則性・星細分 |
-| `Fan/Refinement` | 互除法による細分、共通細分、細分列の回収 | Basic、Tau Ceti の `IsSubdivision` と必要な計算補題 |
-| `Lattice/Coordinates` | 整数基底、Gram 行列、境界類、整数逆行列、既存格子との比較 | Basic、Mathlib の線形代数、Tau Ceti の Gram・等長写像 API |
-| `Boundary/History` | 最小境界の履歴、重み、最小格子、同期 | Refinement, Coordinates |
-| `Move/Basic` | Move、各操作の実行器と格子作用 | Boundary/History、Tau Ceti の交換行列変異と行列分解 |
-| `Move/Replay` | 操作列の検証・合成 | Move/Basic |
-| `Descent/Base` | 基準扇と基底、全変換例外類、中心 incidence | Fan/Refinement, Lattice |
-| `Descent/Positivity` | §5.1–5.4 の証明 | Base, Boundary/History |
-| `Descent/State` | 入力、状態、不変条件、初期化 | Replay, Base, Positivity |
-| `Descent/Elementary` | §6 の全局所手続きと基底・履歴の輸送 | State |
-| `Descent/Blocks` | §7 の全分岐、追跡 ID、減少補題 | Elementary |
-| `Descent/Endpoint` | §8 の終端同定と逆細分 | State, Replay |
-| `Descent/Algorithm` | nextBlock、solveState、factorize、factorizeRaw | Blocks, Endpoint |
-| `Descent/Tests` | 実行テスト、証明付き fixtures、回帰テスト | Algorithm |
-| `Challenge/` | 元の縮約列・格子との比較、符号付き語と格子作用の比較 | Boundary/History、Move/Replay、Tau Ceti の `YSeed`・`Qsf` |
-| `Challenge` | 元のチャレンジと同じ型の定理 | Challenge/ の比較定理、Descent/Algorithm |
+以下のパスは `ClusterFactorization/` からの相対パスである。
 
-分解器は上記の依存順で実装する。`Challenge/` の語の比較は、必要な基本操作が揃った段階で分解器の全域性の証明と並行して進められる。公開ルートと `ClusterFactorization.Challenge` の両方を §11.2 の検証対象に含める。幾何学的な QPainleve の型への接続を作る場合は、QPainleve 側または別の下流パッケージに置く。
+| 場所 | 内容 |
+|---|---|
+| `Logic/Equiv/Fin`、`LinearAlgebra`、`RingTheory/UniqueFactorizationDomain` | 有限循環順の補題、整数線形代数と双線形形式、分数体の素因子 |
+| `Combinatorics/Graph/Cycle` | 有向サイクルの節点細分、添字履歴、重み、交点の組合せ公式 |
+| `Geometry/Toric/Algebraic/Fan` | 有限扇、完備性、星細分、共通細分、射線変異、ラベル付き表示 |
+| `Geometry/Toric/Algebraic/Lattice` | 補助格子と最小格子、星細分と変異での輸送、縮約列との比較、トーリック付値、主因子商、補間 |
+| `Algebra/MvPolynomial` | 二変数の有限補間、Laurent 多項式の因子分解と境界・内部中心の付値 |
+| `Algebra/Cluster/ExchangeMatrix/Charges`、`Algebra/Cluster/YSeed/SignedWord` | 電荷から得る交換行列とその変異、符号付き語の Y-seed 作用 |
+| `Algebra/Cluster/Factorization/Input`、`Move`、`Boundary`（同階層） | 有効入力、操作と独立 replay、境界同期と補助格子への持ち上げ |
+| `Algebra/Cluster/Factorization/Action` | Laurent 関数体への係数評価、変異の引き戻し、符号付き語の作用との比較 |
+| `Algebra/Cluster/Factorization/Descent` | 次数の減少、終端の回収、`factorize` と `factorizeRaw` |
+| `Algebra/Cluster/Factorization/SignedModularGroup`（実装先） | 符号付き語・有理式・格子作用の比較から得る、§12.1 と同じ型の定理 |
+| `Algebra/Cluster/Examples/BoundaryFactorization`、`Tests/Factorization` | 元の二つの入力例と、分解器・独立 replay の実行テスト |
+
+分解器は扇・格子、入力・操作・同期、減少手続きの順に組み立てる。符号付き語の比較は基本操作の整備から進められ、全射性の証明では分解器を使う。公開ルートに加え、§12 の証明モジュールと実行テストを含む全自作モジュールを §11.2 の検証対象にする。幾何学的な QPainleve の型への接続を作る場合は、QPainleve 側または別の下流パッケージに置く。
 
 ## 11. テストおよび受入基準
 
@@ -1095,7 +1095,7 @@ A は三つの電荷を巡回置換する。S=S′ とし、A と対応するラ
 
 ### 12.1 対象定理
 
-`challenge-draft/SignedClusterModularGroup.lean` の `QPainleveChallenge.Toric.nonempty_mulEquiv_signedBoundaryIsometryGroup` の仮定・結論を保つ。証明は本パッケージの `ClusterFactorization.Challenge` に置く。元の定理の型は次のとおりである。
+`challenge-draft/SignedClusterModularGroup.lean` の `QPainleveChallenge.Toric.nonempty_mulEquiv_signedBoundaryIsometryGroup` の仮定・結論を保つ。証明は本パッケージの `ClusterFactorization.Algebra.Cluster.Factorization.SignedModularGroup` に置く。元の定理の型は次のとおりである。
 
 ```lean
 theorem nonempty_mulEquiv_signedBoundaryIsometryGroup

@@ -8,10 +8,14 @@
 lake exe cache get
 lake build --iofail
 lake test
-lake exe check-imports ClusterFactorization ClusterFactorization.Tests.Input scripts.DependencySmoke scripts.Test
+lake exe module-system
+lake exe axioms
+find ClusterFactorization -name '*.lean' -print |
+  sed -e 's/\.lean$//' -e 's|/|.|g' |
+  xargs lake exe check-imports ClusterFactorization scripts.DependencySmoke scripts.Test
 ```
 
-Mathlib のリビジョンは TauCeti の依存関係を通じて固定しています。`scripts.DependencySmoke` は着手時に確認する供給 API の import を集めたモジュールです。公開ルートやテストにモジュールを加えたら、該当するモジュールも `check-imports` の対象にします。
+Mathlib のリビジョンは TauCeti の依存関係を通じて固定しています。`scripts.DependencySmoke` は着手時に確認する供給 API の import を集めたモジュールです。上のコマンドはライブラリ内の全モジュールと実行テストの import 閉包を検査します。主題ごとの配置と依存方向は [SPEC.md の §10](SPEC.md#10-実装構成と順序) にあります。
 
 `RawPresentation.validateShape` で扇・ラベル・節点履歴の形を検証できます。得られた表示から、`Fan.gram` と `PresentationShape.boundaryClass` で節点を縮約する前の格子の行列と境界類を計算できます。標準基底では入力順の最初の二本を消去します。
 
