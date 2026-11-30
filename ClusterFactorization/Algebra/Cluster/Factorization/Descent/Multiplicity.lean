@@ -10,6 +10,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Synchr
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.PositiveWeight
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.ZeroWeight
 
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
 import Mathlib.Data.List.OfFn
 
 /-! # Multiplicities under a marked auxiliary isometry -/
@@ -17,37 +18,6 @@ import Mathlib.Data.List.OfFn
 public section
 
 namespace ClusterFactorization
-
-theorem Fan.StarPath.cornerExceptional_square {f g : Fan} (path : Fan.StarPath f g)
-    (r : ℕ) (i : Fin path.edges.length) :
-    (g.gram r).toBilin' (path.cornerExceptional r i) (path.cornerExceptional r i) = -1 := by
-  simp only [Fan.StarPath.cornerExceptional, Fan.StarPath.coordinates_pairing, map_zero,
-    zero_sub, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq',
-    Finset.mem_univ, ite_true]
-
-namespace PresentationShape
-
-theorem canonicalClass_pair_corner (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
-    (i : Fin path.edges.length) :
-    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (path.cornerExceptional p.labels.size i) = -1 := by
-  have h := Fan.StarPath.reduce_toricCoefficients path p.labels.size
-    (fun _ => -1) (fun _ => -1) (fun _ => 1)
-  rw [Fan.StarPath.toricCoefficients_canonical, ← p.canonicalClass_eq_reduce] at h
-  simp only [h, Fan.StarPath.cornerExceptional, Fan.StarPath.coordinates_pairing, map_zero,
-    neg_neg, one_mul, zero_sub, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-
-theorem canonicalClass_pair_exceptional (p : PresentationShape) (i : Fin p.labels.size) :
-    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (p.exceptional i) = -1 := by
-  simp only [canonicalClass, map_neg, map_sum, LinearMap.neg_apply, LinearMap.sum_apply,
-    p.boundaryClass_pairing_exceptional, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
-
-theorem exceptional_square (p : PresentationShape) (i : Fin p.labels.size) :
-    (p.fan.gram p.labels.size).toBilin' (p.exceptional i) (p.exceptional i) = -1 := by
-  simp only [exceptional]
-  rw [← p.fan.reduce_exceptional_unit, ← p.fan.fullGram_toBilin'_reduce, Matrix.toBilin'_single]
-  simp [Fan.fullGram]
-
-end PresentationShape
 
 namespace CoordinateData
 

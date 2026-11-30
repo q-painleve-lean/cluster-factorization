@@ -7,6 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Multiplicity
+public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.PositiveGoal
 
 import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
 
@@ -38,8 +39,8 @@ theorem planeDegree_pos_of_weighted_pair_pos (c : CoordinateData)
   rw [← hx, ← hz, planePathClass_pairing] at pairing
   rw [← hx, planePathClass_pairing] at sq
   rw [← hx, planeDegree_class]
-  exact Lattice.time_pos_of_isotropic_pair_pos z.1 x.1 (Sum.elim z.2.1 z.2.2) (Sum.elim x.2.1 x.2.2)
-    hp (by simpa only [pow_two] using (sub_eq_zero.mp iso).symm)
+  exact Lattice.time_pos_of_lorentzPair_pos z.1 x.1 (Sum.elim z.2.1 z.2.2) (Sum.elim x.2.1 x.2.2)
+    hp (by simpa only [pow_two] using (sub_eq_zero.mp iso).symm.le)
     (by simpa only [pow_two] using sub_nonneg.mp sq) pairing
 
 /-- A positive-square class and an isotropic class that both meet the total
@@ -57,8 +58,8 @@ theorem isotropic_pair_pos_of_weighted_pair_pos (c : CoordinateData)
   obtain ⟨b, m', n', rfl⟩ := exists_planePathClass c.shape plane x
   rw [planeDegree_class] at df dx
   rw [planePathClass_pairing] at hf hx ⊢
-  exact Lattice.pair_pos_of_time_pos a b (Sum.elim m n) (Sum.elim m' n') df dx
-    (by simpa only [pow_two] using (sub_eq_zero.mp hf).symm)
+  exact Lattice.lorentzPair_pos_of_time_mul_pos a b (Sum.elim m n) (Sum.elim m' n') (mul_pos df dx)
+    (by simpa only [pow_two] using (sub_eq_zero.mp hf).symm.le)
     (by simpa only [pow_two] using sub_pos.mp hx)
 
 end ClusterFactorization.Descent
@@ -82,7 +83,7 @@ theorem WithPullback.goalClass_eq {input : ValidInput} {p q : PresentationShape}
   obtain ⟨state, _, hs, ht, hL⟩ := w
   dsimp only at *
   subst p q L
-  simp [SynchronizedInput.goalClass]
+  rfl
 
 /-- Intersections with the goal class can be evaluated as degrees on the target. -/
 theorem goalClass_pairing (s : SynchronizedInput)
@@ -90,27 +91,20 @@ theorem goalClass_pairing (s : SynchronizedInput)
     (x : s.sourceSide.target.shape.LatticeCoordinates) :
     (s.sourceSide.target.shape.fan.gram s.sourceSide.target.shape.labels.size).toBilin'
       (s.goalClass targetPlane) x =
-      planeDegree s.targetSide.target.shape targetPlane (s.pullback.symm x) := by
-  rw [goalClass, planeDegree_apply]
-  conv_lhs =>
-    arg 2
-    rw [← s.pullback.apply_symm_apply x]
-  exact s.preservesPairing _ _
+      planeDegree s.targetSide.target.shape targetPlane (s.pullback.symm x) :=
+  planeLinePullback_pairing s.pullback s.preservesPairing targetPlane x
 
 theorem goalClass_square (s : SynchronizedInput)
     (targetPlane : Fan.StarPath planeFan s.targetSide.target.shape.fan) :
     (s.sourceSide.target.shape.fan.gram s.sourceSide.target.shape.labels.size).toBilin'
-      (s.goalClass targetPlane) (s.goalClass targetPlane) = 1 := by
-  simp only [goalClass, s.preservesPairing, planePathClass_pairing, Fintype.sum_sum_type, Sum.elim_inl,
-    Sum.elim_inr, zero_mul, one_mul, Finset.sum_const_zero, add_zero, sub_zero]
+      (s.goalClass targetPlane) (s.goalClass targetPlane) = 1 :=
+  planeLinePullback_square s.pullback s.preservesPairing targetPlane
 
 theorem goalClass_canonical (s : SynchronizedInput)
     (targetPlane : Fan.StarPath planeFan s.targetSide.target.shape.fan) :
     (s.sourceSide.target.shape.fan.gram s.sourceSide.target.shape.labels.size).toBilin'
-      s.sourceSide.target.shape.canonicalClass (s.goalClass targetPlane) = -3 := by
-  rw [goalClass, ← s.preserves_canonical, s.preservesPairing,
-    canonicalClass_planePath _ targetPlane, planePathClass_pairing]
-  simp
+      s.sourceSide.target.shape.canonicalClass (s.goalClass targetPlane) = -3 :=
+  planeLinePullback_canonical s.pullback s.preservesPairing s.preserves_canonical targetPlane
 
 theorem goalClass_boundary (s : SynchronizedInput)
     (targetPlane : Fan.StarPath planeFan s.targetSide.target.shape.fan)
@@ -165,18 +159,6 @@ theorem goalClass_eq_line_of_degree_one (s : SynchronizedInput)
     (h : planeDegree s.sourceSide.target.shape sourcePlane (s.goalClass targetPlane) = 1) :
     s.goalClass targetPlane =
       planePathClass s.sourceSide.target.shape sourcePlane 1 (fun _ => 0) (fun _ => 0) := by
-  let p := s.sourceSide.target.shape
-  let a := planePathCoefficients p sourcePlane (s.goalClass targetPlane)
-  have hr : planePathClass p sourcePlane a.1 a.2.1 a.2.2 = s.goalClass targetPlane :=
-    planePathClass_coefficients p sourcePlane _
-  have hd : a.1 = 1 := (planeDegree_eq_coefficient p sourcePlane _).symm.trans h
-  have hs := s.goalClass_square targetPlane
-  rw [← hr, planePathClass_pairing, hd, one_mul, sub_eq_self] at hs
-  let m := Sum.elim a.2.1 a.2.2
-  have hzero : (∑ i, m i ^ 2) = 0 := by simpa only [m, pow_two] using hs
-  have he (i) : m i = 0 := (Finset.sum_sq_eq_zero_iff _ _).mp hzero i (Finset.mem_univ i)
-  rw [← hr, hd]
-  exact congrArg₂ (planePathClass p sourcePlane 1)
-    (funext fun i => he (.inl i)) (funext fun i => he (.inr i))
+  exact eq_planeLine_of_degree_one _ sourcePlane _ h (s.goalClass_square targetPlane)
 
 end ClusterFactorization.Boundary.SynchronizedInput

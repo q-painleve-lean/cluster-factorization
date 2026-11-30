@@ -27,13 +27,6 @@ private theorem sum_sq_scaled_sub {I : Type*} [Fintype I] (a b : ℤ) (x y : I �
   intro i _
   ring
 
-private theorem sum_sq_scaled_sub_isotropic {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
-    (iso : ∑ i, x i ^ 2 = a ^ 2) :
-    (∑ i, (a * y i - b * x i) ^ 2) =
-      a ^ 2 * ((∑ i, y i ^ 2) - b ^ 2) + (2 * a * b) * (a * b - ∑ i, x i * y i) := by
-  rw [sum_sq_scaled_sub, iso, show (∑ i, y i * x i) = ∑ i, x i * y i by simp [mul_comm]]
-  ring
-
 /-- A vector orthogonal to a nonzero isotropic vector in a form of signature
 `(1, n)` has square at most zero. At equality, the two vectors are proportional. -/
 theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
@@ -52,37 +45,42 @@ theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : ℤ) (x y : I → �
   rw [h, sub_self, mul_zero] at identity
   exact sub_eq_zero.mp ((Finset.sum_sq_eq_zero_iff _ _).mp identity i (Finset.mem_univ i))
 
-/-- Pairing positively with a future isotropic vector puts every nonnegative-square
-vector on the same side of the positive cone. -/
-theorem time_pos_of_isotropic_pair_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
-    (ha : 0 < a) (iso : ∑ i, x i ^ 2 = a ^ 2) (square : ∑ i, y i ^ 2 ≤ b ^ 2)
-    (pairing : 0 < a * b - ∑ i, x i * y i) : 0 < b := by
-  have hsq : 0 ≤ ∑ i, (a * y i - b * x i) ^ 2 :=
-    Finset.sum_nonneg fun i _ => sq_nonneg _
-  rcases lt_trichotomy b 0 with hb | rfl | hb
-  · have h₁ := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg a) (sub_nonpos.mpr square)
-    have hab : 0 < 2 * a := mul_pos (by decide) ha
-    have h₂ := mul_neg_of_neg_of_pos (mul_neg_of_pos_of_neg hab hb) pairing
-    rw [sum_sq_scaled_sub_isotropic a b x y iso] at hsq
-    omega
-  · have h₁ : 0 ≤ ∑ i, y i ^ 2 := Finset.sum_nonneg fun i _ => sq_nonneg _
-    have he : ∑ i, y i ^ 2 = 0 := by simp at square; omega
-    have hy (i : I) := (Finset.sum_sq_eq_zero_iff _ _).mp he i (Finset.mem_univ i)
-    simp [hy] at pairing
-  · exact hb
-
-/-- A future positive-square vector pairs positively with a future isotropic vector. -/
-theorem pair_pos_of_time_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
-    (ha : 0 < a) (hb : 0 < b) (iso : ∑ i, x i ^ 2 = a ^ 2)
-    (square : ∑ i, y i ^ 2 < b ^ 2) : 0 < a * b - ∑ i, x i * y i := by
-  have hsq : 0 ≤ ∑ i, (a * y i - b * x i) ^ 2 :=
-    Finset.sum_nonneg fun i _ => sq_nonneg _
-  by_contra! h
-  have h₁ := mul_neg_of_pos_of_neg (sq_pos_of_ne_zero ha.ne') (sub_neg.mpr square)
-  have hab : 0 ≤ 2 * a * b := mul_nonneg (mul_nonneg (by decide) ha.le) hb.le
-  have h₂ := mul_nonpos_of_nonneg_of_nonpos hab h
-  rw [sum_sq_scaled_sub_isotropic a b x y iso] at hsq
+/-- A positive Lorentz pairing between two nonnegative-square vectors forces their
+time coordinates to have the same nonzero sign. -/
+theorem time_mul_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+    (square_x : ∑ i, x i ^ 2 ≤ a ^ 2) (square_y : ∑ i, y i ^ 2 ≤ b ^ 2)
+    (pairing : 0 < a * b - ∑ i, x i * y i) : 0 < a * b := by
+  by_contra! product
+  have bound : (∑ i, x i * y i) ^ 2 ≤ (a * b) ^ 2 := by
+    rw [mul_pow]
+    exact (Finset.sum_mul_sq_le_sq_mul_sq Finset.univ x y).trans
+      (mul_le_mul square_x square_y (Finset.sum_nonneg fun i _ => sq_nonneg (y i)) (sq_nonneg a))
+  have abs_bound := sq_le_sq.mp bound
+  rw [abs_of_nonpos product] at abs_bound
+  have lower := (abs_le.mp abs_bound).1
   omega
+
+/-- A positive pairing with a future nonnegative-square vector places any
+nonnegative-square vector on the future side. -/
+theorem time_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+    (ha : 0 < a) (square_x : ∑ i, x i ^ 2 ≤ a ^ 2) (square_y : ∑ i, y i ^ 2 ≤ b ^ 2)
+    (pairing : 0 < a * b - ∑ i, x i * y i) : 0 < b :=
+  pos_of_mul_pos_right (time_mul_pos_of_lorentzPair_pos a b x y square_x square_y pairing) ha.le
+
+/-- A positive-square vector pairs positively with every nonzero nonnegative-square
+vector whose time coordinate has the same sign. -/
+theorem lorentzPair_pos_of_time_mul_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+    (product : 0 < a * b) (square_x : ∑ i, x i ^ 2 ≤ a ^ 2)
+    (square_y : ∑ i, y i ^ 2 < b ^ 2) : 0 < a * b - ∑ i, x i * y i := by
+  have a_ne : a ≠ 0 := fun eq => product.ne' (by rw [eq, zero_mul])
+  have bound : (∑ i, x i * y i) ^ 2 < (a * b) ^ 2 := by
+    rw [mul_pow]
+    exact (Finset.sum_mul_sq_le_sq_mul_sq Finset.univ x y).trans_lt
+      ((mul_le_mul_of_nonneg_right square_x (Finset.sum_nonneg fun i _ => sq_nonneg (y i))).trans_lt
+        (mul_lt_mul_of_pos_left square_y (sq_pos_of_ne_zero a_ne)))
+  have abs_bound := sq_lt_sq.mp bound
+  rw [abs_of_pos product] at abs_bound
+  exact sub_pos.mpr (abs_lt.mp abs_bound).2
 
 /-- Coefficients of square sum at most one and sum one have a single nonzero entry. -/
 theorem exists_single_of_sum_one {I : Type*} [Fintype I] [DecidableEq I] (x : I → ℤ)

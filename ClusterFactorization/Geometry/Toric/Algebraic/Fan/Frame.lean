@@ -201,64 +201,60 @@ theorem ray_eq_of_basis {ref f g : Fan} (a : FrameChange ref f) (b : FrameChange
       rw [a.det_eq, a.det_eq, b.det_eq, b.det_eq, h₀, h₁]
     _ = _ := determinant_coordinates _ _ _ pb
 
-private def rayBasis (u v : ℤ × ℤ) : Matrix (Fin 2) (Fin 2) ℤ :=
-  !![u.1, v.1; u.2, v.2]
+section
 
-private theorem rayBasis_det (u v : ℤ × ℤ) : (rayBasis u v).det = rayDet u v := rfl
+variable {f g : Fan} (e : FrameChange f g)
 
-/-- Recover the unimodular matrix for the frame change from the two basis rays. -/
-def matrix {f g : Fan} (e : FrameChange f g) : Matrix (Fin 2) (Fin 2) ℤ :=
-  rayBasis g.rays[e.rays f.first] g.rays[e.rays f.second] *
-    (rayBasis f.rays[f.first] f.rays[f.second]).adjugate
+/-- The oriented lattice equivalence determined by the two marked ray bases. -/
+def rayEquiv : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
+  (rayBasisCoordinates f.rays[f.first] f.rays[f.second] f.det_first_second).trans
+    (rayBasisCoordinates g.rays[e.rays f.first] g.rays[e.rays f.second]
+      ((e.det_eq f.first f.second).trans f.det_first_second)).symm
 
-theorem matrix_det {f g : Fan} (e : FrameChange f g) : e.matrix.det = 1 := by
-  rw [matrix, Matrix.det_mul, Matrix.det_adjugate, rayBasis_det, rayBasis_det,
-    e.det_eq, f.det_first_second, one_pow, one_mul]
+theorem rayEquiv_ray (i : Fin f.rays.size) : e.rayEquiv f.rays[i] = g.rays[e.rays i] := by
+  let G := rayBasisCoordinates g.rays[e.rays f.first] g.rays[e.rays f.second]
+    ((e.det_eq f.first f.second).trans f.det_first_second)
+  apply G.injective
+  change G (G.symm (rayBasisCoordinates f.rays[f.first] f.rays[f.second] f.det_first_second f.rays[i])) = _
+  rw [G.apply_symm_apply]
+  simp only [G, rayBasisCoordinates_apply, e.det_eq]
 
-private theorem matrix_mul_basis {f g : Fan} (e : FrameChange f g) :
-    e.matrix * rayBasis f.rays[f.first] f.rays[f.second] =
-      rayBasis g.rays[e.rays f.first] g.rays[e.rays f.second] := by
-  rw [matrix, Matrix.mul_assoc, Matrix.adjugate_mul, rayBasis_det, f.det_first_second, one_smul, mul_one]
+theorem rayEquiv_det (x y : ℤ × ℤ) :
+    rayDet (e.rayEquiv x) (e.rayEquiv y) = rayDet x y := by
+  let G := rayBasisCoordinates g.rays[e.rays f.first] g.rays[e.rays f.second]
+    ((e.det_eq f.first f.second).trans f.det_first_second)
+  rw [← rayBasisCoordinates_preserves_det _ _ _ (e.rayEquiv x) (e.rayEquiv y)]
+  change rayDet (G (e.rayEquiv x)) (G (e.rayEquiv y)) = _
+  let F := rayBasisCoordinates f.rays[f.first] f.rays[f.second] f.det_first_second
+  change rayDet (G (G.symm (F x))) (G (G.symm (F y))) = _
+  rw [G.apply_symm_apply, G.apply_symm_apply, rayBasisCoordinates_preserves_det]
 
-private theorem matrix_basis_apply {f g : Fan} (e : FrameChange f g) :
-    frameRay e.matrix f.rays[f.first] = g.rays[e.rays f.first] ∧
-      frameRay e.matrix f.rays[f.second] = g.rays[e.rays f.second] := by
-  let left := f.rays[f.first]
-  let right := f.rays[f.second]
-  let qleft := g.rays[e.rays f.first]
-  let qright := g.rays[e.rays f.second]
-  have col (j : Fin 2) : (fun i => (e.matrix * rayBasis left right) i j) =
-      fun i => rayBasis qleft qright i j :=
-    congrArg (fun A i => A i j) e.matrix_mul_basis
-  constructor
-  · apply Prod.ext
-    · exact congrFun (col 0) 0
-    · exact congrFun (col 0) 1
-  · apply Prod.ext
-    · exact congrFun (col 1) 0
-    · exact congrFun (col 1) 1
+/-- Write the exponent equivalence as an integer matrix for replay. -/
+def matrix : Matrix (Fin 2) (Fin 2) ℤ :=
+  let v := e.rayEquiv (1, 0)
+  let w := e.rayEquiv (0, 1)
+  !![v.1, w.1; v.2, w.2]
+
+theorem frameRay_matrix (v : ℤ × ℤ) :
+    frameRay e.matrix v = e.rayEquiv v := by
+  have split : v.1 • ((1, 0) : ℤ × ℤ) + v.2 • ((0, 1) : ℤ × ℤ) = v := by
+    ext <;> simp
+  calc
+    _ = v.1 • e.rayEquiv (1, 0) + v.2 • e.rayEquiv (0, 1) := by
+      ext <;> simp [frameRay, matrix, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
+    _ = e.rayEquiv v := by rw [← map_smul, ← map_smul, ← map_add, split]
+
+theorem matrix_det : e.matrix.det = 1 := by
+  have preserved := e.rayEquiv_det (1, 0) (0, 1)
+  rw [← e.frameRay_matrix, ← e.frameRay_matrix, frameRay_det] at preserved
+  have unit : rayDet (1, 0) (0, 1) = 1 := by decide
+  simpa only [unit, mul_one] using preserved
 
 /-- The recovered matrix maps each marked ray to its corresponding ray. -/
-theorem matrix_ray {f g : Fan} (e : FrameChange f g) (i : Fin f.rays.size) :
-    frameRay e.matrix f.rays[i] = g.rays[e.rays i] := by
-  let a := rayDet f.rays[i] f.rays[f.second]
-  let b := rayDet f.rays[f.first] f.rays[i]
-  have src : a • f.rays[f.first] + b • f.rays[f.second] = f.rays[i] :=
-    determinant_coordinates _ _ _ f.det_first_second
-  have dst : a • g.rays[e.rays f.first] + b • g.rays[e.rays f.second] = g.rays[e.rays i] := by
-    have h := determinant_coordinates g.rays[e.rays f.first] g.rays[e.rays f.second] g.rays[e.rays i]
-      ((e.det_eq _ _).trans f.det_first_second)
-    simpa only [e.det_eq] using h
-  obtain ⟨first, second⟩ := e.matrix_basis_apply
-  rw [← src, ← dst, ← first, ← second]
-  unfold frameRay
-  have sumVec (u v : ℤ × ℤ) :
-      ![(a • u + b • v).1, (a • u + b • v).2] =
-        a • (![u.1, u.2] : Fin 2 → ℤ) + b • ![v.1, v.2] := by
-    ext j
-    fin_cases j <;> rfl
-  rw [sumVec, Matrix.mulVec_add, Matrix.mulVec_smul, Matrix.mulVec_smul]
-  rfl
+theorem matrix_ray (i : Fin f.rays.size) : frameRay e.matrix f.rays[i] = g.rays[e.rays i] :=
+  (e.frameRay_matrix _).trans (e.rayEquiv_ray i)
+
+end
 
 theorem rays_cast {f g f' g' : Fan} (e : Fan.FrameChange f g) (hf : f' = f) (hg : g = g')
     (u : Fin f'.rays.size) :

@@ -150,12 +150,12 @@ private theorem PresentationShape.boundarySpan_pair_chargeRepresentative (p : Pr
   simp only [map_sum, LinearMap.sum_apply, map_smul, LinearMap.smul_apply,
     p.orthogonalChargeRepresentative_boundaryClass, smul_zero, Finset.sum_const_zero]
 
-private theorem CoordinateData.chargeKernelEquiv_embedding (data : CoordinateData)
-    (x : (chargeMap data.shape.charge).ker) :
-    data.contracted.embedding (data.chargeKernelEquiv x).val =
-      data.shape.orthogonalChargeRepresentative x.val := by
-  let p := data.shape
-  let C := data.contracted
+private theorem Boundary.Coordinates.chargeKernelEquiv_embedding {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
+    (x : (chargeMap p.charge).ker) :
+    data.embedding ((Boundary.Coordinates.chargeKernelEquiv checked) x).val =
+      p.orthogonalChargeRepresentative x.val := by
+  let C := data
   let Y := p.orthogonalChargeRepresentative x.val
   let B := (p.fan.gram p.labels.size).toBilin'
   have stays : C.embedding (C.projection Y) = Y := by
@@ -166,7 +166,7 @@ private theorem CoordinateData.chargeKernelEquiv_embedding (data : CoordinateDat
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
     have hmem : b.2 ∈ p.boundarySpan := by
       apply p.insertedBoundarySpan_le
-      exact data.exceptionalSpan_eq ▸ C.mem_exceptionalSpan hb
+      exact (Boundary.Coordinates.exceptionalSpan_eq checked) ▸ C.mem_exceptionalSpan hb
     have hpair : B Y b.2 = 0 := by
       rw [(Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)).eq]
       exact p.boundarySpan_pair_chargeRepresentative x b.2 hmem
@@ -175,19 +175,19 @@ private theorem CoordinateData.chargeKernelEquiv_embedding (data : CoordinateDat
   have orth : C.projection Y ∈ C.gram.toBilin'.orthogonal data.boundarySpan := by
     apply C.gram.toBilin'.mem_orthogonal_iff.mpr
     intro b hb
-    rw [← data.boundarySpan_map_projection] at hb
+    rw [← Boundary.Coordinates.boundarySpan_map_projection checked] at hb
     obtain ⟨z, hz, rfl⟩ := hb
     rw [← C.projection_pairing, stays]
     exact p.boundarySpan_pair_chargeRepresentative x z hz
   let y : C.gram.toBilin'.orthogonal data.boundarySpan := ⟨C.projection Y, orth⟩
-  have back : data.chargeKernelEquiv.symm y = x := by
+  have back : (Boundary.Coordinates.chargeKernelEquiv checked).symm y = x := by
     apply Subtype.ext
     funext i
-    rw [data.chargeKernelEquiv_symm_apply]
+    rw [Boundary.Coordinates.chargeKernelEquiv_symm_apply checked]
     change B (C.embedding (C.projection Y)) (p.exceptional i) = _
     rw [stays]
     exact p.orthogonalChargeRepresentative_pair_exceptional x.val i
-  have h : data.chargeKernelEquiv x = y := by
+  have h : (Boundary.Coordinates.chargeKernelEquiv checked) x = y := by
     rw [← back, LinearEquiv.apply_symm_apply]
   rw [h]
   exact stays
@@ -241,27 +241,29 @@ private theorem PresentationShape.sum_ordered_charge_pairs (p : PresentationShap
 /-- The intersection square of a charge-kernel vector is the sum over pairs
 of labels in positive cyclic ray order, minus the sum of the coefficient squares.
 Pairs supported on the same ray contribute zero. -/
-theorem CoordinateData.chargeKernelEquiv_square (data : CoordinateData)
-    (x : (chargeMap data.shape.charge).ker) :
-    let y := (data.chargeKernelEquiv x).val
-    data.contracted.gram.toBilin' y y =
-      (∑ j, ∑ i with data.shape.labels[i] < data.shape.labels[j],
-        x.val i * x.val j * rayDet (data.shape.charge i) (data.shape.charge j)) - ∑ i, x.val i ^ 2 := by
+theorem Boundary.Coordinates.chargeKernelEquiv_square {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
+    (x : (chargeMap p.charge).ker) :
+    let y := ((Boundary.Coordinates.chargeKernelEquiv checked) x).val
+    data.gram.toBilin' y y =
+      (∑ j, ∑ i with p.labels[i] < p.labels[j],
+        x.val i * x.val j * rayDet (p.charge i) (p.charge j)) - ∑ i, x.val i ^ 2 := by
   dsimp only
-  rw [← data.contracted.pairing, data.chargeKernelEquiv_embedding]
+  rw [← data.pairing, Boundary.Coordinates.chargeKernelEquiv_embedding checked]
   unfold PresentationShape.orthogonalChargeRepresentative
-  rw [data.shape.fan.beta_square _ (data.shape.coefficientsAtRay x.val)
-    ((data.shape.sum_coefficientsAtRay x.val).trans x.property), data.shape.sum_ordered_charge_pairs]
+  rw [p.fan.beta_square _ (p.coefficientsAtRay x.val)
+    ((p.sum_coefficientsAtRay x.val).trans x.property), p.sum_ordered_charge_pairs]
 
 /-- A common divisor of the charge minors gives the negative sum of squares
 as the intersection norm modulo that divisor. -/
-theorem CoordinateData.chargeKernelEquiv_square_mod (data : CoordinateData)
-    (x : (chargeMap data.shape.charge).ker) (d : ℤ)
-    (divides : ∀ i j, d ∣ rayDet (data.shape.charge i) (data.shape.charge j)) :
-    let y := (data.chargeKernelEquiv x).val
-    Int.ModEq d (- ∑ i, x.val i ^ 2) (data.contracted.gram.toBilin' y y) := by
+theorem Boundary.Coordinates.chargeKernelEquiv_square_mod {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
+    (x : (chargeMap p.charge).ker) (modulus : ℤ)
+    (divides : ∀ i j, modulus ∣ rayDet (p.charge i) (p.charge j)) :
+    let y := ((Boundary.Coordinates.chargeKernelEquiv checked) x).val
+    Int.ModEq modulus (- ∑ i, x.val i ^ 2) (data.gram.toBilin' y y) := by
   dsimp only
-  rw [data.chargeKernelEquiv_square, Int.modEq_iff_dvd]
+  rw [Boundary.Coordinates.chargeKernelEquiv_square checked, Int.modEq_iff_dvd]
   simp only [sub_neg_eq_add, sub_add_cancel]
   exact Finset.dvd_sum fun j _ => Finset.dvd_sum fun i _ => (divides i j).mul_left _
 

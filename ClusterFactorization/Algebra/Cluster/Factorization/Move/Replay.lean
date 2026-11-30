@@ -42,8 +42,9 @@ def Move.starAt (shape : PresentationShape) (edge : Fin shape.cycle.vertices.len
 
 /-- An error in interpreting a move or in composing the checked results. -/
 inductive MoveError
-  | invalidStart (error : RawPresentation.ShapeError)
+  | invalidStart (error : Boundary.PresentationError)
   | invalidIsometry (error : InputError)
+  | invalidStructure (error : StructuralInput.Error)
   | absentEdge
   | absentRay
   | absentLabel
@@ -93,6 +94,151 @@ def Move.interpret (data : CoordinateData) (move : Move) : Except MoveError Vali
     else
       throw .badShift
   | .reorderHistory steps => (p.reorderHistory steps).mapError .historyOrder
+
+/-- Execute a basic operation in the canonical specified coordinates of a general presentation. -/
+def Move.interpretStructural (source : Boundary.ValidatedPresentation) (move : Move) :
+    Except MoveError {step : StructuralInput // step.source = source} :=
+  let p := source.shape
+  let identity : BoundaryMarking p.n := ⟨.preserving, ⟨0, p.history.base_pos⟩⟩
+  match move with
+  | .star tail head => do
+    let some edge := findStarEdge p tail head | throw .absentEdge
+    let step := PresentationShape.starStructuralStep source edge
+    return ⟨step.input, step.source_eq⟩
+  | .unstar ray => do
+    let some i := (List.finRange p.fan.rays.size).find? (fun j => p.fan.rays[j] == ray)
+      | throw .absentRay
+    let result ← (p.unstarSubdivide i).mapError .unstar
+    let step ← (StructuralInput.validateAuxiliaryMove source result.shape result.n_eq identity
+      result.inclusion).mapError .invalidStructure
+    return ⟨step.val, step.property.1⟩
+  | .mutate label => do
+    if h : label < p.labels.size then
+      let result ← (p.mutate ⟨label, h⟩).mapError .mutation
+      let step := result.auxiliaryPullback.structuralStep (source := source)
+      return ⟨step.input, step.source_eq⟩
+    else
+      throw .absentLabel
+  | .reframe matrix => (PresentationShape.reframeStructural source matrix).mapError .equivalence
+  | .relabel order => (PresentationShape.relabelStructural source order).mapError .equivalence
+  | .reverseOrientation => (PresentationShape.reverseOrientationStructural source).mapError .equivalence
+  | .rotateBoundary shift =>
+    if h : shift < p.n then
+      (PresentationShape.rotateBoundaryStructural source ⟨shift, h⟩).mapError .equivalence
+    else .error .badShift
+  | .rotateRays shift =>
+    if h : shift < p.fan.rays.size then
+      .ok (PresentationShape.rotateRaysStructural source ⟨shift, h⟩)
+    else .error .badShift
+  | .reorderHistory steps => (PresentationShape.reorderHistoryStructural source steps).mapError .historyOrder
+
+theorem Move.interpretStructural_reverseOrientation (start : Boundary.ValidatedPresentation) :
+    Move.reverseOrientation.interpretStructural start =
+      (PresentationShape.reverseOrientationStructural start).mapError MoveError.equivalence := by
+  unfold Move.interpretStructural
+  rfl
+
+theorem Move.interpretStructural_rotateBoundary (start : Boundary.ValidatedPresentation)
+    (shift : Fin start.shape.n) :
+    (Move.rotateBoundary shift.val).interpretStructural start =
+      (PresentationShape.rotateBoundaryStructural start shift).mapError MoveError.equivalence := by
+  unfold Move.interpretStructural
+  dsimp only
+  rw [dite_eq_left shift.isLt]
+
+theorem Move.interpretStructural_mutate (source : Boundary.ValidatedPresentation)
+    {k : Fin source.shape.labels.size} {r : PresentationShape.MutationResult source.shape k}
+    (computed : source.shape.mutate k = .ok r) :
+    let step := r.auxiliaryPullback.structuralStep (source := source)
+    (Move.mutate k.val).interpretStructural source = .ok ⟨step.input, step.source_eq⟩ := by
+  dsimp only [Move.interpretStructural]
+  simp only [dite_eq_left k.isLt, computed, Except.mapError, bind, Except.bind, pure, Except.pure]
+
+theorem Move.interpretStructural_relabel (source : Boundary.ValidatedPresentation)
+    (σ : Equiv.Perm (Fin source.shape.labels.size)) :
+    let step := PresentationShape.relabelStructuralStep source σ
+    (Move.relabel (Array.ofFn fun i => (σ i).val)).interpretStructural source =
+      .ok ⟨step.input, step.source_eq⟩ := by
+  have seen := PresentationShape.relabelStructural_eq source σ
+  change (PresentationShape.relabelStructural source _).mapError MoveError.equivalence = _
+  rw [seen]
+  rfl
+
+theorem Move.interpretStructural_reorderHistory (source : Boundary.ValidatedPresentation) (steps : Array ℕ) :
+    (Move.reorderHistory steps).interpretStructural source =
+      (PresentationShape.reorderHistoryStructural source steps).mapError MoveError.historyOrder := by
+  unfold Move.interpretStructural
+  rfl
+
+/-- Independently replay the finite word at arbitrary rank, composing the checked pullbacks. -/
+def replayStructural (source : Boundary.ValidatedPresentation) :
+    List Move → Except MoveError {step : StructuralInput // step.source = source}
+  | [] => .ok ⟨StructuralInput.refl source, rfl⟩
+  | m :: rest => do
+    let first ← m.interpretStructural source
+    let tail ← replayStructural first.val.target rest
+    let result := first.val.comp tail.val tail.property
+    return ⟨result, first.property⟩
+
+@[simp] theorem replayStructural_nil (source : Boundary.ValidatedPresentation) :
+    replayStructural source [] = .ok ⟨StructuralInput.refl source, rfl⟩ := by
+  unfold replayStructural
+  rfl
+
+/-- Replaying one move returns the structural certificate of that move. -/
+theorem replayStructural_single {source : Boundary.ValidatedPresentation} {move : Move}
+    {step : {a : StructuralInput // a.source = source}} (checked : move.interpretStructural source = .ok step) :
+    replayStructural source [move] = .ok step := by
+  simp only [replayStructural, checked, bind, Except.bind, pure, Except.pure]
+  exact congrArg Except.ok (Subtype.ext step.val.comp_refl)
+
+/-- Compose independently replayed words with their exact pullbacks and markings. -/
+theorem replayStructural_append {source : Boundary.ValidatedPresentation} {words tail : List Move}
+    {first : {a : StructuralInput // a.source = source}}
+    {last : {a : StructuralInput // a.source = first.val.target}}
+    (preceding : replayStructural source words = .ok first)
+    (suffix : replayStructural first.val.target tail = .ok last) :
+    replayStructural source (words ++ tail) = .ok ⟨first.val.comp last.val last.property, first.property⟩ := by
+  induction words generalizing source with
+  | nil =>
+    change Except.ok ⟨StructuralInput.refl source, rfl⟩ = .ok first at preceding
+    cases preceding
+    change replayStructural source tail = .ok last at suffix
+    rw [List.nil_append, suffix]
+    apply congrArg Except.ok
+    apply Subtype.ext
+    have leftIdentity (a : StructuralInput) (p : Boundary.ValidatedPresentation) (h : a.source = p) :
+        (StructuralInput.refl p).comp a h = a := by
+      subst p
+      exact a.refl_comp
+    exact (leftIdentity _ _ last.property).symm
+  | cons move rest ih =>
+    cases checked : move.interpretStructural source with
+    | error err =>
+      simp only [replayStructural, checked, bind, Except.bind] at preceding
+      cases preceding
+    | ok step =>
+      cases remaining : replayStructural step.val.target rest with
+      | error err =>
+        simp only [replayStructural, checked, remaining, bind, Except.bind] at preceding
+        cases preceding
+      | ok next =>
+        simp only [replayStructural, checked, remaining, bind, Except.bind, pure, Except.pure] at preceding
+        cases preceding
+        have continuation := ih remaining suffix
+        simp only [List.cons_append, replayStructural, checked, continuation, bind, Except.bind, pure, Except.pure]
+        apply congrArg Except.ok
+        apply Subtype.ext
+        exact (step.val.comp_assoc next.val last.val next.property last.property).symm
+
+/-- Validate the starting presentation and independently replay a finite word. -/
+def replay (start : RawPresentation) (word : List Move) : Except MoveError StructuralInput := do
+  let source ← start.validate.mapError .invalidStart
+  return (← replayStructural source word).val
+
+/-- The replay recovers the submitted presentation, full matrix and signed marking. -/
+def StructuralInput.Realizes (input : StructuralInput) (word : List Move) : Prop :=
+  ∃ result, replayStructural input.source word = .ok result ∧ result.val.toRaw = input.toRaw
 
 /-- Replay the certified change of boundary insertion order. -/
 theorem Move.interpret_reorderHistory (source : CoordinateData) {steps : Array ℕ} {out : ValidInput}
@@ -145,10 +291,8 @@ theorem Move.interpret_rotateBoundary_inverse {data : CoordinateData} (shift : F
     simp only [interpret, dite_eq_left undo.isLt, rotated, Except.mapError]
   simpa only [value] using undoReplay
 
-/-- The ray-vector encoding of a checked edge replays the certified star at that edge. -/
-@[simp] theorem Move.interpret_starAt (data : CoordinateData) (edge : Fin data.shape.cycle.vertices.length) :
-    (Move.starAt data.shape edge).interpret data = .ok (PresentationShape.starStep data edge).input := by
-  let p := data.shape
+private theorem findStarEdge_at (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    findStarEdge p p.fan.rays[p.rayOfVertex edge] p.fan.rays[p.rayOfVertex (finRotate _ edge)] = some edge := by
   let matchesEdge (i : Fin p.cycle.vertices.length) :=
     p.fan.rays[p.rayOfVertex i] == p.fan.rays[p.rayOfVertex edge] &&
       p.fan.rays[p.rayOfVertex (finRotate _ i)] == p.fan.rays[p.rayOfVertex (finRotate _ edge)]
@@ -163,22 +307,32 @@ theorem Move.interpret_rotateBoundary_inverse {data : CoordinateData} (shift : F
       rw [atEdge] at hnot
       contradiction
     | some i => exact congrArg some (unique i (List.find?_some h))
-  simp only [starAt, interpret, findStarEdge]
-  dsimp only [matchesEdge, p] at found
-  rw [found]
+  exact found
+
+/-- The ray-vector encoding of a checked edge replays the certified star at that edge. -/
+@[simp] theorem Move.interpret_starAt (data : CoordinateData) (edge : Fin data.shape.cycle.vertices.length) :
+    (Move.starAt data.shape edge).interpret data = .ok (PresentationShape.starStep data edge).input := by
+  simp only [starAt, interpret, findStarEdge_at]
+  rfl
+
+/-- The general replay of an edge uses its canonical contraction certificate. -/
+theorem Move.interpretStructural_starAt (source : Boundary.ValidatedPresentation)
+    (edge : Fin source.shape.cycle.vertices.length) :
+    (Move.starAt source.shape edge).interpretStructural source =
+      .ok ⟨(PresentationShape.starStructuralStep source edge).input,
+        (PresentationShape.starStructuralStep source edge).source_eq⟩ := by
+  simp only [starAt, interpretStructural, findStarEdge_at]
   rfl
 
 /-- The ray added at a checked edge is the one removed by its inverse move. -/
 def Move.unstarAt (shape : PresentationShape) (edge : Fin shape.cycle.vertices.length) : Move :=
   .unstar (shape.fan.rays[shape.rayOfVertex edge] + shape.fan.rays[shape.rayOfVertex (finRotate _ edge)])
 
-/-- The ordinary inverse move replays the exact inverse of the certified forward star,
-including its endpoint and minimal lattice action. -/
-theorem Move.interpret_unstarAt (data : CoordinateData) (edge : Fin data.shape.cycle.vertices.length) :
-    let forward := (PresentationShape.starStep data edge).input
-    (Move.unstarAt data.shape edge).interpret forward.target = .ok forward.symm := by
-  let p := data.shape
-  let step := PresentationShape.starStep data edge
+private theorem findInsertedRay (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    let q := p.starSubdivide edge
+    let ray := p.fan.rays[p.rayOfVertex edge] + p.fan.rays[p.rayOfVertex (finRotate _ edge)]
+    (List.finRange q.fan.rays.size).find? (fun i => q.fan.rays[i] == ray) =
+      some (p.fan.starSubdivideInserted (p.rayOfVertex edge)) := by
   let f := p.fan
   let v := p.rayOfVertex edge
   let q := p.starSubdivide edge
@@ -187,14 +341,25 @@ theorem Move.interpret_unstarAt (data : CoordinateData) (edge : Fin data.shape.c
   have ray_eq : q.fan.rays[j] = ray := by
     exact (f.starSubdivide_get_inserted v).trans
       (congrArg (fun i : Fin f.rays.size => f.rays[v] + f.rays[i]) (p.rayOfVertex_succ edge).symm)
-  have found : (List.finRange q.fan.rays.size).find? (fun i => q.fan.rays[i] == ray) = some j := by
-    have search : ((List.finRange q.fan.rays.size).find? (fun i => q.fan.rays[i] == ray)).isSome :=
-      List.find?_isSome.mpr ⟨j, List.mem_finRange j, beq_iff_eq.mpr ray_eq⟩
-    obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp search
-    have matchesRay : (q.fan.rays[i] == ray) = true :=
-      List.find?_some (p := fun k : Fin q.fan.rays.size => q.fan.rays[k] == ray) (a := i) hi
-    have ident : i = j := q.fan.ray_index_injective ((eq_of_beq matchesRay).trans ray_eq.symm)
-    exact hi.trans (congrArg some ident)
+  have search : ((List.finRange q.fan.rays.size).find? (fun i => q.fan.rays[i] == ray)).isSome :=
+    List.find?_isSome.mpr ⟨j, List.mem_finRange j, beq_iff_eq.mpr ray_eq⟩
+  obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp search
+  have matchesRay : (q.fan.rays[i] == ray) = true :=
+    List.find?_some (p := fun k : Fin q.fan.rays.size => q.fan.rays[k] == ray) (a := i) hi
+  have ident : i = j := q.fan.ray_index_injective ((eq_of_beq matchesRay).trans ray_eq.symm)
+  exact hi.trans (congrArg some ident)
+
+/-- The ordinary inverse move replays the exact inverse of the certified forward star,
+including its endpoint and minimal lattice action. -/
+theorem Move.interpret_unstarAt (data : CoordinateData) (edge : Fin data.shape.cycle.vertices.length) :
+    let forward := (PresentationShape.starStep data edge).input
+    (Move.unstarAt data.shape edge).interpret forward.target = .ok forward.symm := by
+  let p := data.shape
+  let step := PresentationShape.starStep data edge
+  let q := p.starSubdivide edge
+  let j : Fin q.fan.rays.size := p.fan.starSubdivideInserted (p.rayOfVertex edge)
+  let ray := p.fan.rays[p.rayOfVertex edge] + p.fan.rays[p.rayOfVertex (finRotate _ edge)]
+  have found := findInsertedRay p edge
   obtain ⟨r, decoded, restores⟩ := p.unstarSubdivide_starSubdivide edge
   have validated := r.validatePullback_of_star data edge restores
   change interpretUnstar step.input.target.shape ray = .ok step.input.symm
@@ -208,6 +373,34 @@ theorem Move.interpret_unstarAt (data : CoordinateData) (edge : Fin data.shape.c
   change r.validatePullback.mapError MoveError.invalidIsometry = _
   rw [validated]
   rfl
+
+/-- General replay of the inverse star restores the preceding structural certificate. -/
+theorem Move.interpretStructural_unstarAt (source : Boundary.ValidatedPresentation)
+    (edge : Fin source.shape.cycle.vertices.length) :
+    let step := PresentationShape.starStructuralStep source edge
+    (Move.unstarAt source.shape edge).interpretStructural step.input.target = .ok ⟨step.input.symm, rfl⟩ := by
+  let p := source.shape
+  let step := PresentationShape.starStructuralStep source edge
+  let forward := step.input
+  let ray := p.fan.rays[p.rayOfVertex edge] + p.fan.rays[p.rayOfVertex (finRotate _ edge)]
+  have execute (q : PresentationShape) (shape : forward.target.shape = q) (j : Fin q.fan.rays.size)
+      (found : (List.finRange q.fan.rays.size).find? (fun i => q.fan.rays[i] == ray) = some j)
+      (r : PresentationShape.UnstarResult q j) (decoded : q.unstarSubdivide j = .ok r)
+      (target : forward.symm.target.shape = r.shape)
+      (checked : StructuralInput.validateAuxiliaryMove forward.target r.shape
+        (r.n_eq.trans (congrArg PresentationShape.n shape.symm))
+        ⟨.preserving, ⟨0, forward.target.shape.history.base_pos⟩⟩
+        (Eq.ndrec (motive := fun q => r.shape.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates)
+          r.inclusion shape.symm) = .ok ⟨forward.symm, rfl, target⟩) :
+      (Move.unstar ray).interpretStructural forward.target = .ok ⟨forward.symm, rfl⟩ := by
+    subst q
+    dsimp only [Move.interpretStructural]
+    rw [found]
+    simp only [decoded, checked, Except.mapError, bind, Except.bind, pure, Except.pure]
+  obtain ⟨r, decoded, restores⟩ := p.unstarSubdivide_starSubdivide edge
+  exact execute (p.starSubdivide edge) step.target_shape _ (findInsertedRay p edge) r decoded
+    ((congrArg Boundary.ValidatedPresentation.shape step.source_eq).trans restores.symm)
+    (step.validateInverse r restores)
 
 private theorem Move.interpret_star_of_ok {data : CoordinateData} {tail head : ℤ × ℤ}
     {action : ValidInput} (star : (Move.star tail head).interpret data = .ok action) :
@@ -545,6 +738,85 @@ theorem replayChecked_inverseStars {start : CoordinateData} {word undo : List Mo
   obtain ⟨inverses, h, rfl⟩ := Option.map_eq_some_iff.mp inverted
   exact replayChecked_inverseStars_aux h replayed
 
+private theorem Move.interpretStructural_undoStar {start : Boundary.ValidatedPresentation}
+    {move undo : Move} {step : {a : StructuralInput // a.source = start}}
+    (inverse : move.inverseStar? = some undo) (checked : move.interpretStructural start = .ok step) :
+    undo.interpretStructural step.val.target = .ok ⟨step.val.symm, rfl⟩ := by
+  cases move <;> try (solve | cases inverse)
+  case star tail head =>
+    have undo_eq : Move.unstar (tail + head) = undo := Option.some.inj inverse
+    cases found : findStarEdge start.shape tail head with
+    | none =>
+      simp only [Move.interpretStructural, found] at checked
+      cases checked
+    | some edge =>
+      simp only [Move.interpretStructural, found, pure, Except.pure] at checked
+      have identified := Except.ok.inj checked
+      subst step
+      have endpoints := List.find?_some (l := List.finRange start.shape.cycle.vertices.length)
+        (p := fun i => start.shape.fan.rays[start.shape.rayOfVertex i] == tail &&
+          start.shape.fan.rays[start.shape.rayOfVertex (finRotate _ i)] == head) found
+      obtain ⟨left, right⟩ := Bool.and_eq_true_iff.mp endpoints
+      have same : Move.unstarAt start.shape edge = undo :=
+        (congrArg Move.unstar (congrArg₂ (· + ·) (eq_of_beq left) (eq_of_beq right))).trans undo_eq
+      rw [← same]
+      exact Move.interpretStructural_unstarAt start edge
+
+private theorem replayStructural_inverseStars_aux {start : Boundary.ValidatedPresentation} {word inverses : List Move}
+    {action : {a : StructuralInput // a.source = start}} (mapped : word.mapM Move.inverseStar? = some inverses)
+    (replayed : replayStructural start word = .ok action) :
+    replayStructural action.val.target inverses.reverse = .ok ⟨action.val.symm, rfl⟩ := by
+  induction word generalizing start inverses action with
+  | nil =>
+    have eq : ([] : List Move) = inverses := Option.some.inj mapped
+    subst inverses
+    have result : (⟨StructuralInput.refl start, rfl⟩ : {a : StructuralInput // a.source = start}) = action :=
+      Except.ok.inj ((replayStructural_nil start).symm.trans replayed)
+    subst action
+    simp only [List.reverse_nil, replayStructural_nil, StructuralInput.symm_refl]
+    rfl
+  | cons head tail ih =>
+    have hm : (head.inverseStar?).bind
+        (fun undo => (tail.mapM Move.inverseStar?).map (List.cons undo)) = some inverses := by
+      simpa only [List.mapM_cons, bind_pure_comp, Option.bind_eq_bind, Option.map_eq_map] using mapped
+    obtain ⟨undo, hu, hm⟩ := Option.bind_eq_some_iff.mp hm
+    obtain ⟨rest, hr, rfl⟩ := Option.map_eq_some_iff.mp hm
+    cases first : head.interpretStructural start with
+    | error err =>
+      simp only [replayStructural, first, bind, Except.bind] at replayed
+      cases replayed
+    | ok left =>
+      cases last : replayStructural left.val.target tail with
+      | error err =>
+        simp only [replayStructural, first, last, bind, Except.bind] at replayed
+        cases replayed
+      | ok right =>
+        simp only [replayStructural, first, last, bind, Except.bind, pure, Except.pure] at replayed
+        have identified := Except.ok.inj replayed
+        subst action
+        let a := left.val
+        let b := right.val
+        have undoRest := ih hr last
+        have undoHead := replayStructural_single (Move.interpretStructural_undoStar hu first)
+        have adjacent : a.symm.source = b.symm.target := right.property.symm
+        have undoHead' : replayStructural b.symm.target [undo] = .ok ⟨a.symm, adjacent⟩ := by
+          have transport (p : Boundary.ValidatedPresentation) (h : a.symm.source = p) :
+              replayStructural p [undo] = .ok ⟨a.symm, h⟩ := by
+            subst p
+            exact undoHead
+          exact transport _ adjacent
+        have undoBoth := replayStructural_append undoRest undoHead'
+        rw [List.reverse_cons]
+        exact undoBoth.trans (congrArg Except.ok (Subtype.ext (a.symm_comp b right.property).symm))
+
+/-- Inverse subdivisions replay to the exact inverse structural action at arbitrary rank. -/
+theorem replayStructural_inverseStars {start : Boundary.ValidatedPresentation} {word undo : List Move}
+    {action : {a : StructuralInput // a.source = start}}
+    (inverted : Move.inverseStars word = some undo) (replayed : replayStructural start word = .ok action) :
+    replayStructural action.val.target undo = .ok ⟨action.val.symm, rfl⟩ := by
+  obtain ⟨inverses, found, rfl⟩ := Option.map_eq_some_iff.mp inverted
+  exact replayStructural_inverseStars_aux found replayed
+
 /-- An accumulated certified action extended by replaying another word from its current target. -/
 def ReplayExtends (first : ValidInput) (word : List Move) (next : ValidInput) : Prop :=
   ∃ (suffix : ValidInput) (replayed : replayChecked first.target word = .ok suffix),
@@ -685,6 +957,57 @@ private theorem frameWord_pullback (p q : PresentationShape) {f : Fan} (e : Fan.
     lattice_cast_trans]
   exact (transport identify (p.inFrame_trans c d ▸ x)).trans (p.inFramePullback_trans c d x)
 
+/-- The frame replay certificate records the auxiliary action and its admissibility. -/
+structure StructuralFrameReplay (source : Boundary.ValidatedPresentation) {f : Fan}
+    (e : Fan.FrameChange f source.shape.fan) where
+  step : StructuralInput.AuxiliaryRestriction source (source.shape.inFrame e) (source.shape.inFramePullback e)
+    ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
+  replayed : replayStructural source (Move.frameWord e) = .ok ⟨step.input, step.source_eq⟩
+  admissible : step.input.Admissible
+
+/-- Replay the frame word and certify its full auxiliary action. -/
+def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
+    (e : Fan.FrameChange f source.shape.fan) : StructuralFrameReplay source e := by
+  let p := source.shape
+  let shift := e.rays f.first
+  let c := p.fan.rotateRaysFrame shift
+  let first := PresentationShape.frameStructuralStep source c
+  let rotated := first.input.target
+  let q := rotated.shape
+  have fan : q.fan = p.fan.rotateRays shift := congrArg PresentationShape.fan first.target_shape
+  have rays : f.rays = q.fan.rays.map (Fan.frameRay e.symm.matrix) := by
+    rw [fan]
+    exact e.rotated_map_eq.symm
+  let d := q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays
+  let second := PresentationShape.frameStructuralStep rotated d
+  have r₁ : (Move.rotateRays shift.val).interpretStructural source = .ok ⟨first.input, first.source_eq⟩ := by
+    dsimp only [Move.interpretStructural]
+    rw [dite_eq_left shift.isLt]
+    rfl
+  have r₂ : (Move.reframe e.symm.matrix).interpretStructural rotated = .ok ⟨second.input, second.source_eq⟩ := by
+    change (PresentationShape.reframeStructural rotated e.symm.matrix).mapError MoveError.equivalence = _
+    rw [PresentationShape.reframeStructural_eq rotated f _ e.symm.matrix_det rays]
+    rfl
+  have checked := replayStructural_append (replayStructural_single r₁) (replayStructural_single r₂)
+  let assembled := first.comp second
+  let endpoint := frameWord_target p q e first.target_shape rays
+  let step := assembled.transportTarget endpoint (fun x => by
+    have transported {a b : PresentationShape} (same : a = b) (z : a.LatticeCoordinates) :
+        (LinearEquiv.cast (R := ℤ) (M := fun a : PresentationShape => a.LatticeCoordinates) same) z =
+          (same ▸ z : b.LatticeCoordinates) := by
+      subst b
+      rfl
+    exact (frameWord_pullback p q e first.target_shape rays x).trans
+      (congrArg (p.inFramePullback c) (transported first.target_shape (q.inFramePullback d x)).symm))
+  have input : step.input = first.input.comp second.input second.source_eq := by
+    simp only [step, assembled, StructuralInput.AuxiliaryRestriction.transportTarget_input,
+      StructuralInput.AuxiliaryRestriction.comp_input]
+  refine ⟨step, ?_, ?_⟩
+  · exact checked.trans (congrArg Except.ok (Subtype.ext input.symm))
+  · rw [input]
+    exact StructuralInput.Admissible.comp second.source_eq (PresentationShape.frameStructuralStep_admissible source c)
+      (PresentationShape.frameStructuralStep_admissible rotated d)
+
 private theorem contracted_cast_trans {p q r : PresentationShape} (h₁ : p = q) (h₂ : q = r)
     (C : Boundary.Coordinates p 10) :
     (h₁.trans h₂ ▸ C : Boundary.Coordinates r 10) =
@@ -779,7 +1102,7 @@ def FrameReplay.inverse {source : CoordinateData} {f : Fan} {e : Fan.FrameChange
       rw [show inverse.marking = _ from left, right]
       exact BoundaryMarking.heq_of_fields (congrArg (fun x : CoordinateData => x.shape.n) sameSource) rfl rfl
     · apply Matrix.toLin'.injective
-      rw [← inverse.pullback_eq, ← a.symm.pullback_eq, ValidInput.symm_pullbackEquiv]
+      rw [← inverse.pullbackEquiv_toLinearMap, ← a.symm.pullbackEquiv_toLinearMap, ValidInput.symm_pullbackEquiv]
       apply LinearMap.ext
       intro x
       change inverse.pullbackEquiv x = a.pullbackEquiv.symm x
@@ -799,49 +1122,17 @@ def FrameReplay.inverse {source : CoordinateData} {f : Fan} {e : Fan.FrameChange
       exact restoredAction mid.shape midShape (source.contracted.embedding x)
   exact ⟨Move.frameWord d, back.replay_eq.trans (congrArg Except.ok equal)⟩
 
-/-- Replay a finite word and return the exact terminal presentation and the accumulated
-target-to-source map in the standard minimal bases. -/
-def replay (start : RawPresentation) (word : List Move) : Except MoveError ValidInput := do
-  let shape ← start.validateShape.mapError .invalidStart
-  let coordinates ← shape.coordinates.mapError (.invalidIsometry ∘ .source)
-  replayChecked coordinates word
-
-/-- Raw replay on a certified presentation agrees with replay from the certificate. -/
-theorem replay_toRaw (start : CoordinateData) (word : List Move) :
-    replay start.shape.toRaw word = replayChecked start word := by
-  unfold replay
-  rw [start.shape.validateShape_toRaw]
-  change (do
-    let coordinates ← start.shape.coordinates.mapError (MoveError.invalidIsometry ∘ InputError.source)
-    replayChecked coordinates word) = _
-  rw [start.coordinates_eq]
-  rfl
-
-/-- The word reaches the exact specified terminal data and implements the supplied pullback
-and directed boundary marking. -/
+/-- The legacy descent proof compares its checked output in the chosen bases. -/
 def Realizes (input : ValidInput) (word : List Move) : Prop :=
-  ∃ result, replay input.source.shape.toRaw word = .ok result ∧
+  ∃ result, replayChecked input.source word = .ok result ∧
     result.target.shape.toRaw = input.target.shape.toRaw ∧
     result.pullback = input.pullback ∧
     result.marking.orientation = input.marking.orientation ∧
     result.marking.shift.val = input.marking.shift.val
 
-/-- Exact realization of the submitted serialization by independent raw replay. -/
-def RealizesRaw (raw : RawInput) (word : List Move) : Prop :=
-  ∃ result, replay raw.source word = .ok result ∧ result.toRaw = raw
-
-/-- Realization of a checked input also realizes its raw serialization. -/
-theorem Realizes.toRaw {input : ValidInput} {word : List Move} (realized : Realizes input word) :
-    RealizesRaw input.toRaw word := by
-  obtain ⟨result, replayed, target, pullback, orientation, shift⟩ := realized
-  have source : result.source = input.source :=
-    replayChecked_source ((replay_toRaw input.source word).symm.trans replayed)
-  exact ⟨result, by simpa only [ValidInput.toRaw_source] using replayed, ValidInput.toRaw_congr (congrArg (PresentationShape.toRaw ∘ CoordinateData.shape) source)
-    target pullback orientation shift⟩
-
 /-- Returning the supplied checked input proves exact realization. -/
 theorem Realizes.of_replayChecked {input : ValidInput} {word : List Move}
     (replayed : replayChecked input.source word = .ok input) : Realizes input word :=
-  ⟨input, (replay_toRaw input.source word).trans replayed, rfl, rfl, rfl, rfl⟩
+  ⟨input, replayed, rfl, rfl, rfl, rfl⟩
 
 end ClusterFactorization

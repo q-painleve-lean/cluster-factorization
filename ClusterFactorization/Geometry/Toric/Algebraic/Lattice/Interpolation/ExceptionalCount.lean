@@ -31,10 +31,9 @@ theorem exceptional_count {I : Type*} [Fintype I] (m : I → ℤ) (d : ℤ)
   ring
 
 /-- One of the complementary degrees `d` and `-3-d` is nonnegative. -/
-theorem exception_degree_sign {I : Type*} [Fintype I] (m : I → ℤ) (d : ℤ)
-    (hsq : ∑ i, m i ^ 2 = d ^ 2 + 1) (hsum : ∑ i, m i = 3 * d - 1) :
+theorem interpolation_count_degree_sign {I : Type*} [Fintype I] (m : I → ℤ) (d : ℤ)
+    (hcount : (d + 1) * (d + 2) = 2 + ∑ i, m i * (m i + 1)) :
     0 ≤ d ∨ 0 ≤ -3 - d := by
-  have hcount := exceptional_count m d hsq hsum
   have hnonneg : 0 ≤ ∑ i, m i * (m i + 1) :=
     Finset.sum_nonneg fun i _ => integer_triangular_nonneg (m i)
   by_contra! h

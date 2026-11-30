@@ -227,15 +227,21 @@ theorem coordinates_pairing (r : ℕ) (x y : f.Coordinates r) :
     (g.gram r).toBilin' (e.coordinates r x) (e.coordinates r y) = (f.gram r).toBilin' x y := by
   exact reindexCoordinates_pairing (e.generatorIndex r) (e.fullGram_entry r) x y
 
-/-- The all-ones toric coefficients and unchanged label coefficients transport literally. -/
-theorem coordinates_reduce_const (r : ℕ) (a : ℤ) (labels : Fin r → ℤ) :
-    e.coordinates r (f.reduce r (Sum.elim (fun _ => a) labels)) =
-      g.reduce r (Sum.elim (fun _ => a) labels) := by
+/-- Reducing after a change of ray and label coefficients agrees with the frame action. -/
+theorem coordinates_reduce_coefficients (r : ℕ) (a : Fin g.rays.size → ℤ) (b : Fin r → ℤ) :
+    e.coordinates r (f.reduce r (Sum.elim (a ∘ e.rays) b)) = g.reduce r (Sum.elim a b) := by
   rw [coordinates_reduce]
   congr 1
   funext i
-  rw [generators_apply]
-  cases i <;> rfl
+  rw [generators_apply, ← generatorIndex_symm]
+  cases i <;> simp only [generatorIndex_inl, generatorIndex_inr, Sum.elim_inl, Sum.elim_inr,
+    Function.comp_def, FrameChange.symm_rays, Equiv.apply_symm_apply]
+
+/-- The all-ones toric coefficients and unchanged label coefficients transport literally. -/
+theorem coordinates_reduce_const (r : ℕ) (a : ℤ) (labels : Fin r → ℤ) :
+    e.coordinates r (f.reduce r (Sum.elim (fun _ => a) labels)) =
+      g.reduce r (Sum.elim (fun _ => a) labels) :=
+  e.coordinates_reduce_coefficients r (fun _ => a) labels
 
 /-- Equality casts on the two fans commute with the computed coordinate map. -/
 theorem coordinates_cast {f g f' g' : Fan} (e : FrameChange f g) (hf : f' = f) (hg : g = g')

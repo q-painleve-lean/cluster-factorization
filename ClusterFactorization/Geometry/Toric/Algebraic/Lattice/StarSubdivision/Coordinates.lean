@@ -6,7 +6,8 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Presentation
+
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Presentation
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
@@ -113,16 +114,14 @@ private theorem star_find_survivors (p : PresentationShape) (edge : Fin p.cycle.
   exact findAndFilter_insert original (edge.val + 1) (ins.insertedId, node) (fun v => v.1 == ins.insertedId)
     hb (beq_self_eq_true _) hne
 
-/-- The refined presentation has standard coordinates when the original presentation does. -/
-theorem starCoordinates_transport (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
-    (source : { c : CoordinateData // c.shape = p }) :
+/-- Canonical contraction coordinates after subdividing an arbitrary checked presentation. -/
+theorem starCoordinates_insert (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    {d : ℕ} {s : Boundary.Coordinates p d} (checked : Boundary.coordinates p = .ok ⟨d, s⟩) :
     let q := p.starSubdivide edge
-    ∃ target : { c : CoordinateData // c.shape = q }, q.coordinatesWithShape = .ok target ∧
-      let s : Boundary.Coordinates p 10 := source.property ▸ source.val.contracted
-      let t : Boundary.Coordinates q 10 := target.property ▸ target.val.contracted
+    ∃ t : Boundary.Coordinates q d, Boundary.coordinates q = .ok ⟨d, t⟩ ∧
       s.boundaryClasses.map (Prod.map id (p.starInclusion edge)) = t.boundaryClasses ∧
-        s.exceptional.map (Prod.map id (p.starInclusion edge)) ++ [(p.cycle.vertices.length, p.starSplitting edge (0, 1))] =
-          t.exceptional := by
+      s.exceptional.map (Prod.map id (p.starInclusion edge)) ++
+        [(p.cycle.vertices.length, p.starSplitting edge (0, 1))] = t.exceptional := by
   let q := p.starSubdivide edge
   let ins := p.starInsertion edge
   let J := p.starInclusion edge
@@ -139,15 +138,7 @@ theorem starCoordinates_transport (p : PresentationShape) (edge : Fin p.cycle.ve
     rw [p.starSplitting_pairing]
     simp
   obtain ⟨found, surviving⟩ := p.star_find_survivors edge
-  have weighted : J p.weightedBoundary = q.weightedBoundary :=
-    (p.starInclusion_apply edge p.weightedBoundary).trans (p.starSplitting_weightedBoundary edge)
-  have canonical : q.canonicalClass = J p.canonicalClass + node := by
-    change q.canonicalClass = p.starInclusion edge p.canonicalClass + p.starSplitting edge (0, 1)
-    rw [p.starInclusion_apply, ← map_add, ← p.starSplitting_canonicalClass]
-    congr 1
-    apply Prod.ext <;> simp
-  exact p.coordinatesWithShape_insert J (p.starProjection edge) (p.starProjection_starInclusion edge)
-    (p.starInclusion_pairing edge) rank rfl ins history node square (p.starInclusion_orthogonal edge)
-    found surviving weighted canonical source
+  exact Boundary.coordinates_insert J (p.starInclusion_pairing edge) rank ins history node square
+    (p.starInclusion_orthogonal edge) found surviving checked
 
 end ClusterFactorization.PresentationShape

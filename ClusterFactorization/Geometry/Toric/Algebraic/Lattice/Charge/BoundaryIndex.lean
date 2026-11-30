@@ -7,6 +7,8 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Index
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Saturation
 
 import Mathlib.LinearAlgebra.FreeModule.Finite.Quotient
 import Mathlib.Algebra.Group.Int.Units
@@ -41,7 +43,7 @@ private theorem chargeIndex_factors (data : CoordinateData) :
   let W := B.orthogonal (Submodule.span ℤ (Set.range ![data.delta, f]))
   let P := data.projectNullOrthogonal f pair
   let A := data.projectedBoundarySpan f pair
-  let S := (data.saturatedBoundarySpan.comap D.subtype).map P
+  let S := (data.contracted.saturatedBoundarySpan.comap D.subtype).map P
   have le : A ≤ S := by
     intro x hx
     exact (data.mem_projectedSaturatedBoundarySpan f pair x).mpr
@@ -49,10 +51,10 @@ private theorem chargeIndex_factors (data : CoordinateData) :
   let image := A.comap S.subtype
   have card : Nat.card (S ⧸ image) = data.shape.chargeIndex := by
     exact (Nat.card_congr (data.projectedBoundarySaturationQuotientEquiv f pair).symm.toEquiv).trans
-      data.card_boundarySaturationQuotient
+      (Boundary.Coordinates.card_boundarySaturationQuotient data.contraction_eq data.exists_independent_charges)
   let a := data.projectedBoundaryBasis f pair size
   have rank : Module.finrank ℤ S = n := by
-    have finite : Finite (S ⧸ image) := Nat.finite_of_card_ne_zero (card.trans_ne data.chargeIndex_pos.ne')
+    have finite : Finite (S ⧸ image) := Nat.finite_of_card_ne_zero (card.trans_ne (PresentationShape.chargeIndex_pos data.exists_independent_charges).ne')
     calc
       Module.finrank ℤ S = Module.finrank ℤ image := ((Submodule.finiteQuotient_iff image).mp finite).symm
       _ = Module.finrank ℤ A := (Submodule.comapSubtypeEquivOfLe le).finrank_eq
@@ -156,7 +158,7 @@ theorem CoordinateData.chargeIndex_cases (data : CoordinateData) :
   generalize hn : data.shape.n = n at eq four nine ⊢
   generalize ht : data.shape.chargeIndex = t at eq ⊢
   have hpos : 0 < n := hn ▸ data.shape.history.base_pos
-  have tpos : 0 < t := ht ▸ data.chargeIndex_pos
+  have tpos : 0 < t := ht ▸ (PresentationShape.chargeIndex_pos data.exists_independent_charges)
   have nle : n ≤ 9 := hn ▸ data.boundaryCount_le_nine
   have hsq : t ^ 2 ≤ n := Nat.le_of_dvd hpos ⟨d, eq⟩
   have ht3 : t ≤ 3 := by

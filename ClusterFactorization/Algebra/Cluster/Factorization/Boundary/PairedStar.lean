@@ -18,171 +18,19 @@ namespace ClusterFactorization.Boundary.SynchronizedInput
 variable (s : SynchronizedInput)
 
 /-- The target edge corresponding to the source edge under the directed marking. -/
-def pairedStarTargetEdge (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
+abbrev pairedStarTargetEdge (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
     Fin s.targetSide.target.shape.cycle.vertices.length :=
   finCongr s.cycle_size.symm edge
-
-/-- Extend the synchronized auxiliary map across one paired star by the identity
-on the two new corner directions. -/
-def pairedStarPullback (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
-    (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)).LatticeCoordinates ≃ₗ[ℤ]
-      (s.sourceSide.target.shape.starSubdivide edge).LatticeCoordinates :=
-  ((s.targetSide.target.shape.starSplitting (s.pairedStarTargetEdge edge)).symm.trans
-    (s.pullback.prodCongr (LinearEquiv.refl ℤ ℤ))).trans
-    (s.sourceSide.target.shape.starSplitting edge)
-
-/-- The extension has the old action on the old summand and fixes the new direction. -/
-theorem pairedStarPullback_apply (edge : Fin s.sourceSide.target.shape.cycle.vertices.length)
-    (x : s.targetSide.target.shape.LatticeCoordinates) (a : ℤ) :
-    s.pairedStarPullback edge
-      (s.targetSide.target.shape.starSplitting (s.pairedStarTargetEdge edge) (x, a)) =
-        s.sourceSide.target.shape.starSplitting edge (s.pullback x, a) := by
-  simp only [pairedStarPullback, LinearEquiv.trans_apply, LinearEquiv.symm_apply_apply,
-    LinearEquiv.prodCongr_apply, LinearEquiv.refl_apply]
-
-/-- The paired star extension preserves the full auxiliary pairing. -/
-theorem pairedStarPullback_pairing (edge : Fin s.sourceSide.target.shape.cycle.vertices.length)
-    (x y : (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)).LatticeCoordinates) :
-    let p := s.sourceSide.target.shape.starSubdivide edge
-    let q := s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)
-    (p.fan.gram p.labels.size).toBilin' (s.pairedStarPullback edge x) (s.pairedStarPullback edge y) =
-      (q.fan.gram q.labels.size).toBilin' x y := by
-  obtain ⟨⟨x, a⟩, rfl⟩ :=
-    (s.targetSide.target.shape.starSplitting (s.pairedStarTargetEdge edge)).surjective x
-  obtain ⟨⟨y, b⟩, rfl⟩ :=
-    (s.targetSide.target.shape.starSplitting (s.pairedStarTargetEdge edge)).surjective y
-  dsimp only
-  rw [s.pairedStarPullback_apply, s.pairedStarPullback_apply,
-    PresentationShape.starSplitting_pairing, PresentationShape.starSplitting_pairing, s.preservesPairing]
-
-/-- A pulled-back class has multiplicity zero on a corner newly inserted by a paired star. -/
-theorem pairedStarPullback_zero_new_corner (edge : Fin s.sourceSide.target.shape.cycle.vertices.length)
-    (x : s.targetSide.target.shape.LatticeCoordinates) :
-    let p := s.sourceSide.target.shape
-    let p' := p.starSubdivide edge
-    (p'.fan.gram p'.labels.size).toBilin'
-      (s.pairedStarPullback edge
-        (s.targetSide.target.shape.starSplitting (s.pairedStarTargetEdge edge) (x, 0)))
-      (p.starSplitting edge (0, 1)) = 0 := by
-  dsimp only
-  rw [s.pairedStarPullback_apply, PresentationShape.starSplitting_pairing]
-  simp
-
-/-- The paired extension carries the inserted strict boundary to its corresponding ray. -/
-theorem pairedStarPullback_inserted_boundary (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
-    let p := s.sourceSide.target.shape
-    let q := s.targetSide.target.shape
-    let te := s.pairedStarTargetEdge edge
-    s.pairedStarPullback edge
-      ((q.starSubdivide te).boundaryClass (q.fan.starSubdivideInserted (q.rayOfVertex te))) =
-        (p.starSubdivide edge).boundaryClass (p.fan.starSubdivideInserted (p.rayOfVertex edge)) := by
-  dsimp only
-  rw [← PresentationShape.starSplitting_inserted_boundary,
-    ← PresentationShape.starSplitting_inserted_boundary, s.pairedStarPullback_apply, map_zero]
-
-/-- The paired extension carries every old strict boundary to its corresponding lifted ray. -/
-theorem pairedStarPullback_old_boundary (edge : Fin s.sourceSide.target.shape.cycle.vertices.length)
-    (i : Fin s.targetSide.target.shape.cycle.vertices.length) :
-    let p := s.sourceSide.target.shape
-    let q := s.targetSide.target.shape
-    let te := s.pairedStarTargetEdge edge
-    let j := finCongr s.cycle_size i
-    s.pairedStarPullback edge ((q.starSubdivide te).boundaryClass
-      (q.fan.starSubdivideLift (q.rayOfVertex te) (q.rayOfVertex i))) =
-      (p.starSubdivide edge).boundaryClass
-        (p.fan.starSubdivideLift (p.rayOfVertex edge) (p.rayOfVertex j)) := by
-  let p := s.sourceSide.target.shape
-  let q := s.targetSide.target.shape
-  let te := s.pairedStarTargetEdge edge
-  let e := finCongr s.cycle_size
-  have het : e te = edge := e.apply_symm_apply edge
-  have head : e (finRotate _ te) = finRotate _ edge := by
-    exact (Fin.finCongr_rotate s.cycle_size te).trans (congrArg (finRotate _) het)
-  have ht : (q.rayOfVertex i = q.rayOfVertex te) ↔
-      (p.rayOfVertex (e i) = p.rayOfVertex edge) := by
-    rw [← het, q.rayOfVertex.apply_eq_iff_eq, p.rayOfVertex.apply_eq_iff_eq, e.apply_eq_iff_eq]
-  have hs : (q.rayOfVertex i = finRotate _ (q.rayOfVertex te)) ↔
-      (p.rayOfVertex (e i) = finRotate _ (p.rayOfVertex edge)) := by
-    rw [← q.rayOfVertex_succ, ← p.rayOfVertex_succ,
-      q.rayOfVertex.apply_eq_iff_eq, p.rayOfVertex.apply_eq_iff_eq, ← head, e.apply_eq_iff_eq]
-  have incidence : q.fan.starEndpointCoefficient (q.rayOfVertex te) (q.rayOfVertex i) =
-      p.fan.starEndpointCoefficient (p.rayOfVertex edge) (p.rayOfVertex (e i)) := by
-    unfold Fan.starEndpointCoefficient
-    simp only [ht, hs]
-  dsimp only
-  rw [← PresentationShape.starSplitting_old_boundary, ← PresentationShape.starSplitting_old_boundary,
-    s.pairedStarPullback_apply, s.preservesBoundary, incidence]
-
-/-- The marked cycles remain equal in length after the paired star. -/
-theorem pairedStar_cycleSize (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
-    (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)).cycle.vertices.length =
-      (s.sourceSide.target.shape.starSubdivide edge).cycle.vertices.length := by
-  simp only [PresentationShape.starSubdivide, Cycle.length_subdivide, s.cycle_size]
 
 private theorem pairedStar_leaves (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
     (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)).history.addressed.leaves =
       (s.sourceSide.target.shape.starSubdivide edge).history.addressed.leaves := by
-  simp only [PresentationShape.starSubdivide, History.addressed_insert_leaves]
-  have same {left right : List Address} (h : left = right) (i : Fin left.length) (j : Fin right.length)
-      (position : i.val = j.val) :
-      (left.set i.val left[i].left).insertIdx (i.val + 1) left[i].right =
-        (right.set j.val right[j].left).insertIdx (j.val + 1) right[j].right := by
-    subst right
-    cases Fin.ext position
-    rfl
-  exact same s.leaves_eq _ _ rfl
-
-/-- After a paired star, the extended map respects the full directed boundary. -/
-theorem pairedStar_preservesBoundary (edge : Fin s.sourceSide.target.shape.cycle.vertices.length)
-    (i : Fin (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)).cycle.vertices.length) :
-    let p := s.sourceSide.target.shape.starSubdivide edge
-    let q := s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)
-    s.pairedStarPullback edge (q.boundaryClass (q.rayOfVertex i)) =
-      p.boundaryClass (p.rayOfVertex (finCongr (s.pairedStar_cycleSize edge) i)) := by
-  let p := s.sourceSide.target.shape
-  let q := s.targetSide.target.shape
-  let te := s.pairedStarTargetEdge edge
-  let e := finCongr (s.pairedStar_cycleSize edge)
-  let e₀ := finCongr s.cycle_size
-  let inserted := q.cycle.subdivideInserted q.history.minimal_le te
-  have hInserted : e inserted = p.cycle.subdivideInserted p.history.minimal_le edge := by
-    apply Fin.ext
-    rfl
-  have hLift (j : Fin q.cycle.vertices.length) :
-      e (q.cycle.subdivideLift q.history.minimal_le te j) =
-        p.cycle.subdivideLift p.history.minimal_le edge (e₀ j) := by
-    apply Fin.ext
-    change (te.succ.succAbove j).val = (edge.succ.succAbove (e₀ j)).val
-    rw [Fin.succAbove_succ_val, Fin.succAbove_succ_val]
-    rfl
-  change s.pairedStarPullback edge ((q.starSubdivide te).boundaryClass ((q.starSubdivide te).rayOfVertex i)) =
-    (p.starSubdivide edge).boundaryClass ((p.starSubdivide edge).rayOfVertex (e i))
-  by_cases hi : i = inserted
-  · rw [hi, hInserted]
-    change s.pairedStarPullback edge ((q.starSubdivide te).boundaryClass ((q.starSubdivide te).rayOfVertex
-      (q.cycle.subdivideInserted q.history.minimal_le te))) = _
-    rw [q.starSubdivide_rayOfInsertedVertex, p.starSubdivide_rayOfInsertedVertex]
-    exact s.pairedStarPullback_inserted_boundary edge
-  · let c := finCongr (q.cycle.length_subdivide q.history.minimal_le te)
-    have hc : c i ≠ te.succ := by
-      intro h
-      apply hi
-      apply c.injective
-      simpa only [inserted, Cycle.subdivideInserted, show finCongr (q.cycle.length_subdivide q.history.minimal_le te).symm =
-        c.symm from rfl, Equiv.apply_symm_apply] using h
-    obtain ⟨j, hj⟩ := Fin.exists_succAbove_eq hc
-    have hj' : q.cycle.subdivideLift q.history.minimal_le te j = i := by
-      apply c.injective
-      have he : c (q.cycle.subdivideLift q.history.minimal_le te j) = te.succ.succAbove j :=
-        c.apply_symm_apply _
-      exact he.trans hj
-    rw [← hj', hLift, q.starSubdivide_rayOfVertex, p.starSubdivide_rayOfVertex]
-    exact s.pairedStarPullback_old_boundary edge j
+  exact (History.addressed_insert_matching _ _ s.leaves_eq _ _ rfl).1
 
 /-- Subdivide both synchronized boundaries and transport the prescribed minimal action. -/
 def pairedStar (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
     SynchronizedInput.WithPullback s.input (s.sourceSide.target.shape.starSubdivide edge)
-      (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)) (s.pairedStarPullback edge) := by
+      (s.targetSide.target.shape.starSubdivide (s.pairedStarTargetEdge edge)) (PresentationShape.pairedStarPullback s.cycle_size s.pullback edge) := by
   let left := PresentationShape.starStep s.sourceSide.target edge
   let right := PresentationShape.starStep s.targetSide.target (s.pairedStarTargetEdge edge)
   let leftSide := s.sourceSide.comp left.input left.source_eq
@@ -193,8 +41,8 @@ def pairedStar (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
     ((ValidInput.comp_source _ _ _).trans s.target_start)
     ((congrArg CoordinateData.shape hleft).trans left.target_shape)
     ((congrArg CoordinateData.shape hright).trans right.target_shape)
-    (s.pairedStarPullback edge) (s.pairedStarPullback_pairing edge) ?_
-    (s.pairedStar_cycleSize edge) (s.pairedStar_leaves edge) (s.pairedStar_preservesBoundary edge)
+    (PresentationShape.pairedStarPullback s.cycle_size s.pullback edge) (PresentationShape.pairedStarPullback_pairing s.cycle_size s.pullback s.preservesPairing edge) ?_
+    (PresentationShape.pairedStar_cycleSize s.cycle_size edge) (s.pairedStar_leaves edge) (PresentationShape.pairedStar_preservesBoundary s.cycle_size s.pullback s.preservesBoundary edge)
   intro x
   rw [CoordinateData.contracted_cast_of_eq hleft left.target_shape,
     CoordinateData.contracted_cast_of_eq hright right.target_shape,
@@ -204,7 +52,7 @@ def pairedStar (edge : Fin s.sourceSide.target.shape.cycle.vertices.length) :
     s.sourceSide.target.contracted.embedding
       (s.sourceSide.pullbackEquiv.symm (s.input.pullbackEquiv
         (s.targetSide.pullbackEquiv (right.input.pullbackEquiv x)))) at hmin
-  rw [PresentationShape.starInclusion_apply, s.pairedStarPullback_apply, hmin,
+  rw [PresentationShape.starInclusion_apply, PresentationShape.pairedStarPullback_apply, hmin,
     PresentationShape.starInclusion_apply]
   change _ = s.sourceSide.target.shape.starSplitting edge
     (s.sourceSide.target.contracted.embedding
@@ -573,7 +421,7 @@ theorem prepareRoot_retainedCorners {sourceBase targetBase : Fan}
         ((rest.toEndpoint actual).val.cornerExceptional _ (f (e i))) = _
       rw [w.markedPairing, pathCorner_castShape rest w.source_shape hp, hx,
         pathPullback_castShape (target.append star) w.target_shape rfl y, appendedStar_pullback q target te y,
-        q.starInclusion_apply, p.starInclusion_apply, s.pairedStarPullback_apply, p.starSplitting_pairing]
+        q.starInclusion_apply, p.starInclusion_apply, PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
       simp only [zero_mul, sub_zero]
       rfl
 
@@ -644,7 +492,7 @@ theorem prepareRoot_pairing_coordinates {sourceBase targetBase : Fan}
     change _ = (p.fan.gram p.labels.size).toBilin' (s.pullback _) _
     rw [w.markedPairing, pathPullback_castShape rest w.source_shape hp z,
       pathPullback_castShape (targetPath.append targetRest) w.target_shape rfl y, hx, appendedStar_pullback q targetPath te y,
-      q.starInclusion_apply, s.pairedStarPullback_apply, p.starSplitting_pairing]
+      q.starInclusion_apply, PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
     simp only [zero_mul, sub_zero]
     rfl
 
@@ -669,3 +517,239 @@ theorem prepareRoot_pairing {sourceBase targetBase : Fan}
     s.prepareRoot_pairing_coordinates sourcePath targetPath root x y 0
 
 end ClusterFactorization.Boundary.SynchronizedInput
+
+namespace ClusterFactorization.Boundary
+
+/-- Continue a checked word with the star at the specified edge of its terminal presentation. -/
+def ReplayedSide.appendStar {start : ValidatedPresentation} {finish : PresentationShape}
+    (previous : ReplayedSide start finish) (edge : Fin previous.action.val.target.shape.cycle.vertices.length) :
+    ReplayedSide start (previous.action.val.target.shape.starSubdivide edge) :=
+  let endpoint := previous.action.val.target
+  let step := PresentationShape.starStructuralStep endpoint edge
+  let out := previous.append step.source_eq (Move.interpretStructural_starAt endpoint edge)
+    step.marking_eq step.admissible
+  ⟨out.word, out.action, out.replayed, step.target_shape, out.marking, out.admissible⟩
+
+/-- The correspondence of the synchronized directed boundaries determines the other edge. -/
+abbrev AlignedSynchronization.correspondingEdge {input : StructuralInput} (sync : AlignedSynchronization input)
+    (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
+    Fin sync.target.action.val.target.shape.cycle.vertices.length :=
+  finCongr sync.cycleSize.symm edge
+
+/-- Refine both sides of a synchronized boundary, preserving the original endpoints
+and extending both independently replayed words. -/
+def AlignedSynchronization.pairedStar {input : StructuralInput} (sync : AlignedSynchronization input)
+    (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) : AlignedSynchronization input := by
+  let p := sync.source.action.val.target.shape
+  let q := sync.target.action.val.target.shape
+  let other := sync.correspondingEdge edge
+  have matching := History.addressed_insert_matching q.history p.history sync.same_leaves other edge rfl
+  refine ⟨p.starSubdivide edge, q.starSubdivide other,
+    sync.source.appendStar edge, sync.target.appendStar other, matching.1, ?_⟩
+  intro address
+  change address ∈ (q.history.insert q.history.minimal_le other).addressed.splits.map Prod.fst ↔
+    address ∈ (p.history.insert p.history.minimal_le edge).addressed.splits.map Prod.fst
+  rw [q.history.addressed_insert_splits, p.history.addressed_insert_splits, matching.2, List.mem_append, List.mem_append]
+  exact or_congr (sync.same_splits address) Iff.rfl
+
+theorem AlignedSynchronization.pairedStar_source_shape {input : StructuralInput}
+    (sync : AlignedSynchronization input) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
+    (sync.pairedStar edge).source.action.val.target.shape = sync.source.action.val.target.shape.starSubdivide edge :=
+  (sync.pairedStar edge).source.shape
+
+theorem AlignedSynchronization.pairedStar_target_shape {input : StructuralInput}
+    (sync : AlignedSynchronization input) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
+    (sync.pairedStar edge).target.action.val.target.shape =
+      sync.target.action.val.target.shape.starSubdivide (sync.correspondingEdge edge) :=
+  (sync.pairedStar edge).target.shape
+
+set_option maxHeartbeats 600000 in
+set_option backward.isDefEq.respectTransparency false in
+/-- The replayed refinement acts by the old isometry and the identity on the new corner. -/
+theorem AlignedSynchronization.pairedStar_pullback {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
+    let next := sync.pairedStar edge
+    ∀ x : next.target.action.val.target.shape.LatticeCoordinates,
+      (sync.pairedStar_source_shape edge ▸ next.pullback marking x :
+        (sync.source.action.val.target.shape.starSubdivide edge).LatticeCoordinates) =
+        PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
+          ((sync.pairedStar_target_shape edge) ▸ x :
+            (sync.target.action.val.target.shape.starSubdivide (sync.correspondingEdge edge)).LatticeCoordinates) := by
+  let first := sync.source.action.val.target
+  let last := sync.target.action.val.target
+  let p := first.shape
+  let q := last.shape
+  let other := sync.correspondingEdge edge
+  let left := PresentationShape.starStructuralStep first edge
+  let right := PresentationShape.starStructuralStep last other
+  let next := sync.pairedStar edge
+  let ls := sync.pairedStar_source_shape edge
+  let rs := sync.pairedStar_target_shape edge
+  let A := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) ls
+  let B := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) rs
+  let expected := PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
+  have cast_apply {p q : PresentationShape} (same : p = q) (z : p.LatticeCoordinates) :
+      (LinearEquiv.cast (R := ℤ) (M := fun a : PresentationShape => a.LatticeCoordinates) same) z =
+        (same ▸ z : q.LatticeCoordinates) := by
+    subst q
+    rfl
+  have rank_apply {a b : ValidatedPresentation} (same : a = b) (z : Fin a.rank → ℤ) :
+      (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank same))) z =
+        (same ▸ z : Fin b.rank → ℤ) := by
+    subst b
+    rfl
+  have boundary_cast {a b : PresentationShape} (same : a = b) (i : Fin a.cycle.vertices.length) :
+      (same ▸ a.boundaryClass (a.rayOfVertex i) : b.LatticeCoordinates) =
+        b.boundaryClass (b.rayOfVertex (finCongr
+          (congrArg (fun p : PresentationShape => p.cycle.vertices.length) same) i)) := by
+    subst b
+    rfl
+  have casts_cancel {a b : ValidatedPresentation} (h : a = b) (z : Fin b.rank → ℤ) :
+      (h ▸ (h.symm ▸ z : Fin a.rank → ℤ) : Fin b.rank → ℤ) = z := by
+    subst b
+    rfl
+  dsimp only
+  intro x
+  change (ls ▸ next.pullback marking x : (p.starSubdivide edge).LatticeCoordinates) =
+    expected (rs ▸ x)
+  rw [← cast_apply ls, ← cast_apply rs]
+  let R := A.toLinearMap.comp (next.pullback marking).toLinearMap
+  let T := expected.toLinearMap.comp B.toLinearMap
+  change R x = T x
+  let target := next.target.action.val.target
+  apply LinearMap.congr_fun (target.contracted.auxiliaryMap_ext target.contraction_eq (A := R) (B := T) ?_ ?_)
+  · intro y
+    change A (next.pullback marking (target.contracted.embedding y)) =
+      expected (B (target.contracted.embedding y))
+    rw [cast_apply ls, cast_apply rs]
+    let g := synchronizedResidual input sync.source.action sync.target.action
+    let new := synchronizedResidual input next.source.action next.target.action
+    let z : Fin last.rank → ℤ := right.source_eq ▸ right.input.pullbackEquiv y
+    have newEmbed := next.pullback_embedding marking y
+    change next.pullback marking (target.contracted.embedding y) =
+      left.input.target.contracted.embedding (new.pullbackEquiv y) at newEmbed
+    rw [newEmbed]
+    have embedLeft := left.embedding_apply (new.pullbackEquiv y)
+    have embedRight := right.embedding_apply y
+    rw [Coordinates.embedding_castShape] at embedLeft embedRight
+    have hSource := synchronizedResidual_appendSource input sync.source.action next.target.action
+      left.input left.source_eq y
+    have hTarget := synchronizedResidual_appendTarget input sync.source.action sync.target.action
+      right.input right.source_eq y
+    have update : (left.source_eq ▸ left.input.pullbackEquiv (new.pullbackEquiv y) : Fin first.rank → ℤ) =
+        g.pullbackEquiv z := by
+      have source : left.input.pullbackEquiv (new.pullbackEquiv y) =
+          (left.source_eq.symm ▸ g.pullbackEquiv z : Fin left.input.source.rank → ℤ) := by
+        exact hSource.trans ((congrArg
+          (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank left.source_eq.symm)))
+          (hTarget.trans (congrArg g.pullbackEquiv (rank_apply right.source_eq _)))).trans
+          (rank_apply left.source_eq.symm _))
+      rw [source]
+      exact casts_cancel left.source_eq (g.pullbackEquiv z)
+    have included : p.starInclusion edge (first.contracted.embedding (g.pullbackEquiv z)) =
+        expected (q.starInclusion other (last.contracted.embedding z)) := by
+      have old := sync.pullback_embedding marking z
+      change sync.pullback marking (last.contracted.embedding z) = first.contracted.embedding (g.pullbackEquiv z) at old
+      rw [← old, PresentationShape.starInclusion_apply,
+        PresentationShape.starInclusion_apply]
+      exact (PresentationShape.pairedStarPullback_apply sync.cycleSize (sync.pullback marking) edge
+        (last.contracted.embedding z) 0).symm
+    change (left.target_shape ▸ left.input.target.contracted.embedding (new.pullbackEquiv y) :
+      (p.starSubdivide edge).LatticeCoordinates) =
+        expected (right.target_shape ▸ right.input.target.contracted.embedding y)
+    exact embedLeft.trans
+      ((congrArg (p.starInclusion edge ∘ first.contracted.embedding) update).trans
+        (included.trans (congrArg expected embedRight).symm))
+  · intro u
+    let i := target.shape.rayOfVertex.symm u
+    have ray : target.shape.rayOfVertex i = u := target.shape.rayOfVertex.apply_symm_apply u
+    change A (next.pullback marking (target.shape.boundaryClass u)) = expected (B (target.shape.boundaryClass u))
+    rw [cast_apply ls, cast_apply rs, ← ray, next.pullback_boundary marking, boundary_cast ls, boundary_cast rs]
+    let length (p : PresentationShape) := p.cycle.vertices.length
+    let j := finCongr (congrArg length rs) i
+    have same : finCongr (congrArg length ls) (finCongr next.cycleSize i) =
+        finCongr (PresentationShape.pairedStar_cycleSize sync.cycleSize edge) j := Fin.ext rfl
+    change (p.starSubdivide edge).boundaryClass
+      ((p.starSubdivide edge).rayOfVertex (finCongr (congrArg length ls) (finCongr next.cycleSize i))) =
+        expected ((q.starSubdivide other).boundaryClass ((q.starSubdivide other).rayOfVertex j))
+    rw [same]
+    exact (PresentationShape.pairedStar_preservesBoundary sync.cycleSize (sync.pullback marking)
+      (sync.pullback_boundary marking) edge j).symm
+
+open SynchronizedInput (RefinementSide)
+
+/-- The fan of the selected side of a synchronized pair. -/
+@[expose] def AlignedSynchronization.refinementFan {input : StructuralInput}
+    (sync : AlignedSynchronization input) : RefinementSide → Fan
+  | .source => sync.source.action.val.target.shape.fan
+  | .target => sync.target.action.val.target.shape.fan
+
+/-- The new synchronized pair and the geometric refinements on both sides. -/
+structure AlignedSynchronization.Refinement {input : StructuralInput} (initial : AlignedSynchronization input) where
+  synchronized : AlignedSynchronization input
+  sourcePath : Fan.StarPath (initial.refinementFan .source) (synchronized.refinementFan .source)
+  targetPath : Fan.StarPath (initial.refinementFan .target) (synchronized.refinementFan .target)
+
+private def AlignedSynchronization.refinementStep {input : StructuralInput} (sync : AlignedSynchronization input)
+    (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) : sync.Refinement := by
+  let p := sync.source.action.val.target.shape
+  let q := sync.target.action.val.target.shape
+  let next := sync.pairedStar edge
+  let other := sync.correspondingEdge edge
+  let left : Fan.StarPath p.fan (p.starSubdivide edge).fan := .cons (p.rayOfVertex edge) (.nil _)
+  let right : Fan.StarPath q.fan (q.starSubdivide other).fan := .cons (q.rayOfVertex other) (.nil _)
+  have source : next.source.action.val.target.shape = p.starSubdivide edge := next.source.shape
+  have target : next.target.action.val.target.shape = q.starSubdivide other := next.target.shape
+  exact ⟨next, (left.toEndpoint (congrArg PresentationShape.fan source).symm).val,
+    (right.toEndpoint (congrArg PresentationShape.fan target).symm).val⟩
+
+private def AlignedSynchronization.refinementEdge {input : StructuralInput} (sync : AlignedSynchronization input)
+    (side : RefinementSide) (i : Fin (sync.refinementFan side).rays.size) :
+    Fin sync.source.action.val.target.shape.cycle.vertices.length :=
+  let p := sync.source.action.val.target.shape
+  let q := sync.target.action.val.target.shape
+  match side with
+  | .source => p.rayOfVertex.symm i
+  | .target => finCongr sync.cycleSize (q.rayOfVertex.symm i)
+
+private theorem AlignedSynchronization.refinementStep_fan {input : StructuralInput}
+    (sync : AlignedSynchronization input) (side : RefinementSide) (i : Fin (sync.refinementFan side).rays.size) :
+    (sync.refinementStep (sync.refinementEdge side i)).synchronized.refinementFan side =
+      (sync.refinementFan side).starSubdivide i := by
+  cases side with
+  | source =>
+    let p := sync.source.action.val.target.shape
+    let e := sync.refinementEdge .source i
+    let next := sync.pairedStar e
+    have shape : next.source.action.val.target.shape = p.starSubdivide e := next.source.shape
+    exact (congrArg PresentationShape.fan shape).trans (congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply i))
+  | target =>
+    let q := sync.target.action.val.target.shape
+    let e := sync.refinementEdge .target i
+    let next := sync.pairedStar e
+    have shape : next.target.action.val.target.shape = q.starSubdivide (sync.correspondingEdge e) := next.target.shape
+    have other : sync.correspondingEdge e = q.rayOfVertex.symm i := Fin.ext rfl
+    exact (congrArg PresentationShape.fan shape).trans
+      (congrArg q.fan.starSubdivide ((congrArg q.rayOfVertex other).trans (q.rayOfVertex.apply_symm_apply i)))
+
+/-- Carry an arbitrary star path through synchronization at both ends. -/
+def AlignedSynchronization.refineAlong {input : StructuralInput} (side : RefinementSide)
+    {f g : Fan} (path : Fan.StarPath f g) (sync : AlignedSynchronization input)
+    (start : sync.refinementFan side = f) :
+    { result : sync.Refinement // result.synchronized.refinementFan side = g } :=
+  match path with
+  | .nil _ => ⟨⟨sync, .nil _, .nil _⟩, start⟩
+  | @Fan.StarPath.cons f _ i rest =>
+    let j := finCongr (congrArg (fun fan : Fan => fan.rays.size) start.symm) i
+    let first := sync.refinementStep (sync.refinementEdge side j)
+    have transport {a b : Fan} (eq : a = b) (i : Fin b.rays.size) :
+        a.starSubdivide (finCongr (congrArg (fun fan : Fan => fan.rays.size) eq.symm) i) = b.starSubdivide i := by
+      subst b
+      rfl
+    have reached : first.synchronized.refinementFan side = f.starSubdivide i :=
+      (sync.refinementStep_fan side j).trans (transport start i)
+    let last := refineAlong side rest first.synchronized reached
+    ⟨⟨last.val.synchronized, first.sourcePath.append last.val.sourcePath,
+      first.targetPath.append last.val.targetPath⟩, last.property⟩
+
+end ClusterFactorization.Boundary

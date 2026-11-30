@@ -30,6 +30,30 @@ theorem hirzebruchPathCoefficients_centers (p : PresentationShape) {k : ℕ} {ba
     simpa only [Sum.elim_inr, centerMultiplicity_label] using
       hirzebruchPathCoefficients_label p k frame path x i
 
+/-- If no center exceeds half the section coefficient, only the two ruled exits are possible. -/
+theorem hirzebruchPathCoefficients_no_high (p : PresentationShape) {k : ℕ} {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan k) base) (path : Fan.StarPath base p.fan)
+    (x : p.LatticeCoordinates) (square : (p.fan.gram p.labels.size).toBilin' x x = 1)
+    (canonical : (p.fan.gram p.labels.size).toBilin' p.canonicalClass x = -3)
+    (toric : ∀ u, 0 ≤ (p.fan.gram p.labels.size).toBilin' x (p.fan.toricBoundary p.labels.size u))
+    (nonnegative : ∀ c, 0 ≤ centerMultiplicity p path x c)
+    (small : ∀ c, 2 * centerMultiplicity p path x c ≤ (hirzebruchPathCoefficients p k frame path x).sectionCoeff) :
+    let y := hirzebruchPathCoefficients p k frame path x
+    (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) := by
+  let y := hirzebruchPathCoefficients p k frame path x
+  let m := Sum.elim y.cornerMultiplicity y.labelMultiplicity
+  have bounds := hirzebruchPathCoefficients_bounds p k frame path x square toric
+  have ⟨sq, can⟩ := hirzebruchPathCoefficients_identities p k frame path x square canonical
+  have hm (c) : m c = centerMultiplicity p path x c :=
+    congrFun (hirzebruchPathCoefficients_centers p frame path x) c
+  have nonneg (c) : 0 ≤ m c := by rw [hm]; exact nonnegative c
+  have low (c) : 2 * m c ≤ y.sectionCoeff := by rw [hm]; exact small c
+  have exit := hirzebruch_no_high m y.fiberCoeff y.sectionCoeff (k : ℤ)
+    bounds.1 (Int.natCast_nonneg _) bounds.2 nonneg low sq can
+  rcases exit with ⟨hk, hlt⟩ | ⟨hk, hlt⟩
+  · exact Or.inl ⟨by omega, hlt⟩
+  · exact Or.inr ⟨by omega, hlt⟩
+
 end ClusterFactorization.Descent
 
 namespace ClusterFactorization.Boundary.SynchronizedInput
@@ -74,21 +98,10 @@ theorem ruled_no_high
     (small : ∀ c, 2 * centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c ≤
       (s.ruledCoefficients frame source target).sectionCoeff) :
     let y := s.ruledCoefficients frame source target
-    (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) := by
-  let y := s.ruledCoefficients frame source target
-  let m := Sum.elim y.cornerMultiplicity y.labelMultiplicity
-  have bounds := s.ruledCoefficients_bounds frame source target
-  have ⟨sq, canonical⟩ := hirzebruchPathCoefficients_identities s.sourceSide.target.shape k frame source
-    (s.goalClass target) (s.goalClass_square target) (s.goalClass_canonical target)
-  have hm (c) : m c = centerMultiplicity s.sourceSide.target.shape source (s.goalClass target) c :=
-    s.ruledCoefficients_center frame source target c
-  have nonneg (c) : 0 ≤ m c := by rw [hm]; exact s.centerMultiplicity_nonnegative target source c
-  have low (c) : 2 * m c ≤ y.sectionCoeff := by rw [hm]; exact small c
-  have h := hirzebruch_no_high m y.fiberCoeff y.sectionCoeff (k : ℤ)
-    bounds.1 (Int.natCast_nonneg _) bounds.2 nonneg low sq canonical
-  rcases h with ⟨hk, hlt⟩ | ⟨hk, hlt⟩
-  · exact Or.inl ⟨by omega, hlt⟩
-  · exact Or.inr ⟨by omega, hlt⟩
+    (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) :=
+  hirzebruchPathCoefficients_no_high _ frame source _
+    (s.goalClass_square target) (s.goalClass_canonical target) (s.goalClass_toric_nonnegative target)
+    (s.centerMultiplicity_nonnegative target source) small
 
 /-- Select the first proper center above half the fiber degree, when one exists. -/
 def findRuledCenter :
@@ -140,3 +153,25 @@ theorem findRuledCenterOnRay_none_iff (u : Fin 4) :
       exact (mul_le_mul_of_nonneg_left (c.property.2.2 d on) (by decide)).trans (le_of_not_gt low)
 
 end ClusterFactorization.Boundary.SynchronizedInput
+
+namespace ClusterFactorization.Boundary.AlignedSynchronization
+
+open Descent
+
+/-- The two low-multiplicity exits for an admissible ruled-to-plane state at arbitrary rank. -/
+theorem ruled_no_high {input : StructuralInput} (s : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) (valid : input.Admissible)
+    {k : ℕ} {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
+    (source : Fan.StarPath base s.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan s.target.action.val.target.shape.fan)
+    (small : ∀ c, let p := s.source.action.val.target.shape
+      let x := s.goalClass marking target
+      2 * centerMultiplicity p source x c ≤ (hirzebruchPathCoefficients p k frame source x).sectionCoeff) :
+    let y := hirzebruchPathCoefficients s.source.action.val.target.shape k frame source (s.goalClass marking target)
+    (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) :=
+  hirzebruchPathCoefficients_no_high _ frame source _
+    (planeLinePullback_square _ (s.pullback_pairing marking) target)
+    (planeLinePullback_canonical _ (s.pullback_pairing marking) (s.pullback_canonical marking) target)
+    (s.goalClass_toric_nonneg marking valid target) (s.centerMultiplicity_nonnegative marking valid target source) small
+
+end ClusterFactorization.Boundary.AlignedSynchronization

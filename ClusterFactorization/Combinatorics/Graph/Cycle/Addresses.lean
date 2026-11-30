@@ -137,13 +137,18 @@ theorem History.addressed_insert_leaves {n : ℕ} {c : Cycle n} (history : Histo
       (leaves.set i.val leaves[i].left).insertIdx (i.val + 1) leaves[i].right := by
   simp only [History.addressed]
 
-theorem History.addressed_leaves_of_heq {n m : ℕ} {c : Cycle n} {d : Cycle m}
+theorem History.addresses_of_heq {n m : ℕ} {c : Cycle n} {d : Cycle m}
     {h : History n c} {k : History m d} (base : n = m) (cycles : HEq c d) (histories : HEq h k) :
-    h.addressed.leaves = k.addressed.leaves := by
+    h.addressed.leaves = k.addressed.leaves ∧ h.addressed.splits = k.addressed.splits := by
   cases base
   cases eq_of_heq cycles
   cases eq_of_heq histories
-  rfl
+  exact ⟨rfl, rfl⟩
+
+theorem History.addressed_leaves_of_heq {n m : ℕ} {c : Cycle n} {d : Cycle m}
+    {h : History n c} {k : History m d} (base : n = m) (cycles : HEq c d) (histories : HEq h k) :
+    h.addressed.leaves = k.addressed.leaves :=
+  (History.addresses_of_heq base cycles histories).1
 
 /-- The ordered leaf addresses determine the positions and the IDs of the minimal vertices. -/
 theorem History.addressed_minimalIds {n : ℕ} {c : Cycle n} (history : History n c) :
@@ -180,6 +185,22 @@ theorem History.addressed_insert_splits {n : ℕ} {c : Cycle n} (history : Histo
       history.addressed.splits.map Prod.fst ++
         [history.addressed.leaves[finCongr history.addressed.length_eq.symm edge]] := by
   simp only [History.addressed, List.map_append, List.map_singleton]
+
+/-- Splitting equally positioned leaves of two matching histories preserves their leaf correspondence. -/
+theorem History.addressed_insert_matching {n m : ℕ} {c : Cycle n} {d : Cycle m}
+    (left : History n c) (right : History m d) (leaves : left.addressed.leaves = right.addressed.leaves)
+    (i : Fin c.vertices.length) (j : Fin d.vertices.length) (position : i.val = j.val) :
+    (left.insert left.minimal_le i).addressed.leaves = (right.insert right.minimal_le j).addressed.leaves ∧
+      left.addressed.leaves[finCongr left.addressed.length_eq.symm i] =
+        right.addressed.leaves[finCongr right.addressed.length_eq.symm j] := by
+  rw [left.addressed_insert_leaves, right.addressed_insert_leaves]
+  have compare {a b : List Address} (h : a = b) (x : Fin a.length) (y : Fin b.length) (same : x.val = y.val) :
+      (a.set x.val a[x].left).insertIdx (x.val + 1) a[x].right =
+        (b.set y.val b[y].left).insertIdx (y.val + 1) b[y].right ∧ a[x] = b[y] := by
+    subst b
+    cases Fin.ext same
+    exact ⟨rfl, rfl⟩
+  exact compare leaves _ _ position
 
 /-- The addresses of the inserted vertices carry exactly the chronological IDs from the history. -/
 theorem History.addressed_splitIds {n : ℕ} {c : Cycle n} (history : History n c) :

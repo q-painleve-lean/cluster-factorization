@@ -6,6 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Complete
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
@@ -128,6 +129,111 @@ theorem toricBoundary_pairing_fiber_axis (f : Fan) (r : ℕ) (i : Fin f.rays.siz
     (rayDet_flip _ _).trans (congrArg Neg.neg (f.smoothCycle.det_succ i))
   simp only [f.toricBoundary_pairing_fiber, prev, next, rayDet_self]
   simp
+
+/-- The two rays of an adjacent cone cannot lie strictly on opposite sides
+of an axis when both rays of that axis are already in the fan. -/
+theorem rayDet_adjacent_same_halfPlane (f : Fan) (v : ℤ × ℤ)
+    (pos neg : Fin f.rays.size) (hp : f.rays[pos] = v) (hn : f.rays[neg] = -v)
+    (i : Fin f.rays.size) :
+    let a := rayDet f.rays[i] v
+    let b := rayDet f.rays[finRotate _ i] v
+    (0 ≤ a ∧ 0 ≤ b) ∨ (a ≤ 0 ∧ b ≤ 0) := by
+  dsimp only
+  have one : ¬ (0 < rayDet f.rays[i] v ∧ rayDet f.rays[finRotate _ i] v < 0) := by
+    rintro ⟨left, right⟩
+    exact f.no_ray_strictly_between i pos (hp.symm ▸ left) (by
+      rw [hp, rayDet_flip v]
+      omega)
+  have other : ¬ (rayDet f.rays[i] v < 0 ∧ 0 < rayDet f.rays[finRotate _ i] v) := by
+    rintro ⟨left, right⟩
+    apply f.no_ray_strictly_between i neg
+    · rw [hn, ← neg_one_zsmul v, rayDet_smul_right, neg_one_mul]
+      exact neg_pos.mpr left
+    · rw [hn, ← neg_one_zsmul v, rayDet_smul_left, neg_one_mul, rayDet_flip v, neg_neg]
+      exact right
+  omega
+
+private theorem eq_or_eq_neg_of_det_eq_zero (f : Fan) (i j : Fin f.rays.size)
+    (zero : rayDet f.rays[i] f.rays[j] = 0) :
+    f.rays[i] = f.rays[j] ∨ f.rays[i] = -f.rays[j] := by
+  let u := f.rays[i]
+  let v := f.rays[j]
+  let a := f.rays[(finRotate _).symm j]
+  let e := rayDet a u
+  have det : rayDet a v = 1 := by
+    simpa only [a, v, Equiv.apply_symm_apply] using f.smoothCycle.det_succ ((finRotate f.rays.size).symm j)
+  have eq : u = e • v := by
+    have coordinates := determinant_coordinates a v u det
+    change rayDet u v = 0 at zero
+    rw [zero, zero_smul, zero_add] at coordinates
+    exact coordinates.symm
+  have unit : IsUnit e := by
+    apply IsUnit.of_mul_eq_one (rayDet v f.rays[finRotate _ i])
+    have adjacent := f.smoothCycle.det_succ i
+    change rayDet u f.rays[finRotate _ i] = 1 at adjacent
+    rwa [eq, rayDet_smul_left] at adjacent
+  rcases Int.isUnit_iff.mp unit with one | neg
+  · exact Or.inl (eq.trans (by rw [one, one_smul]))
+  · exact Or.inr (eq.trans (by rw [neg, neg_one_zsmul]))
+
+/-- With both axis rays present, the fiber meets each of them once and every
+other toric generator zero times. -/
+theorem toricBoundary_pairing_fiber_eq (f : Fan) (r : ℕ) (v : ℤ × ℤ)
+    (pos neg : Fin f.rays.size) (hp : f.rays[pos] = v) (hn : f.rays[neg] = -v)
+    (i : Fin f.rays.size) :
+    (f.gram r).toBilin' (f.toricBoundary r i) (f.fiber r v) =
+      (if i = pos then 1 else 0) + (if i = neg then 1 else 0) := by
+  have vne : v ≠ 0 := by
+    intro eq
+    have h := f.smoothCycle.det_succ pos
+    rw [hp, eq] at h
+    simp [rayDet, Matrix.det_fin_two_of] at h
+  have distinct : pos ≠ neg := by
+    intro same
+    have eq := hp.symm.trans ((congrArg (fun u : Fin f.rays.size => f.rays[u.val]'u.isLt) same).trans hn)
+    apply vne
+    apply Prod.ext
+    · have h := congrArg Prod.fst eq
+      change v.1 = -v.1 at h
+      change v.1 = 0
+      omega
+    · have h := congrArg Prod.snd eq
+      change v.2 = -v.2 at h
+      change v.2 = 0
+      omega
+  by_cases left_axis : i = pos
+  · subst i
+    rw [ite_eq_left rfl, ite_eq_right distinct, add_zero, ← hp, f.toricBoundary_pairing_fiber_axis]
+  by_cases right_axis : i = neg
+  · subst i
+    rw [ite_eq_left rfl, ite_eq_right left_axis, zero_add, ← f.fiber_neg r v, ← hn,
+      f.toricBoundary_pairing_fiber_axis]
+  rw [ite_eq_right left_axis, ite_eq_right right_axis, add_zero, f.toricBoundary_pairing_fiber]
+  let a := rayDet f.rays[(finRotate _).symm i] v
+  let b := rayDet f.rays[finRotate _ i] v
+  let c := rayDet f.rays[i] v
+  change a⁺ + b⁺ - f.wallCoefficient i * c⁺ = 0
+  have c_ne : c ≠ 0 := by
+    intro zero
+    change rayDet f.rays[i] v = 0 at zero
+    rw [← hp] at zero
+    rcases eq_or_eq_neg_of_det_eq_zero f i pos zero with same | same
+    · exact left_axis (f.ray_index_injective same)
+    · rw [hp, ← hn] at same
+      exact right_axis (f.ray_index_injective same)
+  have prev := f.rayDet_adjacent_same_halfPlane v pos neg hp hn ((finRotate f.rays.size).symm i)
+  simp only [Equiv.apply_symm_apply] at prev
+  have next := f.rayDet_adjacent_same_halfPlane v pos neg hp hn i
+  change (0 ≤ a ∧ 0 ≤ c) ∨ (a ≤ 0 ∧ c ≤ 0) at prev
+  change (0 ≤ c ∧ 0 ≤ b) ∨ (c ≤ 0 ∧ b ≤ 0) at next
+  have relation : a + b = f.wallCoefficient i * c := by
+    have equality := congrArg (fun u => rayDet u v) (f.wall i)
+    rwa [rayDet_add_left, rayDet_smul_left] at equality
+  rcases lt_or_gt_of_ne c_ne with negative | positive
+  · rw [posPart_eq_zero.mpr (show a ≤ 0 by omega), posPart_eq_zero.mpr (show b ≤ 0 by omega),
+      posPart_eq_zero.mpr negative.le, mul_zero, add_zero, sub_zero]
+  · rw [posPart_eq_self.mpr (show 0 ≤ a by omega), posPart_eq_self.mpr (show 0 ≤ b by omega),
+      posPart_eq_self.mpr positive.le, relation, sub_self]
 
 /-- The fiber of a marked ray is transported by the oriented frame change. -/
 theorem FrameChange.coordinates_fiber {f g : Fan} (frame : FrameChange f g) (r : ℕ)

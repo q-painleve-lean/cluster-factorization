@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.ExchangeMatrix.Charges.Mutation
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Mutation
 
 /-! # Exchange matrices of marked toric presentations -/
 
@@ -16,10 +16,10 @@ public section
 namespace ClusterFactorization
 
 /-- On every valid presentation, the exchange-matrix kernel equals the charge kernel. -/
-theorem CoordinateData.chargeMatrix_ker_eq (data : CoordinateData) :
-    (chargeMatrix data.shape.charge).toLin'.ker = (chargeMap data.shape.charge).ker := by
-  obtain ⟨i, j, independent⟩ := data.exists_independent_charges
-  exact ClusterFactorization.chargeMatrix_ker_eq data.shape.charge i j independent
+theorem PresentationShape.chargeMatrix_ker_eq {p : PresentationShape} (rankTwo : p.HasRankTwoCharges) :
+    (chargeMatrix p.charge).toLin'.ker = (chargeMap p.charge).ker := by
+  obtain ⟨i, j, independent⟩ := rankTwo
+  exact ClusterFactorization.chargeMatrix_ker_eq p.charge i j independent
 
 namespace PresentationShape
 

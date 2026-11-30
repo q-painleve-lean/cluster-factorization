@@ -45,7 +45,7 @@ private theorem sum_character_toricBoundary (f : Fan) (n : ℕ) (m : ℤ × ℤ)
     (r : MutationResult p k) : Fin r.shape.fan.rays.size ≃ Fin p.fan.rays.size :=
   finCongr (by rw [r.rays_eq, Array.size_map])
 
-private theorem MutationResult.shear_at {p : PresentationShape} {k : Fin p.labels.size}
+theorem MutationResult.shear_at {p : PresentationShape} {k : Fin p.labels.size}
     (r : MutationResult p k) (i : Fin p.fan.rays.size) :
     r.shape.fan.rays[r.rayIndex.symm i] = shearRay (p.charge k) p.fan.rays[i] := by
   have h := p.fan.shear_ray_at r.shape.fan (p.charge k) r.rays_eq i

@@ -7,7 +7,9 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Frame
+public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Admissibility
 
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalTransport
 import Mathlib.Logic.Equiv.Fintype
 
 /-! # Frame, label, and orientation changes of a decorated fan -/
@@ -23,6 +25,7 @@ inductive EquivalenceError
   | badBoundaryShift
   | badFan (error : Fan.InputError)
   | invalidPullback (error : InputError)
+  | invalidStructure (error : StructuralInput.Error)
   deriving DecidableEq, Repr
 
 /-- Transport the fan through an orientation-preserving integer frame. -/
@@ -149,38 +152,13 @@ def relabelStep (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
     (source : { c : CoordinateData // c.shape = p }) : ValidInput.AuxiliaryStep (q := p.relabelShape σ) (p.relabelPullback σ) source := by
   have count : (p.relabelShape σ).labels.size = p.labels.size := Array.size_ofFn
   have dim := congrArg (p.fan.rays.size - 2 + ·) count
-  refine ValidInput.ofMarkedAuxiliary (p := p) (q := p.relabelShape σ) (p.relabelPullback σ) (p.relabelPullback_pairing σ) dim rfl rfl rfl ?_ ?_ ?_ source
+  refine ValidInput.ofMarkedAuxiliary (p := p) (q := p.relabelShape σ) (p.relabelPullback σ) (p.relabelPullback_pairing σ) dim rfl rfl rfl ?_ source
   · intro i
     have h : (p.relabelShape σ).rayOfVertex (finCongr (congrArg List.length
       (show (p.relabelShape σ).cycle.vertices = p.cycle.vertices from rfl)).symm i) = p.rayOfVertex i :=
       p.relabel_rayOfVertex σ i
     rw [h]
     exact p.relabelPullback_boundary σ (p.rayOfVertex i)
-  · let term (i : Fin p.cycle.vertices.length) : p.fan.Coordinates (p.relabelShape σ).labels.size :=
-      (p.cycle.vertices[i].weight : ℤ) • (p.relabelShape σ).boundaryClass ((p.relabelShape σ).rayOfVertex i)
-    change (p.relabelPullback σ) (∑ i, term i) = p.weightedBoundary
-    rw [map_sum]
-    unfold weightedBoundary
-    apply Finset.sum_congr rfl
-    intro i _
-    let a : ℤ := p.cycle.vertices[i].weight
-    let D (u : Fin p.fan.rays.size) : p.fan.Coordinates (p.relabelShape σ).labels.size :=
-      (p.relabelShape σ).boundaryClass u
-    have h : term i = a • D (p.rayOfVertex i) :=
-      congrArg (fun u => a • D u) (p.relabel_rayOfVertex σ i)
-    calc
-      _ = p.relabelPullback σ (a • D (p.rayOfVertex i)) := congrArg (p.relabelPullback σ) h
-      _ = a • p.relabelPullback σ (D (p.rayOfVertex i)) := map_smul _ _ _
-      _ = _ := congrArg (a • ·) (p.relabelPullback_boundary σ (p.rayOfVertex i))
-  · let term (u : Fin p.fan.rays.size) : p.fan.Coordinates (p.relabelShape σ).labels.size :=
-      (p.relabelShape σ).boundaryClass u
-    change (p.relabelPullback σ) (-∑ i, term i) = p.canonicalClass
-    rw [map_neg, map_sum]
-    unfold canonicalClass
-    apply congrArg Neg.neg
-    apply Finset.sum_congr rfl
-    intro u _
-    exact p.relabelPullback_boundary σ u
 
 private def permOfInjective {m : ℕ} (f : Fin m → Fin m) (inj : Function.Injective f) : Equiv.Perm (Fin m) :=
   (Function.Embedding.toEquivRange ⟨f, inj⟩).trans <|
@@ -191,16 +169,14 @@ private theorem permOfInjective_apply {m : ℕ} (f : Fin m → Fin m) (inj : Fun
   unfold permOfInjective
   rfl
 
-/-- Renumber the labels. The submitted array gives an old label for each new label. -/
-def relabel (p : PresentationShape) (permutation : Array ℕ) :
-    Except EquivalenceError ValidInput := do
+private def decodeLabelPermutation (p : PresentationShape) (permutation : Array ℕ) :
+    Except EquivalenceError (Equiv.Perm (Fin p.labels.size)) := do
   if hsize : permutation.size = p.labels.size then
     let entry (i : Fin p.labels.size) := permutation[i.val]'(hsize.symm ▸ i.isLt)
     if hbounds : ∀ i, entry i < p.labels.size then
       let labelIndex (i : Fin p.labels.size) : Fin p.labels.size := ⟨entry i, hbounds i⟩
       if inj : ∀ a b, labelIndex a = labelIndex b → a = b then
-        let source ← p.coordinatesWithShape.mapError (.invalidPullback ∘ .source)
-        return (p.relabelStep (permOfInjective labelIndex (by intro a b h; exact inj a b h)) source).input
+        return permOfInjective labelIndex (by intro a b h; exact inj a b h)
       else
         throw .badLabelPermutation
     else
@@ -208,11 +184,15 @@ def relabel (p : PresentationShape) (permutation : Array ℕ) :
   else
     throw .badLabelPermutation
 
-/-- The validator replays a known label permutation as the certified auxiliary step. -/
-theorem relabel_eq (source : CoordinateData) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
-    source.shape.relabel (Array.ofFn fun i => (σ i).val) =
-      .ok (source.shape.relabelStep σ ⟨source, rfl⟩).input := by
-  let p := source.shape
+/-- Renumber the labels. The submitted array gives an old label for each new label. -/
+def relabel (p : PresentationShape) (permutation : Array ℕ) :
+    Except EquivalenceError ValidInput := do
+  let σ ← p.decodeLabelPermutation permutation
+  let source ← p.coordinatesWithShape.mapError (.invalidPullback ∘ .source)
+  return (p.relabelStep σ source).input
+
+private theorem decodeLabelPermutation_ofFn (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
+    p.decodeLabelPermutation (Array.ofFn fun i => (σ i).val) = .ok σ := by
   let permutation := Array.ofFn fun i => (σ i).val
   have size : permutation.size = p.labels.size := Array.size_ofFn
   let entry (i : Fin p.labels.size) := permutation[i.val]'(size.symm ▸ i.isLt)
@@ -224,13 +204,19 @@ theorem relabel_eq (source : CoordinateData) (σ : Equiv.Perm (Fin source.shape.
     σ.injective ((label_eq a).symm.trans (h.trans (label_eq b)))
   have agree : permOfInjective label (by intro a b h; exact injective a b h) = σ :=
     Equiv.ext fun i => (permOfInjective_apply _ _ i).trans (label_eq i)
-  change p.relabel permutation = _
-  unfold relabel
+  change p.decodeLabelPermutation permutation = _
+  unfold decodeLabelPermutation
   rw [dite_eq_left size, dite_eq_left (show ∀ i, entry i < p.labels.size from bounds)]
   rw [dite_eq_left (show ∀ a b, label a = label b → a = b from injective)]
-  rw [source.coordinatesWithShape_eq]
-  exact congrArg (fun e => Except.ok (p.relabelStep e ⟨source, rfl⟩).input) agree
+  exact congrArg Except.ok agree
 
+/-- The validator replays a known label permutation as the certified auxiliary step. -/
+theorem relabel_eq (source : CoordinateData) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
+    source.shape.relabel (Array.ofFn fun i => (σ i).val) =
+      .ok (source.shape.relabelStep σ ⟨source, rfl⟩).input := by
+  unfold relabel
+  simp only [decodeLabelPermutation_ofFn, bind, Except.bind, source.coordinatesWithShape_eq,
+    Except.mapError, pure, Except.pure]
 
 private def reflectRay (v : ℤ × ℤ) : ℤ × ℤ := (v.1, -v.2)
 
@@ -394,53 +380,55 @@ private theorem reflectedFullGram {p q : Fan} {r s : ℕ}
   simp only [e.injective.eq_iff]
   rw [add_comm (if j = finRotate p.rays.size i then (1 : ℤ) else 0)]
 
-private theorem boundaryData_of_reindex {p q : PresentationShape}
+private theorem markedBoundary_of_reindex {p q : PresentationShape}
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
     (rename : Equiv.Perm ℕ) (e : Fin q.cycle.vertices.length ≃ Fin p.cycle.vertices.length)
     (vertices : ∀ i, q.cycle.vertices[i] = { p.cycle.vertices[e i] with id := rename p.cycle.vertices[e i].id })
     (boundary : ∀ i, L (q.boundaryClass (q.rayOfVertex i)) = p.boundaryClass (p.rayOfVertex (e i))) :
-    (p.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses ∧
-      L q.weightedBoundary = p.weightedBoundary := by
-  constructor
-  · let entries (i : Fin p.cycle.vertices.length) :=
-      (rename p.cycle.vertices[i].id, L.symm (p.boundaryClass (p.rayOfVertex i)))
-    have positions : ((List.finRange q.cycle.vertices.length).map e).Perm
-        (List.finRange p.cycle.vertices.length) := by
-      apply (List.perm_ext_iff_of_nodup ((List.nodup_finRange _).map e.injective)
-        (List.nodup_finRange _)).mpr
-      intro i
-      simp only [List.mem_finRange, iff_true]
-      exact List.mem_map.mpr ⟨e.symm i, List.mem_finRange _, e.apply_symm_apply _⟩
-    have h := positions.symm.map entries
-    rw [List.map_map] at h
-    have targetEntries : (List.finRange q.cycle.vertices.length).map (entries ∘ e) =
-        q.markedBoundaryClasses := by
-      change _ = (List.finRange q.cycle.vertices.length).map _
-      apply List.map_congr_left
-      intro i _
-      exact Prod.ext (congrArg Boundary.Vertex.id (vertices i)).symm
-        ((congrArg L.symm (boundary i)).symm.trans (L.symm_apply_apply _))
-    have sourceEntries : p.markedBoundaryClasses.map (Prod.map rename L.symm) =
-        (List.finRange p.cycle.vertices.length).map entries := by
-      rw [PresentationShape.markedBoundaryClasses, List.map_map]
-      apply List.map_congr_left
-      intro i _
-      rfl
-    rw [sourceEntries, ← targetEntries]
-    exact h
-  · simp only [weightedBoundary, map_sum, map_smul]
-    apply Fintype.sum_equiv e
+    (p.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses := by
+  let entries (i : Fin p.cycle.vertices.length) :=
+    (rename p.cycle.vertices[i].id, L.symm (p.boundaryClass (p.rayOfVertex i)))
+  have positions : ((List.finRange q.cycle.vertices.length).map e).Perm
+      (List.finRange p.cycle.vertices.length) := by
+    apply (List.perm_ext_iff_of_nodup ((List.nodup_finRange _).map e.injective)
+      (List.nodup_finRange _)).mpr
     intro i
-    have weight := congrArg Boundary.Vertex.weight (vertices i)
-    exact congrArg₂ (fun (w : ℕ) (v : p.LatticeCoordinates) => (w : ℤ) • v) weight (boundary i)
+    simp only [List.mem_finRange, iff_true]
+    exact List.mem_map.mpr ⟨e.symm i, List.mem_finRange _, e.apply_symm_apply _⟩
+  have h := positions.symm.map entries
+  rw [List.map_map] at h
+  have targetEntries : (List.finRange q.cycle.vertices.length).map (entries ∘ e) =
+      q.markedBoundaryClasses := by
+    change _ = (List.finRange q.cycle.vertices.length).map _
+    apply List.map_congr_left
+    intro i _
+    exact Prod.ext (congrArg Boundary.Vertex.id (vertices i)).symm
+      ((congrArg L.symm (boundary i)).symm.trans (L.symm_apply_apply _))
+  have sourceEntries : p.markedBoundaryClasses.map (Prod.map rename L.symm) =
+      (List.finRange p.cycle.vertices.length).map entries := by
+    rw [PresentationShape.markedBoundaryClasses, List.map_map]
+    apply List.map_congr_left
+    intro i _
+    rfl
+  rw [sourceEntries, ← targetEntries]
+  exact h
 
-private theorem validateReflectedPresentation (source : CoordinateData) (f : Fan)
-    (size : source.shape.fan.rays.size = f.rays.size) (rays : f.rays = source.shape.reflectedRays) :
-    let p := source.shape
-    let q := p.reflectedPresentation f size
-    ∃ action, ValidInput.validateMarkedStep p q rfl ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
-      (Fan.reindexCoordinates (p.reflectedGeneratorIndex f size)) = .ok action ∧ action.source = source := by
-  let p := source.shape
+private structure ReindexedPresentation (p q : PresentationShape) (marking : BoundaryMarking p.n) where
+  pullback : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates
+  pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (pullback x) (pullback y) =
+    (q.fan.gram q.labels.size).toBilin' x y
+  dimension : q.fan.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size
+  rename : Equiv.Perm ℕ
+  minimum : ∀ j : Fin p.n, rename j.val = (marking.vertices.symm j).val
+  history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
+    ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
+    p.history.reverseInsertions q.history.reverseInsertions
+  boundary : (p.markedBoundaryClasses.map (Prod.map rename pullback.symm)).Perm q.markedBoundaryClasses
+  numerical : ∀ x, x ∈ q.numericalMonoid ↔ pullback x ∈ p.numericalMonoid
+
+private def reflectedReindex (p : PresentationShape) (f : Fan)
+    (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.reflectedRays) :
+    ReindexedPresentation p (p.reflectedPresentation f size) ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ := by
   let q := p.reflectedPresentation f size
   let _ := p.offset.neZero
   let _ : NeZero f.rays.size := size ▸ p.offset.neZero
@@ -503,11 +491,7 @@ private theorem validateReflectedPresentation (source : CoordinateData) (f : Fan
     rw [boundary, ray]
     exact congrArg p.boundaryClass (forward.symm_apply_apply _)
   let rename := Boundary.History.reflectId p.history.base_pos
-  obtain ⟨marked, weighted⟩ := boundaryData_of_reindex L rename r.indices p.history.reflect_vertices_at markedAt
-  have canonical : L q.canonicalClass = p.canonicalClass := by
-    simp only [canonicalClass, map_neg, map_sum]
-    apply congrArg Neg.neg
-    exact Fintype.sum_equiv forward.symm _ _ boundary
+  have marked := markedBoundary_of_reindex L rename r.indices p.history.reflect_vertices_at markedAt
   let marker : BoundaryMarking p.n := ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
   have minimal (i : Fin p.n) : rename i.val = (marker.vertices.symm i).val := by
     rw [← BoundaryMarking.symm_vertices, show marker.symm = marker from BoundaryMarking.symm_reversing _]
@@ -527,8 +511,19 @@ private theorem validateReflectedPresentation (source : CoordinateData) (f : Fan
   have rank : q.fan.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size := by
     change f.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size
     rw [show q.labels.size = p.labels.size from Array.size_map, ← size]
-  exact ValidInput.validateMarkedStep_of_reindexing (q := q) source rfl marker L pairing rank rename minimal
-    history marked weighted canonical
+  exact ⟨L, pairing, rank, rename, minimal, history, marked,
+    p.mem_numericalMonoid_iff_of_reindex L pairing forward.symm labels boundary exceptional⟩
+
+private theorem validateReflectedPresentation (source : CoordinateData) (f : Fan)
+    (size : source.shape.fan.rays.size = f.rays.size) (rays : f.rays = source.shape.reflectedRays) :
+    let p := source.shape
+    let q := p.reflectedPresentation f size
+    ∃ action, ValidInput.validateMarkedStep p q rfl ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
+      (Fan.reindexCoordinates (p.reflectedGeneratorIndex f size)) = .ok action ∧ action.source = source := by
+  let r := reflectedReindex source.shape f size rays
+  exact ValidInput.validateMarkedStep_of_reindexing (q := source.shape.reflectedPresentation f size)
+    source rfl _ r.pullback r.pairing r.dimension r.rename
+    r.minimum r.history r.boundary
 
 /-- Reverse the ray order, transport by the fixed determinant-minus-one frame, and
 reflect the directed boundary history. -/
@@ -585,12 +580,10 @@ private theorem rotatedPresentation_rayOfVertex (p : PresentationShape) {shift :
       rw [modulo, Nat.mod_add_mod, Nat.add_assoc]
     _ = _ := (p.rayOfVertex_val _).symm
 
-/-- A rotation by a valid minimal index succeeds on every checked presentation. -/
-theorem rotateBoundary_succeeds (source : CoordinateData) (shift : Fin source.shape.n) :
-    ∃ action, source.shape.rotateBoundary shift = .ok action ∧ action.source = source := by
-  let p := source.shape
+private def rotatedReindex (p : PresentationShape) (shift : Fin p.n)
+    (r : Boundary.History.Rotation p.history shift) :
+    ReindexedPresentation p (p.rotatedPresentation r) ⟨.preserving, shift⟩ := by
   have := shift.neZero
-  obtain ⟨r, replayed⟩ := Option.isSome_iff_exists.mp (p.history.rotate_isSome shift)
   let q := p.rotatedPresentation r
   let marker : BoundaryMarking p.n := ⟨.preserving, shift⟩
   let rename := Boundary.History.rotateId shift
@@ -619,9 +612,29 @@ theorem rotateBoundary_succeeds (source : CoordinateData) (shift : Fin source.sh
   have boundary (i : Fin q.cycle.vertices.length) :
       L (q.boundaryClass (q.rayOfVertex i)) = p.boundaryClass (p.rayOfVertex (r.indices i)) :=
     congrArg p.boundaryClass (p.rotatedPresentation_rayOfVertex r i)
-  obtain ⟨marked, weighted⟩ := boundaryData_of_reindex L rename r.indices r.vertices_at boundary
-  obtain ⟨result, checked, sourceEq⟩ := ValidInput.validateMarkedStep_of_reindexing (q := q) source rfl marker L
-    (fun _ _ => rfl) rfl rename minimal history marked weighted rfl
+  have marked := markedBoundary_of_reindex L rename r.indices r.vertices_at boundary
+  have numerical : ∀ x, x ∈ q.numericalMonoid ↔ L x ∈ p.numericalMonoid := by
+    intro x
+    unfold PresentationShape.numericalMonoid
+    have same : Set.range q.latticeMark = Set.range p.latticeMark := by
+      congr 1
+      funext i
+      cases i with
+      | inl i => exact (q.latticeMark_boundary i).trans (p.latticeMark_boundary i).symm
+      | inr i => exact (q.latticeMark_exceptional i).trans (p.latticeMark_exceptional i).symm
+    rw [same]
+    rfl
+  exact ⟨L, fun _ _ => rfl, rfl, rename, minimal, history, marked, numerical⟩
+
+/-- A rotation by a valid minimal index succeeds on every checked presentation. -/
+theorem rotateBoundary_succeeds (source : CoordinateData) (shift : Fin source.shape.n) :
+    ∃ action, source.shape.rotateBoundary shift = .ok action ∧ action.source = source := by
+  let p := source.shape
+  obtain ⟨r, replayed⟩ := Option.isSome_iff_exists.mp (p.history.rotate_isSome shift)
+  let aligned := rotatedReindex p shift r
+  obtain ⟨result, checked, sourceEq⟩ := ValidInput.validateMarkedStep_of_reindexing
+    (q := p.rotatedPresentation r) source rfl _
+    aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
   refine ⟨result, ?_, sourceEq⟩
   unfold rotateBoundary
   rw [replayed]
@@ -823,5 +836,184 @@ theorem rotateBoundary_inverse {p : PresentationShape} {shift : Fin p.n} {result
       subst shape
       rfl
     exact (transport result.target.shape spec.target_shape).trans reverse
+
+/-- Check the structural action of an oriented change of frame. -/
+def reframeStructural (source : Boundary.ValidatedPresentation) (A : Matrix (Fin 2) (Fin 2) ℤ) :
+    Except EquivalenceError {step : StructuralInput // step.source = source} := do
+  let p := source.shape
+  if unit : A.det = 1 then
+    match hf : Fan.validate (p.fan.rays.map (Fan.frameRay A)) with
+    | .error error => throw (.badFan error)
+    | .ok fan =>
+      let frame := p.fan.frameChangeOfMap fan A unit (Fan.validate_rays hf)
+      let step := frameStructuralStep source frame
+      return ⟨step.input, step.source_eq⟩
+  else
+    throw .badFrameDeterminant
+
+/-- The general frame checker recognizes a specified unimodular image. -/
+theorem reframeStructural_eq (source : Boundary.ValidatedPresentation) (f : Fan)
+    (A : Matrix (Fin 2) (Fin 2) ℤ) (unit : A.det = 1)
+    (rays : f.rays = source.shape.fan.rays.map (Fan.frameRay A)) :
+    let step := frameStructuralStep source (source.shape.fan.frameChangeOfMap f A unit rays)
+    reframeStructural source A = .ok ⟨step.input, step.source_eq⟩ := by
+  have accepted : Fan.validate (source.shape.fan.rays.map (Fan.frameRay A)) = .ok f := by
+    rw [← rays]
+    exact Fan.validate_complete f.smoothCycle
+  unfold reframeStructural
+  dsimp only
+  rw [dite_eq_left unit]
+  split
+  · rename_i err checked
+    rw [accepted] at checked
+    cases checked
+  · rename_i fan checked
+    have same := Except.ok.inj (checked.symm.trans accepted)
+    subst fan
+    rfl
+
+/-- Compute the specified-lattice restriction of a label permutation. -/
+def relabelStructuralStep (source : Boundary.ValidatedPresentation) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
+    StructuralInput.AuxiliaryRestriction source (source.shape.relabelShape σ) (source.shape.relabelPullback σ)
+      ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ := by
+  let p := source.shape
+  let q := p.relabelShape σ
+  let labels := p.relabelIndices σ
+  have transported (i : Fin q.labels.size) : q.charge i = p.charge (labels i) := by
+    change p.fan.rays[q.labels[i]] = p.fan.rays[p.labels[labels i]]
+    exact congrArg (fun u : Fin p.fan.rays.size => p.fan.rays[u]) (p.relabel_label σ i)
+  have charges : q.HasRankTwoCharges := by
+    obtain ⟨i, j, independent⟩ := source.chargesRankTwo
+    refine ⟨labels.symm i, labels.symm j, ?_⟩
+    rw [transported, transported, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+    exact independent
+  have dim := congrArg (p.fan.rays.size - 2 + ·) (show q.labels.size = p.labels.size from Array.size_ofFn)
+  refine StructuralInput.ofMarkedAuxiliary source charges (p.relabelPullback σ) (p.relabelPullback_pairing σ)
+    dim rfl rfl rfl ?_
+  intro i
+  have h : q.rayOfVertex (finCongr (congrArg List.length (show q.cycle.vertices = p.cycle.vertices from rfl)).symm i) =
+      p.rayOfVertex i := p.relabel_rayOfVertex σ i
+  rw [h]
+  exact p.relabelPullback_boundary σ (p.rayOfVertex i)
+
+/-- Read a label permutation from the finite serialization and apply its structural action. -/
+def relabelStructural (source : Boundary.ValidatedPresentation) (permutation : Array ℕ) :
+    Except EquivalenceError {step : StructuralInput // step.source = source} := do
+  let σ ← source.shape.decodeLabelPermutation permutation
+  let step := relabelStructuralStep source σ
+  return ⟨step.input, step.source_eq⟩
+
+theorem relabelStructural_eq (source : Boundary.ValidatedPresentation) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
+    let step := relabelStructuralStep source σ
+    relabelStructural source (Array.ofFn fun i => (σ i).val) = .ok ⟨step.input, step.source_eq⟩ := by
+  unfold relabelStructural
+  simp only [decodeLabelPermutation_ofFn, bind, Except.bind, pure, Except.pure]
+
+/-- Check the structural action of reversing the boundary orientation. -/
+def reverseOrientationStructural (source : Boundary.ValidatedPresentation) :
+    Except EquivalenceError {step : StructuralInput // step.source = source} := do
+  let p := source.shape
+  match hf : Fan.validate p.reflectedRays with
+  | .error err => throw (.badFan err)
+  | .ok fan =>
+    have size : p.fan.rays.size = fan.rays.size := Eq.symm <|
+      (congrArg Array.size (Fan.validate_rays hf)).trans Array.size_ofFn
+    let q := p.reflectedPresentation fan size
+    let L : q.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates :=
+      Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size)
+    let step ← (StructuralInput.validateAuxiliaryMove source q rfl
+      ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ L).mapError .invalidStructure
+    return ⟨step.val, step.property.1⟩
+
+/-- Check rotation of the ray array while retaining the marked boundary. -/
+@[expose] def rotateRaysStructural (source : Boundary.ValidatedPresentation) (shift : Fin source.shape.fan.rays.size) :
+    {step : StructuralInput // step.source = source} :=
+  let step := frameStructuralStep source (source.shape.fan.rotateRaysFrame shift)
+  ⟨step.input, step.source_eq⟩
+
+/-- Check the structural action of changing the boundary origin. -/
+def rotateBoundaryStructural (source : Boundary.ValidatedPresentation) (shift : Fin source.shape.n) :
+    Except EquivalenceError {step : StructuralInput // step.source = source} := do
+  let p := source.shape
+  let some rotated := p.history.rotate shift | throw .badBoundaryShift
+  let step ← (StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation rotated) rfl
+    ⟨.preserving, shift⟩ LinearMap.id).mapError .invalidStructure
+  return ⟨step.val, step.property.1⟩
+
+/-- Rotation succeeds on every validated presentation and retains the prescribed signed marking. -/
+theorem rotateBoundaryStructural_succeeds (source : Boundary.ValidatedPresentation) (shift : Fin source.shape.n) :
+    ∃ action, rotateBoundaryStructural source shift = .ok action ∧
+      HEq action.val.marking (⟨.preserving, shift⟩ : BoundaryMarking source.shape.n) ∧ action.val.Admissible := by
+  let p := source.shape
+  obtain ⟨r, found⟩ := Option.isSome_iff_exists.mp (p.history.rotate_isSome shift)
+  let aligned := rotatedReindex p shift r
+  have charges : (p.rotatedPresentation r).HasRankTwoCharges := source.chargesRankTwo
+  obtain ⟨step, checked⟩ := StructuralInput.validateAuxiliaryMove_of_reindexing source charges rfl _
+    aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
+  refine ⟨⟨step.input, step.source_eq⟩, ?_, step.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
+  unfold rotateBoundaryStructural
+  change (show Except EquivalenceError {a : StructuralInput // a.source = source} from do
+    let some r := p.history.rotate shift | throw EquivalenceError.badBoundaryShift
+    let step ← (StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation r) rfl
+      ⟨.preserving, shift⟩ LinearMap.id).mapError EquivalenceError.invalidStructure
+    return ⟨step.val, step.property.1⟩) = _
+  rw [found]
+  have exactCheck : StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation r) rfl
+      ⟨.preserving, shift⟩ LinearMap.id = .ok ⟨step.input, step.source_eq, step.target_shape⟩ := checked
+  simp only [exactCheck, Except.mapError, bind, Except.bind, pure, Except.pure]
+
+private theorem reflectedPresentation_hasRankTwoCharges (p : PresentationShape) (f : Fan)
+    (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.reflectedRays)
+    (charges : p.HasRankTwoCharges) : (p.reflectedPresentation f size).HasRankTwoCharges := by
+  let _ := p.offset.neZero
+  let _ : NeZero f.rays.size := size ▸ p.offset.neZero
+  let q := p.reflectedPresentation f size
+  let labels : Fin q.labels.size ≃ Fin p.labels.size := finCongr Array.size_map
+  have charge (i : Fin q.labels.size) : q.charge i = reflectRay (p.charge (labels i)) := by
+    have label : q.labels[i] = Fin.reflectIndices size p.labels[labels i] :=
+      Array.getElem_map _ _
+    change f.rays[q.labels[i]] = _
+    rw [label]
+    exact p.reflectedRays_at size rays p.labels[labels i]
+  obtain ⟨i, j, independent⟩ := charges
+  refine ⟨labels.symm i, labels.symm j, ?_⟩
+  change rayDet (q.charge (labels.symm i)) (q.charge (labels.symm j)) ≠ 0
+  rw [charge, charge, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  simp only [reflectRay, rayDet, Matrix.det_fin_two_of, mul_neg] at independent ⊢
+  intro zero
+  apply independent
+  linarith
+
+/-- Reflection succeeds on every validated presentation and reverses the directed boundary. -/
+theorem reverseOrientationStructural_succeeds (source : Boundary.ValidatedPresentation) :
+    ∃ action, reverseOrientationStructural source = .ok action ∧
+      HEq action.val.marking (⟨.reversing, ⟨0, source.shape.history.base_pos⟩⟩ :
+        BoundaryMarking source.shape.n) ∧ action.val.Admissible := by
+  unfold reverseOrientationStructural
+  dsimp only
+  split
+  · rename_i err checked
+    rw [Fan.validate_complete source.shape.reflectedRays_smooth] at checked
+    cases checked
+  · rename_i fan hf
+    let p := source.shape
+    have rays := Fan.validate_rays hf
+    let size : p.fan.rays.size = fan.rays.size :=
+      ((congrArg Array.size rays).trans Array.size_ofFn).symm
+    let q := p.reflectedPresentation fan size
+    let aligned := reflectedReindex p fan size rays
+    have charges := reflectedPresentation_hasRankTwoCharges p fan size rays source.chargesRankTwo
+    obtain ⟨step, checked⟩ := StructuralInput.validateAuxiliaryMove_of_reindexing source charges rfl _
+      aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
+    refine ⟨⟨step.input, step.source_eq⟩, ?_, step.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
+    have exactCheck : StructuralInput.validateAuxiliaryMove source q rfl
+        ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ (Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size)) =
+        .ok ⟨step.input, step.source_eq, step.target_shape⟩ := checked
+    change (show Except EquivalenceError {a : StructuralInput // a.source = source} from do
+      let step ← (StructuralInput.validateAuxiliaryMove source q rfl
+        ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
+        (Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size))).mapError EquivalenceError.invalidStructure
+      return ⟨step.val, step.property.1⟩) = _
+    simp only [exactCheck, Except.mapError, bind, Except.bind, pure, Except.pure]
 
 end ClusterFactorization.PresentationShape

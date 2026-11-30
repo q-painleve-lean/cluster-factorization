@@ -20,30 +20,6 @@ public section
 
 namespace ClusterFactorization.PresentationShape
 
-/-- The ray vector at a label. -/
-@[expose] def charge (p : PresentationShape) (i : Fin p.labels.size) : ℤ × ℤ :=
-  p.fan.rays[p.labels[i]]
-
-/-- The primitive charge at a label is nonzero. -/
-theorem charge_ne_zero (p : PresentationShape) (i : Fin p.labels.size) : p.charge i ≠ 0 := by
-  intro hz
-  have hd := p.fan.smoothCycle.det_succ p.labels[i]
-  change rayDet (p.charge i) p.fan.rays[finRotate _ p.labels[i]] = 1 at hd
-  simp [hz, rayDet, Matrix.det_fin_two_of] at hd
-
-/-- A decorated star preserves the integer charge at every interior label. -/
-theorem starSubdivide_charge (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
-    (i : Fin p.labels.size) :
-    (p.starSubdivide edge).charge (finCongr (p.starSubdivide_labelCount edge).symm i) =
-      p.charge i := by
-  let q := p.starSubdivide edge
-  let lift : Fin p.fan.rays.size → Fin q.fan.rays.size :=
-    p.fan.starSubdivideLift (p.rayOfVertex edge)
-  have hl : q.labels[finCongr (p.starSubdivide_labelCount edge).symm i] = lift p.labels[i] :=
-    p.starSubdivide_label edge i
-  exact (congrArg (fun j : Fin q.fan.rays.size => q.fan.rays[j.val]'j.isLt) hl).trans
-    (p.fan.starSubdivide_get_lift (p.rayOfVertex edge) p.labels[i])
-
 /-- Failed conditions when executing a fan mutation. -/
 inductive MutationError
   | missingOppositeRay
@@ -185,5 +161,35 @@ chronological positions of its corner centers. -/
   have endpoint : result.fan = r.shape.fan := Fan.ext (result.rays_eq.trans r.rays_eq.symm)
   let pathAt := result.refinement.toEndpoint endpoint
   exact ⟨pathAt.val, pathAt.property.trans result.edges_eq⟩
+
+/-- The selected charge remains independent of any charge which was transverse to it. -/
+theorem MutationResult.hasRankTwoCharges {p : PresentationShape} {k : Fin p.labels.size}
+    (r : MutationResult p k) (rankTwo : p.HasRankTwoCharges) : r.shape.HasRankTwoCharges := by
+  let v := p.charge k
+  let a := p.fan.rays[(finRotate p.fan.rays.size).symm p.labels[k]]
+  have ha : rayDet a v = 1 := by
+    simpa only [a, v, charge, Equiv.apply_symm_apply] using
+      p.fan.smoothCycle.det_succ ((finRotate p.fan.rays.size).symm p.labels[k])
+  have transverse : ∃ i, rayDet (p.charge i) v ≠ 0 := by
+    obtain ⟨i, j, independent⟩ := rankTwo
+    by_contra! h
+    have parallel (l : Fin p.labels.size) : p.charge l = rayDet a (p.charge l) • v := by
+      have coords := Fan.determinant_coordinates a v (p.charge l) ha
+      rw [h l, zero_smul, zero_add] at coords
+      exact coords.symm
+    apply independent
+    conv_lhs => arg 1; rw [parallel i]
+    conv_lhs => arg 2; rw [parallel j]
+    rw [rayDet_smul_left, rayDet_smul_right, rayDet_self, mul_zero, mul_zero]
+  obtain ⟨i, transverse⟩ := transverse
+  have other : i ≠ k := fun eq => transverse (by subst i; exact rayDet_self _)
+  let e := finCongr r.labels_size.symm
+  refine ⟨e i, e k, ?_⟩
+  have ith := r.charges_eq i
+  have kth := r.charges_eq k
+  rw [mutateCharges_apply, ite_eq_right other] at ith
+  rw [mutateCharges_apply, ite_eq_left rfl] at kth
+  rw [ith, kth, ← neg_one_zsmul (p.charge k), rayDet_smul_right, det_through_shear, neg_one_mul]
+  exact neg_ne_zero.mpr transverse
 
 end ClusterFactorization.PresentationShape

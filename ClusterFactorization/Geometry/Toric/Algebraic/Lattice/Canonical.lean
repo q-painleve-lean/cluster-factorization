@@ -7,10 +7,10 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pairing
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
-import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path
 
 /-! # The square of the auxiliary canonical class -/
 
@@ -28,6 +28,23 @@ private theorem canonicalCoordinates_starPath {f g : Fan} (path : Fan.StarPath f
   have h := path.reduce_toricCoefficients r (fun _ => -1) (fun _ => -1) (fun _ => 1)
   rw [path.toricCoefficients_canonical] at h
   simpa only [neg_neg] using h.symm
+
+/-- The canonical class has intersection minus one with every total-transform corner. -/
+theorem PresentationShape.canonicalClass_pair_corner (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (i : Fin path.edges.length) :
+    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (path.cornerExceptional p.labels.size i) = -1 := by
+  rw [p.canonicalClass_eq_reduce]
+  change (p.fan.gram p.labels.size).toBilin' (canonicalCoordinates p.fan p.labels.size)
+    (path.cornerExceptional p.labels.size i) = -1
+  rw [← canonicalCoordinates_starPath path]
+  simp only [Fan.StarPath.cornerExceptional, Fan.StarPath.coordinates_pairing, map_zero,
+    one_mul, zero_sub, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+
+/-- The canonical class has intersection minus one with each interior exception. -/
+theorem PresentationShape.canonicalClass_pair_exceptional (p : PresentationShape) (i : Fin p.labels.size) :
+    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (p.exceptional i) = -1 := by
+  simp only [PresentationShape.canonicalClass, map_neg, map_sum, LinearMap.neg_apply, LinearMap.sum_apply,
+    p.boundaryClass_pairing_exceptional, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
 
 private theorem canonicalSquare_starPath {f g : Fan} (path : Fan.StarPath f g) (r : ℕ) :
     (g.gram r).toBilin' (canonicalCoordinates g r) (canonicalCoordinates g r) =

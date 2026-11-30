@@ -24,6 +24,7 @@ inductive HistoryOrderError
   | invalidHistory (error : History.InputError)
   | differentLeaves
   | invalidPullback (error : InputError)
+  | invalidStructure (error : StructuralInput.Error)
   deriving DecidableEq, Repr
 
 private structure HistoryOrder (p : PresentationShape) where
@@ -103,25 +104,98 @@ private theorem HistoryOrder.insertedBoundarySpan {p : PresentationShape} (order
       rw [order.rayOfVertex, back]
       rfl
 
-/-- Check and replay a new insertion order for the same marked subdivision trees. -/
-def reorderHistory (p : PresentationShape) (steps : Array ℕ) : Except HistoryOrderError ValidInput := do
+private def decodeHistoryOrder (p : PresentationShape) (steps : Array ℕ) :
+    Except HistoryOrderError (HistoryOrder p) := do
   let ⟨cycle, history⟩ ← (History.validate p.n steps).mapError .invalidHistory
   if leaves : history.addressed.leaves = p.history.addressed.leaves then
-    let order : HistoryOrder p := ⟨cycle, history, leaves⟩
-    (ValidInput.validatePreservingStep p order.shape rfl LinearMap.id).mapError .invalidPullback
+    return ⟨cycle, history, leaves⟩
   else
     .error .differentLeaves
 
-private theorem boundary_at_cast (data : CoordinateData) {q : PresentationShape} (shape : data.shape = q)
-    (i : Fin data.shape.n) :
-    ∃ j : Fin q.cycle.vertices.length, q.cycle.vertices[j].id = i.val ∧
-      (shape ▸ data.contracted : Coordinates q 10).projection (q.boundaryClass (q.rayOfVertex j)) =
-        data.boundary i := by
-  subst q
-  have mem : (i.val, data.boundary i) ∈ data.contracted.boundary := by
-    rw [data.boundary_eq]
+/-- Check and replay a new insertion order for the same marked subdivision trees. -/
+def reorderHistory (p : PresentationShape) (steps : Array ℕ) : Except HistoryOrderError ValidInput := do
+  let order ← p.decodeHistoryOrder steps
+  (ValidInput.validatePreservingStep p order.shape rfl LinearMap.id).mapError .invalidPullback
+
+/-- Change the insertion order using the general specified lattices. -/
+def reorderHistoryStructural (source : ValidatedPresentation) (steps : Array ℕ) :
+    Except HistoryOrderError {step : StructuralInput // step.source = source} := do
+  let p := source.shape
+  let order ← p.decodeHistoryOrder steps
+  let step ← (StructuralInput.validateAuxiliaryMove source order.shape rfl
+    ⟨.preserving, ⟨0, p.history.base_pos⟩⟩ LinearMap.id).mapError .invalidStructure
+  return ⟨step.val, step.property.1⟩
+
+private theorem HistoryOrder.spans {p : PresentationShape} (order : HistoryOrder p) {d e : ℕ}
+    {s : Coordinates p d} {t : Coordinates order.shape e}
+    (source : Boundary.coordinates p = .ok ⟨d, s⟩) (target : Boundary.coordinates order.shape = .ok ⟨e, t⟩) :
+    t.exceptionalSpan.map (LinearEquiv.refl ℤ p.LatticeCoordinates).toLinearMap = s.exceptionalSpan := by
+  change t.exceptionalSpan.map (LinearMap.id : p.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates) = s.exceptionalSpan
+  rw [Submodule.map_id, Coordinates.exceptionalSpan_eq target, order.insertedBoundarySpan,
+    Coordinates.exceptionalSpan_eq source]
+
+private theorem HistoryOrder.pairing {p : PresentationShape} (order : HistoryOrder p)
+    (x y : order.shape.LatticeCoordinates) :
+    (p.fan.gram p.labels.size).toBilin'
+      ((LinearEquiv.refl ℤ p.LatticeCoordinates) x) ((LinearEquiv.refl ℤ p.LatticeCoordinates) y) =
+      (order.shape.fan.gram order.shape.labels.size).toBilin' x y := by
+  rfl
+
+private def HistoryOrder.restriction {p : PresentationShape} (order : HistoryOrder p) {d e : ℕ}
+    {s : Coordinates p d} {t : Coordinates order.shape e}
+    (source : Boundary.coordinates p = .ok ⟨d, s⟩) (target : Boundary.coordinates order.shape = .ok ⟨e, t⟩) :=
+  s.restrictEquivalenceOfSpan t (LinearEquiv.refl ℤ p.LatticeCoordinates) order.pairing
+    (order.spans source target)
+
+private theorem HistoryOrder.restriction_boundaryAt {p : PresentationShape} (order : HistoryOrder p) {d e : ℕ}
+    {s : Coordinates p d} {t : Coordinates order.shape e}
+    (source : Boundary.coordinates p = .ok ⟨d, s⟩) (target : Boundary.coordinates order.shape = .ok ⟨e, t⟩)
+    (i : Fin p.n) : (order.restriction source target).val (t.boundaryAt i) = s.boundaryAt i := by
+  have mem : (i.val, t.boundaryAt i) ∈ t.boundary := by
+    rw [coordinates_boundary_eq target]
     exact List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩
-  exact data.contracted.boundary_from_projection _ mem
+  obtain ⟨j, hj, projection⟩ := t.boundary_from_projection _ mem
+  have tag : order.cycle.vertices[j].minimalId p.n = some i.val :=
+    (Vertex.minimalId_eq_some_iff _ _).mpr ⟨hj ▸ i.isLt, hj⟩
+  have original := (order.minimalId j).symm.trans tag
+  have id := ((Vertex.minimalId_eq_some_iff _ _).mp original).2
+  change t.projection (order.shape.boundaryClass (order.shape.rayOfVertex j)) = t.boundaryAt i at projection
+  rw [← projection]
+  refine (Coordinates.restrictEquivalenceOfSpan_projection s t (LinearEquiv.refl ℤ p.LatticeCoordinates)
+    order.pairing (order.spans source target) _).trans ?_
+  change s.projection (order.shape.boundaryClass (order.shape.rayOfVertex j)) = _
+  rw [order.rayOfVertex]
+  exact Coordinates.boundary_projection source _ i id
+
+private theorem HistoryOrder.structuralStep (source : ValidatedPresentation) (order : HistoryOrder source.shape)
+    (t : Coordinates order.shape source.rank)
+    (computed : Boundary.coordinates order.shape = .ok ⟨source.rank, t⟩) :
+    ∃ step : StructuralInput.AuxiliaryRestriction source order.shape
+        (LinearEquiv.refl ℤ source.shape.LatticeCoordinates) ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩,
+      reorderHistoryStructural source order.history.edgeIndices.toArray = .ok ⟨step.input, step.source_eq⟩ := by
+  let R := order.restriction source.contraction_eq computed
+  have pairing (x y : Fin source.rank → ℤ) :
+      source.contracted.gram.toBilin' (R.val x) (R.val y) = t.gram.toBilin' x y := by
+    rw [← source.contracted.pairing, R.property, R.property]
+    exact t.pairing x y
+  let marking : BoundaryMarking source.shape.n := ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
+  have boundary (i : Fin order.shape.n) :
+      R.val (t.boundaryAt i) = source.contracted.boundaryAt (marking.vertices (finCongr rfl i)) := by
+    rw [BoundaryMarking.vertices_preserving_zero]
+    exact order.restriction_boundaryAt source.contraction_eq computed i
+  have charges : order.shape.HasRankTwoCharges := source.chargesRankTwo
+  obtain ⟨step, seen⟩ := StructuralInput.validateAuxiliaryMove_ofEquiv source charges rfl marking
+    (LinearEquiv.refl ℤ _) t computed R.val pairing boundary R.property
+  refine ⟨step, ?_⟩
+  unfold reorderHistoryStructural decodeHistoryOrder
+  dsimp only
+  rw [order.history.validate_edgeIndices]
+  simp only [Except.mapError, bind, Except.bind, dite_eq_left order.leaves, pure, Except.pure]
+  change ((StructuralInput.validateAuxiliaryMove source order.shape rfl marking LinearMap.id).mapError
+    HistoryOrderError.invalidStructure).bind _ = _
+  rw [show (LinearMap.id : source.shape.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates) =
+    (LinearEquiv.refl ℤ _).toLinearMap from rfl, seen]
+  rfl
 
 private def HistoryOrder.step (source : CoordinateData) (order : HistoryOrder source.shape)
     (target : CoordinateData) (shape : target.shape = order.shape) :
@@ -129,39 +203,28 @@ private def HistoryOrder.step (source : CoordinateData) (order : HistoryOrder so
   let p := source.shape
   let q := order.shape
   let t : Coordinates order.shape 10 := shape ▸ target.contracted
-  let L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates := LinearEquiv.refl ℤ _
-  have pairing (x y : q.LatticeCoordinates) :
-      (p.fan.gram p.labels.size).toBilin' (L x) (L y) = (q.fan.gram q.labels.size).toBilin' x y := rfl
-  have atTarget (z : PresentationShape) (hz : target.shape = z) :
-      (hz ▸ target.contracted : Coordinates z 10).exceptionalSpan = z.insertedBoundarySpan := by
+  have computed (z : PresentationShape) (hz : target.shape = z) :
+      Boundary.coordinates z = .ok ⟨10, (hz ▸ target.contracted : Coordinates z 10)⟩ := by
     subst z
-    exact target.exceptionalSpan_eq
-  have spans : t.exceptionalSpan.map L.toLinearMap = source.contracted.exceptionalSpan := by
-    change t.exceptionalSpan.map (LinearMap.id : p.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates) = _
-    rw [Submodule.map_id, atTarget q shape, order.insertedBoundarySpan, source.exceptionalSpan_eq]
-  let R := source.contracted.restrictEquivalenceOfSpan t L pairing spans
+    exact target.contraction_eq
+  let R := order.restriction source.contraction_eq (computed q shape)
   have hn : target.shape.n = source.shape.n :=
     (congrArg PresentationShape.n shape).trans (show order.shape.n = source.shape.n from rfl)
   let marking : BoundaryMarking source.shape.n := ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
   have hpair (x y : Fin 10 → ℤ) :
       source.contracted.gram.toBilin' (R.val x) (R.val y) = target.contracted.gram.toBilin' x y := by
-    rw [← source.contracted.pairing, R.property, R.property, pairing, t.pairing,
-      target.contracted.gram_castShape shape]
+    rw [← source.contracted.pairing, R.property, R.property]
+    exact (t.pairing x y).trans (congrArg (fun A => A.toBilin' x y) (target.contracted.gram_castShape shape))
   have hboundary (i : Fin target.shape.n) :
       R.val (target.boundary i) = source.boundary (marking.vertices (finCongr hn i)) := by
-    rw [BoundaryMarking.vertices_preserving_zero]
-    obtain ⟨j, hj, projection⟩ := boundary_at_cast target shape i
-    change q.cycle.vertices[j].id = i.val at hj
-    have small : i.val < p.n := hn ▸ i.isLt
-    have tag : q.cycle.vertices[j].minimalId p.n = some i.val :=
-      (Vertex.minimalId_eq_some_iff _ _).mpr ⟨hj ▸ small, hj⟩
-    have original := (order.minimalId j).symm.trans tag
-    have hId := ((Vertex.minimalId_eq_some_iff _ _).mp original).2
-    rw [← projection, source.contracted.restrictEquivalenceOfSpan_projection t L pairing spans]
-    change source.contracted.projection (q.boundaryClass (q.rayOfVertex j)) =
-      source.boundary (finCongr hn i)
-    rw [order.rayOfVertex]
-    exact source.boundary_projection (finCongr order.length_eq j) (finCongr hn i) hId
+    rw [BoundaryMarking.vertices_preserving_zero, ← source.boundaryAt_eq]
+    have atTarget (z : PresentationShape) (hz : target.shape = z) :
+        (hz ▸ target.contracted : Coordinates z 10).boundaryAt (finCongr (congrArg PresentationShape.n hz) i) =
+          target.boundary i := by
+      subst z
+      exact target.boundaryAt_eq _
+    rw [← atTarget q shape]
+    exact order.restriction_boundaryAt source.contraction_eq (computed q shape) (finCongr hn i)
   let action := ValidInput.ofLinearEquiv source target hn marking R.val hpair hboundary
   have hs : action.source = source := ValidInput.ofLinearEquiv_source
   have ht : action.target = target := ValidInput.ofLinearEquiv_target
@@ -185,10 +248,9 @@ private theorem HistoryOrder.step_reorders (source : CoordinateData) (order : Hi
     intro x
     rw [CoordinateData.contracted_cast_of_eq result.source_eq rfl]
     exact result.embedding_apply x
-  unfold reorderHistory
+  unfold reorderHistory decodeHistoryOrder
   rw [order.history.validate_edgeIndices]
-  change (if leaves : order.history.addressed.leaves = source.shape.history.addressed.leaves then _ else _) = _
-  rw [dite_eq_left order.leaves]
+  simp only [Except.mapError, bind, Except.bind, dite_eq_left order.leaves, pure, Except.pure]
   exact congrArg (fun check => check.mapError HistoryOrderError.invalidPullback) validated
 
 private theorem transportHistoryRecord {n m : ℕ} (size : n = m)
@@ -197,6 +259,56 @@ private theorem transportHistoryRecord {n m : ℕ} (size : n = m)
     k.2.edgeIndices = h.2.edgeIndices ∧ k.2.addressed.leaves = h.2.addressed.leaves := by
   subst m
   exact ⟨rfl, rfl⟩
+
+private def HistoryOrder.toShape (p q : PresentationShape)
+    (raw : { p.toRaw with nodeHistory := q.toRaw.nodeHistory } = q.toRaw)
+    (leaves : q.history.addressed.leaves = p.history.addressed.leaves) :
+    { order : HistoryOrder p // order.shape = q ∧ order.history.edgeIndices = q.history.edgeIndices } := by
+  let size : q.n = p.n := (congrArg RawPresentation.n raw).symm
+  let h : Σ c : Cycle q.n, History q.n c := ⟨q.cycle, q.history⟩
+  let k : Σ c : Cycle p.n, History p.n c := size ▸ h
+  have hk := transportHistoryRecord size h
+  let order : HistoryOrder p := ⟨k.1, k.2, hk.2.trans leaves⟩
+  have eq : order.shape = q := by
+    apply PresentationShape.toRaw_injective
+    rw [order.toRaw]
+    exact (congrArg (fun steps => { p.toRaw with nodeHistory := steps }) (congrArg List.toArray hk.1)).trans raw
+  exact ⟨order, eq, hk.1⟩
+
+/-- Independently replay the target history and recover the restriction of the
+identity on the decorated fan's auxiliary lattice. -/
+theorem reorderHistoryStructural_toShape (source target : ValidatedPresentation)
+    (raw : { source.shape.toRaw with nodeHistory := target.shape.toRaw.nodeHistory } = target.shape.toRaw)
+    (leaves : target.shape.history.addressed.leaves = source.shape.history.addressed.leaves)
+    (fan : target.shape.fan = source.shape.fan) (labels : target.shape.labels.size = source.shape.labels.size) :
+    let L := Eq.ndrec (motive := fun f => target.shape.LatticeCoordinates ≃ₗ[ℤ] f.Coordinates source.shape.labels.size)
+      (LinearEquiv.cast (R := ℤ) (M := target.shape.fan.Coordinates) labels) fan
+    ∃ step : StructuralInput.AuxiliaryRestriction source target.shape L
+        ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩,
+      reorderHistoryStructural source target.shape.toRaw.nodeHistory = .ok ⟨step.input, step.source_eq⟩ := by
+  let endpoint := HistoryOrder.toShape source.shape target.shape raw leaves
+  let order := endpoint.val
+  have rank : target.rank = source.rank := by
+    rw [source.rank_eq, target.rank_eq, ← endpoint.property.1]
+  have coords (q : PresentationShape) (d : ℕ) (hq : target.shape = q) (hd : target.rank = d) :
+      ∃ t : Coordinates q d, Boundary.coordinates q = .ok ⟨d, t⟩ := by
+    subst q d
+    exact ⟨target.contracted, target.contraction_eq⟩
+  obtain ⟨t, computed⟩ := coords order.shape source.rank endpoint.property.1.symm rank
+  obtain ⟨step, seen⟩ := order.structuralStep source t computed
+  have mapped (q : PresentationShape) (shape : order.shape = q)
+      (fan : q.fan = source.shape.fan) (labels : q.labels.size = source.shape.labels.size) :
+      ∃ out : StructuralInput.AuxiliaryRestriction source q
+          (Eq.ndrec (motive := fun f => q.LatticeCoordinates ≃ₗ[ℤ] f.Coordinates source.shape.labels.size)
+            (LinearEquiv.cast (R := ℤ) (M := q.fan.Coordinates) labels) fan)
+          ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩, out.input = step.input := by
+    subst q
+    exact ⟨step, rfl⟩
+  obtain ⟨out, input⟩ := mapped target.shape endpoint.property.1 fan labels
+  refine ⟨out, ?_⟩
+  change reorderHistoryStructural source target.shape.history.edgeIndices.toArray = _
+  rw [← endpoint.property.2, seen]
+  exact congrArg Except.ok (Subtype.ext input.symm)
 
 /-- Two checked histories with the same ordered leaves and the same decorated fan
 are related by the history move with identity auxiliary action. -/
@@ -211,18 +323,12 @@ def reorderHistory_toShape {p : PresentationShape} (source : {c : CoordinateData
       source.val.shape.reorderHistory target.shape.toRaw.nodeHistory = .ok step.input } := by
   obtain ⟨source, sourceEq⟩ := source
   subst p
-  let size : target.shape.n = source.shape.n := (congrArg RawPresentation.n raw).symm
-  let h : Σ c : Cycle target.shape.n, History target.shape.n c := ⟨target.shape.cycle, target.shape.history⟩
-  let k : Σ c : Cycle source.shape.n, History source.shape.n c := size ▸ h
-  have hk := transportHistoryRecord size h
-  let order : HistoryOrder source.shape := ⟨k.1, k.2, hk.2.trans leaves⟩
-  have eq : order.shape = target.shape := by
-    apply PresentationShape.toRaw_injective
-    rw [order.toRaw]
-    exact (congrArg (fun steps => { source.shape.toRaw with nodeHistory := steps }) (congrArg List.toArray hk.1)).trans raw
+  let endpoint := HistoryOrder.toShape source.shape target.shape raw leaves
+  let order := endpoint.val
+  have eq : order.shape = target.shape := endpoint.property.1
   have certificate := order.step_reorders source target eq.symm
   change source.shape.reorderHistory order.history.edgeIndices.toArray = _ at certificate
-  rw [show order.history.edgeIndices = target.shape.history.edgeIndices from hk.1] at certificate
+  rw [endpoint.property.2] at certificate
   let castStep (q : PresentationShape)
       (h : q = order.shape) (hFan : q.fan = source.shape.fan) (hCount : q.labels.size = source.shape.labels.size) :
       {step : ValidInput.AuxiliaryStep (q := q)

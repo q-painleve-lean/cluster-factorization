@@ -10,6 +10,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolatio
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Refinement
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.ExceptionalCount
 import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
 import Mathlib.Tactic.FinCases
@@ -37,7 +38,7 @@ theorem plane_admitted (d : ℕ) : admittedMonomials planeFan (planeCoefficients
     omega
 
 /-- Exceptional classes in the basis of the plane, its corners, and the labels. -/
-def planePathClass (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+@[expose] def planePathClass (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (d : ℤ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ) :
     p.LatticeCoordinates :=
   p.fan.reduce p.labels.size
@@ -126,24 +127,6 @@ theorem planeDegree_eq_coefficient (p : PresentationShape) (path : Fan.StarPath 
   rw [planeDegree_class] at he
   exact he.symm
 
-private theorem plane_line_pairing_toric (r : ℕ) (j : Fin planeFan.rays.size) :
-    (planeFan.gram r).toBilin' (planeClass r 1 (fun _ => 0)) (planeFan.toricBoundary r j) = 1 := by
-  rw [planeClass, planeFan.toricBoundary_eq_reduce, ← planeFan.fullGram_toBilin'_reduce]
-  let k : Fin 3 := 2
-  have h : Sum.elim (planeCoefficients 1) (fun _ : Fin r => -(0 : ℤ)) = Pi.single (.inl k) 1 := by
-    funext i
-    cases i with
-    | inl u =>
-      change Fin 3 at u
-      fin_cases u <;> rfl
-    | inr i => simp
-  rw [h, Matrix.toBilin'_single]
-  change Fin 3 at j
-  change ((if j = (finRotate 3).symm k then 1 else 0) +
-    (if j = finRotate 3 k then 1 else 0) -
-    (if j = k then planeFan.wallCoefficient k else 0) : ℤ) = 1
-  fin_cases j <;> decide
-
 theorem planePathClass_exceptional (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (i : Fin p.labels.size) :
     planePathClass p path 0 (fun _ => 0) (fun j => if j = i then -1 else 0) = p.exceptional i := by
@@ -191,9 +174,7 @@ theorem planeDegree_exceptional (p : PresentationShape) (path : Fan.StarPath pla
 theorem planeDegree_base_ray (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (j : Fin planeFan.rays.size) :
     planeDegree p path (p.fan.toricBoundary p.labels.size (path.rayPosition j)) = 1 := by
-  rw [planeDegree_apply, planePathClass_eq_coordinates, ← path.coordinates_toric_ray p.labels.size j,
-    Fan.StarPath.coordinates_pairing, plane_line_pairing_toric]
-  simp
+  rw [planeDegree_apply, planePathClass_line_eq_pullback, path.planeLine_pairing_baseRay]
 
 theorem planeDegree_boundary_eq_toric (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (u : Fin p.fan.rays.size) :
@@ -204,13 +185,8 @@ theorem planeDegree_boundary_eq_toric (p : PresentationShape) (path : Fan.StarPa
 theorem planeDegree_boundary_zero_or_one (p : PresentationShape)
     (path : Fan.StarPath planeFan p.fan) (u : Fin p.fan.rays.size) :
     planeDegree p path (p.boundaryClass u) = 0 ∨ planeDegree p path (p.boundaryClass u) = 1 := by
-  rw [planeDegree_boundary_eq_toric]
-  rcases path.rayPosition_or_cornerPosition u with ⟨j, rfl⟩ | ⟨i, rfl⟩
-  · exact Or.inr (planeDegree_base_ray p path j)
-  · left
-    rw [planeDegree_apply, planePathClass_eq_coordinates, ← path.coordinates_toric_corner p.labels.size i,
-      Fan.StarPath.coordinates_pairing]
-    simp
+  rw [planeDegree_boundary_eq_toric, planeDegree_apply, planePathClass_line_eq_pullback]
+  exact path.planeLine_pairing_toric p.labels.size u
 
 theorem planeDegree_boundary_nonneg (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (u : Fin p.fan.rays.size) : 0 ≤ planeDegree p path (p.boundaryClass u) := by
@@ -234,7 +210,8 @@ theorem canonicalClass_planePath (p : PresentationShape) (path : Fan.StarPath pl
   rw [Fan.StarPath.toricCoefficients_canonical, planeCanonical_eq_reduce] at hpath
   simpa only [neg_neg] using hpath
 
-private theorem planePathClass_sub (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+/-- Subtraction in the plane basis is coefficientwise. -/
+theorem planePathClass_sub (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (d e : ℤ) (m m' : Fin path.edges.length → ℤ) (n n' : Fin p.labels.size → ℤ) :
     planePathClass p path d m n - planePathClass p path e m' n' =
       planePathClass p path (d - e) (fun i => m i - m' i) (fun i => n i - n' i) := by
@@ -242,77 +219,36 @@ private theorem planePathClass_sub (p : PresentationShape) (path : Fan.StarPath 
   congr 1
   exact Prod.ext (planeClass_sub _ _ _ _ _) (funext fun i => by simp [sub_eq_add_neg, add_comm])
 
-/-- In the nonnegative-degree side, the numerical interpolation count gives the
-decomposition in §5.1 on an explicitly marked plane refinement. -/
-theorem planePath_interpolation (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+/-- The self-intersection and canonical intersection give the exact finite interpolation count
+in the plane basis. -/
+theorem planePath_interpolation_count (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+    (d : ℤ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ)
+    (numerical : let x := planePathClass p path d corners labels
+      let B := (p.fan.gram p.labels.size).toBilin'
+      B x x = B p.canonicalClass x) :
+    (d + 1) * (d + 2) = 2 + ∑ i, Sum.elim corners labels i * (Sum.elim corners labels i + 1) := by
+  dsimp only at numerical
+  rw [canonicalClass_planePath p path, planePathClass_pairing, planePathClass_pairing] at numerical
+  simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, mul_add, mul_one,
+    Finset.sum_add_distrib]
+  simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, neg_one_mul,
+    Finset.sum_neg_distrib] at numerical
+  nlinarith
+
+/-- In plane coordinates the numerical count pays for the excluded corner
+monomials and all interior jet conditions. -/
+theorem planePath_interpolation_budget (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (d : ℕ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ)
     (count : ((d : ℤ) + 1) * ((d : ℤ) + 2) =
       2 + ∑ i, Sum.elim corners labels i * (Sum.elim corners labels i + 1)) :
-    ∃ (C : p.LatticeCoordinates) (b : Fin p.fan.rays.size → ℕ) (q : Fin p.labels.size → ℕ),
-      planePathClass p path (d : ℤ) corners labels =
-        C + (∑ u, (b u : ℤ) • p.boundaryClass u) + ∑ i, (q i : ℤ) • p.exceptional i ∧
-      ∀ u, 0 ≤ (p.fan.gram p.labels.size).toBilin' C (p.boundaryClass u) := by
-  unfold planePathClass
-  apply exists_interpolation_decomposition p _ d labels
+    2 * (Finset.univ \ admittedMonomials p.fan
+      (path.toricCoefficients (planeCoefficients (d : ℤ)) corners) d).card +
+      ∑ i, (labels i).toNat * ((labels i).toNat + 1) < (d + 1) * (d + 2) := by
   have hcorner := twice_card_path_exclusions_le path d (planeCoefficients (d : ℤ)) corners
   rw [plane_admitted] at hcorner
   have htotal := jet_cost_lt_of_count (Sum.elim corners labels) d count
   simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr] at htotal
   exact (Nat.add_le_add_right hcorner _).trans_lt htotal
-
-/-- The integral decomposition certified by §5.1. -/
-@[expose] def BoundaryDecomposition (p : PresentationShape) (e : p.LatticeCoordinates) : Prop :=
-  ∃ (C : p.LatticeCoordinates) (b : Fin p.fan.rays.size → ℕ) (q : Fin p.labels.size → ℕ),
-    e = C + (∑ u, (b u : ℤ) • p.boundaryClass u) + ∑ i, (q i : ℤ) • p.exceptional i ∧
-    ∀ u, 0 ≤ (p.fan.gram p.labels.size).toBilin' C (p.boundaryClass u)
-
-/-- A numerical exceptional class, or its canonical complement on the other side,
-has a boundary decomposition on the side of nonnegative plane degree. -/
-theorem numerical_exceptional_decomposition (p : PresentationShape)
-    (path : Fan.StarPath planeFan p.fan) (d : ℤ)
-    (m : Fin path.edges.length → ℤ) (n : Fin p.labels.size → ℤ)
-    (sq : (p.fan.gram p.labels.size).toBilin'
-      (planePathClass p path d m n) (planePathClass p path d m n) = -1)
-    (canonical : (p.fan.gram p.labels.size).toBilin'
-      p.canonicalClass (planePathClass p path d m n) = -1) :
-    (0 ≤ d ∧ BoundaryDecomposition p (planePathClass p path d m n)) ∨
-      (0 ≤ -3 - d ∧ BoundaryDecomposition p (p.canonicalClass - planePathClass p path d m n)) := by
-  let coeff := Sum.elim m n
-  have hsq : (∑ i, coeff i ^ 2) = d ^ 2 + 1 := by
-    rw [planePathClass_pairing] at sq
-    simp only [coeff, pow_two]
-    omega
-  have hsum : (∑ i, coeff i) = 3 * d - 1 := by
-    rw [canonicalClass_planePath p path, planePathClass_pairing] at canonical
-    simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, neg_one_mul,
-      Finset.sum_neg_distrib] at canonical
-    have hsplit : (∑ i, coeff i) = (∑ i, m i) + ∑ i, n i := Fintype.sum_sum_type _
-    omega
-  have count := exceptional_count coeff d hsq hsum
-  rcases exception_degree_sign coeff d hsq hsum with hd | hd
-  · left
-    refine ⟨hd, ?_⟩
-    let deg := d.toNat
-    have he : (deg : ℤ) = d := Int.toNat_of_nonneg hd
-    rw [← he]
-    exact planePath_interpolation p path deg m n (by rw [he]; exact count)
-  · right
-    refine ⟨hd, ?_⟩
-    let deg := (-3 - d).toNat
-    let m' (i : Fin path.edges.length) := -1 - m i
-    let n' (i : Fin p.labels.size) := -1 - n i
-    have he : (deg : ℤ) = -3 - d := Int.toNat_of_nonneg hd
-    have hcount : ((deg : ℤ) + 1) * ((deg : ℤ) + 2) =
-        2 + ∑ i, Sum.elim m' n' i * (Sum.elim m' n' i + 1) := by
-      have terms : (∑ i, Sum.elim m' n' i * (Sum.elim m' n' i + 1)) =
-          ∑ i, coeff i * (coeff i + 1) := by
-        apply Finset.sum_congr rfl
-        intro i _
-        cases i <;> simp only [coeff, m', n', Sum.elim_inl, Sum.elim_inr] <;> ring
-      rw [he, terms, ← count]
-      ring
-    rw [canonicalClass_planePath p path, planePathClass_sub, ← he]
-    exact planePath_interpolation p path deg m' n' hcount
 
 /-- The canonical intersection picks the positive exceptional generator among the
 integer classes of degree zero and square minus one. -/

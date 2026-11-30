@@ -65,6 +65,25 @@ structure PresentationShape where
 
 namespace PresentationShape
 
+/-- The ray vector at a label. -/
+@[expose] def charge (p : PresentationShape) (i : Fin p.labels.size) : ℤ × ℤ :=
+  p.fan.rays[p.labels[i]]
+
+/-- The primitive charge at a label is nonzero. -/
+theorem charge_ne_zero (p : PresentationShape) (i : Fin p.labels.size) : p.charge i ≠ 0 := by
+  intro hz
+  have hd := p.fan.smoothCycle.det_succ p.labels[i]
+  change rayDet (p.charge i) p.fan.rays[finRotate _ p.labels[i]] = 1 at hd
+  simp [hz, rayDet, Matrix.det_fin_two_of] at hd
+
+/-- Two independent supporting rays certify that the charge image has rank two. -/
+@[expose] def HasRankTwoCharges (p : PresentationShape) : Prop :=
+  ∃ i j : Fin p.labels.size, rayDet (p.charge i) (p.charge j) ≠ 0
+
+instance (p : PresentationShape) : Decidable p.HasRankTwoCharges := by
+  unfold HasRankTwoCharges
+  infer_instance
+
 /-- The vertex-to-ray correspondence is addition by the stored offset modulo the cycle length. -/
 theorem rayOfVertex_val (p : PresentationShape) (i : Fin p.cycle.vertices.length) :
     (p.rayOfVertex i).val = (i.val + p.offset.val) % p.fan.rays.size := by
@@ -74,6 +93,23 @@ theorem rayOfVertex_val (p : PresentationShape) (i : Fin p.cycle.vertices.length
 theorem rayOfVertex_succ (p : PresentationShape) (i : Fin p.cycle.vertices.length) :
     p.rayOfVertex (finRotate _ i) = finRotate _ (p.rayOfVertex i) :=
   Fin.cycleIndices_succ p.cycle_length p.offset i
+
+/-- Identify rays by their positions in the directed marked boundaries. -/
+@[expose] def boundaryRayEquiv
+    (p q : PresentationShape) (size : q.cycle.vertices.length = p.cycle.vertices.length) :
+    Fin q.fan.rays.size ≃ Fin p.fan.rays.size :=
+  (q.rayOfVertex.symm.trans (finCongr size)).trans p.rayOfVertex
+
+theorem boundaryRayEquiv_succ
+    (p q : PresentationShape) (size : q.cycle.vertices.length = p.cycle.vertices.length)
+    (u : Fin q.fan.rays.size) :
+    p.boundaryRayEquiv q size (finRotate _ u) = finRotate _ (p.boundaryRayEquiv q size u) := by
+  have back : q.rayOfVertex.symm (finRotate _ u) = finRotate _ (q.rayOfVertex.symm u) := by
+    apply q.rayOfVertex.injective
+    rw [q.rayOfVertex_succ, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  change p.rayOfVertex (finCongr size (q.rayOfVertex.symm (finRotate _ u))) = _
+  rw [back, Fin.finCongr_rotate, p.rayOfVertex_succ]
+  rfl
 
 /-- Perform a star step at a directed boundary edge. Old label identities are transported along
 their old rays, and the new vertex is recorded in the subdivision history. -/
@@ -100,6 +136,26 @@ theorem starSubdivide_label (p : PresentationShape) (edge : Fin p.cycle.vertices
     (p.starSubdivide edge).labels[finCongr (p.starSubdivide_labelCount edge).symm i] =
       p.fan.starSubdivideLift (p.rayOfVertex edge) p.labels[i] := by
   exact Array.getElem_map _ _
+
+/-- A decorated star preserves the integer charge at every interior label. -/
+theorem starSubdivide_charge (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (i : Fin p.labels.size) :
+    (p.starSubdivide edge).charge (finCongr (p.starSubdivide_labelCount edge).symm i) =
+      p.charge i := by
+  let q := p.starSubdivide edge
+  let lift : Fin p.fan.rays.size → Fin q.fan.rays.size :=
+    p.fan.starSubdivideLift (p.rayOfVertex edge)
+  have hl : q.labels[finCongr (p.starSubdivide_labelCount edge).symm i] = lift p.labels[i] :=
+    p.starSubdivide_label edge i
+  exact (congrArg (fun j : Fin q.fan.rays.size => q.fan.rays[j.val]'j.isLt) hl).trans
+    (p.fan.starSubdivide_get_lift (p.rayOfVertex edge) p.labels[i])
+
+/-- A star subdivision preserves two linearly independent charges. -/
+theorem starSubdivide_hasRankTwoCharges (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (charges : p.HasRankTwoCharges) : (p.starSubdivide edge).HasRankTwoCharges := by
+  obtain ⟨i, j, independent⟩ := charges
+  let e := finCongr (p.starSubdivide_labelCount edge).symm
+  exact ⟨e i, e j, by rw [p.starSubdivide_charge edge i, p.starSubdivide_charge edge j]; exact independent⟩
 
 /-- The inserted ray carries no interior label. -/
 theorem starSubdivide_label_ne_inserted (p : PresentationShape) (edge : Fin p.cycle.vertices.length)

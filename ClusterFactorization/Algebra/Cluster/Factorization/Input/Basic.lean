@@ -6,7 +6,9 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Validation
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
 import Mathlib.Tactic.Abel
@@ -32,211 +34,6 @@ theorem except_of_mapError_ok {E F A : Type*} {value : Except E A} {f : E → F}
   | ok v =>
     exact congrArg Except.ok (Except.ok.inj mapped)
 
-/-- Orientation of the directed boundary, including for one or two vertices. -/
-inductive Orientation
-  | preserving
-  | reversing
-  deriving DecidableEq, Repr
-
-/-- A signed cyclic boundary identification. -/
-structure BoundaryMarking (n : ℕ) where
-  orientation : Orientation
-  shift : Fin n
-  deriving DecidableEq, Repr
-
-/-- Equal sizes, directions and shifts identify two signed markings. -/
-theorem BoundaryMarking.heq_of_fields {n m : ℕ} (size : n = m)
-    {left : BoundaryMarking n} {right : BoundaryMarking m}
-    (direction : left.orientation = right.orientation) (shift : left.shift.val = right.shift.val) :
-    HEq left right := by
-  subst m
-  obtain ⟨lo, ls⟩ := left
-  obtain ⟨ro, rs⟩ := right
-  cases direction
-  cases Fin.ext shift
-  rfl
-
-/-- Heterogeneously equal markings of equal size have the same direction and shift. -/
-theorem BoundaryMarking.fields_eq_of_heq {n m : ℕ} (size : n = m)
-    {left : BoundaryMarking n} {right : BoundaryMarking m} (equal : HEq left right) :
-    left.orientation = right.orientation ∧ left.shift.val = right.shift.val := by
-  subst m
-  cases eq_of_heq equal
-  exact ⟨rfl, rfl⟩
-
-/-- Act by `j ↦ η j + shift` on marked boundary vertices. -/
-def BoundaryMarking.vertices {n : ℕ} (marking : BoundaryMarking n) : Fin n ≃ Fin n :=
-  haveI := marking.shift.neZero
-  match marking.orientation with
-  | .preserving => Equiv.addRight marking.shift
-  | .reversing => (Equiv.neg (Fin n)).trans (Equiv.addRight marking.shift)
-
-/-- A direction-preserving boundary marking adds the shift. -/
-theorem BoundaryMarking.vertices_preserving {n : ℕ} (shift i : Fin n) :
-    haveI := shift.neZero
-    (⟨.preserving, shift⟩ : BoundaryMarking n).vertices i = i + shift := by
-  simp [BoundaryMarking.vertices]
-
-/-- A direction-reversing boundary marking negates the index and adds the shift. -/
-theorem BoundaryMarking.vertices_reversing {n : ℕ} (shift i : Fin n) :
-    haveI := shift.neZero
-    (⟨.reversing, shift⟩ : BoundaryMarking n).vertices i = -i + shift := by
-  simp [BoundaryMarking.vertices]
-
-/-- A reflection with zero shift negates the vertex index. -/
-theorem BoundaryMarking.vertices_reversing_zero {n : ℕ} (h : 0 < n) (i : Fin n) :
-    letI : NeZero n := ⟨h.ne'⟩
-    (⟨.reversing, ⟨0, h⟩⟩ : BoundaryMarking n).vertices i = -i := by
-  let _ : NeZero n := ⟨h.ne'⟩
-  have zero : (⟨0, h⟩ : Fin n) = 0 := Fin.ext (by simp)
-  rw [BoundaryMarking.vertices_reversing, zero, add_zero]
-
-/-- The orientation-preserving marking with zero shift fixes every vertex. -/
-@[simp] theorem BoundaryMarking.vertices_preserving_zero {n : ℕ} (h : 0 < n) (i : Fin n) :
-    (⟨.preserving, ⟨0, h⟩⟩ : BoundaryMarking n).vertices i = i := by
-  have : NeZero n := ⟨Nat.ne_of_gt h⟩
-  simp [BoundaryMarking.vertices]
-
-/-- Both signed markings preserve the boundary intersection form, including its multiple edges. -/
-theorem BoundaryMarking.cyclePairing {n : ℕ} (marking : BoundaryMarking n) (i j : Fin n) :
-    Boundary.cyclePairing n (marking.vertices i) (marking.vertices j) = Boundary.cyclePairing n i j := by
-  obtain ⟨direction, shift⟩ := marking
-  have := shift.neZero
-  cases direction with
-  | preserving =>
-    simp only [Boundary.cyclePairing, BoundaryMarking.vertices, Equiv.coe_addRight,
-      finRotate_apply, finRotate_symm_apply]
-    rw [show i + shift - 1 = (i - 1) + shift by abel, show i + shift + 1 = (i + 1) + shift by abel]
-    simp
-  | reversing =>
-    simp only [Boundary.cyclePairing, BoundaryMarking.vertices, Equiv.trans_apply, Equiv.neg_apply,
-      Equiv.coe_addRight, finRotate_apply, finRotate_symm_apply]
-    rw [show -i + shift - 1 = -(i + 1) + shift by abel,
-      show -i + shift + 1 = -(i - 1) + shift by abel]
-    simp only [add_right_cancel_iff, neg_inj]
-    rw [add_comm (if j = i + 1 then (1 : ℤ) else 0) (if j = i - 1 then 1 else 0)]
-
-/-- A directed edge is indexed by its tail. On reversing the orientation, the old head
-becomes the new tail. -/
-def BoundaryMarking.edges {n : ℕ} (marking : BoundaryMarking n) : Fin n ≃ Fin n :=
-  haveI := marking.shift.neZero
-  match marking.orientation with
-  | .preserving => marking.vertices
-  | .reversing => marking.vertices.trans (Equiv.addRight (-1))
-
-/-- Compose boundary markings corresponding to successive point maps. -/
-def BoundaryMarking.comp {n : ℕ} (first second : BoundaryMarking n) : BoundaryMarking n :=
-  ⟨if first.orientation = second.orientation then .preserving else .reversing,
-    first.vertices second.shift⟩
-
-theorem BoundaryMarking.comp_vertices {n : ℕ} (first second : BoundaryMarking n)
-    (i : Fin n) : (first.comp second).vertices i = first.vertices (second.vertices i) := by
-  have := first.shift.neZero
-  obtain ⟨a, s⟩ := first
-  obtain ⟨b, t⟩ := second
-  cases a <;> cases b <;> simp [BoundaryMarking.comp, BoundaryMarking.vertices,
-    Equiv.trans_apply, add_assoc, add_left_comm]
-
-/-- Invert a signed cyclic marking, retaining its orientation even on short cycles. -/
-def BoundaryMarking.symm {n : ℕ} (marking : BoundaryMarking n) : BoundaryMarking n :=
-  have := marking.shift.neZero
-  ⟨marking.orientation, if marking.orientation = .preserving then -marking.shift else marking.shift⟩
-
-theorem BoundaryMarking.symm_vertices {n : ℕ} (marking : BoundaryMarking n) (i : Fin n) :
-    marking.symm.vertices i = marking.vertices.symm i := by
-  apply marking.vertices.injective
-  rw [Equiv.apply_symm_apply]
-  obtain ⟨orientation, shift⟩ := marking
-  have := shift.neZero
-  cases orientation <;> simp [BoundaryMarking.symm, BoundaryMarking.vertices, Equiv.trans_apply, add_assoc]
-
-@[simp] theorem BoundaryMarking.symm_preserving {n : ℕ} (shift : Fin n) :
-    haveI := shift.neZero
-    (⟨.preserving, shift⟩ : BoundaryMarking n).symm = ⟨.preserving, -shift⟩ := by
-  simp [BoundaryMarking.symm]
-
-@[simp] theorem BoundaryMarking.symm_reversing {n : ℕ} (shift : Fin n) :
-    (⟨.reversing, shift⟩ : BoundaryMarking n).symm = ⟨.reversing, shift⟩ := by
-  simp [BoundaryMarking.symm]
-
-theorem BoundaryMarking.comp_symm {n : ℕ} (marking : BoundaryMarking n)
-    (positive : 0 < n) :
-    marking.comp marking.symm = ⟨.preserving, ⟨0, positive⟩⟩ := by
-  have := marking.shift.neZero
-  have zero : (⟨0, positive⟩ : Fin n) = 0 := Fin.ext rfl
-  rw [zero]
-  obtain ⟨orientation, shift⟩ := marking
-  cases orientation <;> simp [BoundaryMarking.comp, BoundaryMarking.symm, BoundaryMarking.vertices]
-
-/-- Invert a boundary marking by correcting its direction and then rotating by the negative shift. -/
-theorem BoundaryMarking.symm_eq_reflect_rotate {n : ℕ} (marking : BoundaryMarking n) (positive : 0 < n) :
-    haveI := marking.shift.neZero
-    (⟨marking.orientation, ⟨0, positive⟩⟩ : BoundaryMarking n).comp ⟨.preserving, -marking.shift⟩ =
-      marking.symm := by
-  have := marking.shift.neZero
-  have zero : (⟨0, positive⟩ : Fin n) = 0 := Fin.ext rfl
-  rw [zero]
-  obtain ⟨orientation, shift⟩ := marking
-  cases orientation <;> simp [BoundaryMarking.comp, BoundaryMarking.symm, BoundaryMarking.vertices]
-
-private def BoundaryMarking.transport {n m : ℕ} (h : n = m) (marking : BoundaryMarking n) :
-    BoundaryMarking m := ⟨marking.orientation, finCongr h marking.shift⟩
-
-private theorem BoundaryMarking.transport_heq {n m : ℕ} (h : n = m) (marking : BoundaryMarking n) :
-    HEq marking (marking.transport h) := by
-  subst m
-  rfl
-
-private theorem BoundaryMarking.transport_comp {n m : ℕ} (h : n = m) (a b : BoundaryMarking n) :
-    (a.comp b).transport h = (a.transport h).comp (b.transport h) := by
-  subst m
-  rfl
-
-private theorem BoundaryMarking.transport_transport {n m l : ℕ} (h : n = m) (g : m = l)
-    (a : BoundaryMarking n) : (a.transport h).transport g = a.transport (h.trans g) := by
-  subst m l
-  rfl
-
-private theorem BoundaryMarking.symm_transport {n m : ℕ} (h : n = m) (a : BoundaryMarking n) :
-    (a.transport h).symm = a.symm.transport h := by
-  subst m
-  rfl
-
-private theorem BoundaryMarking.symm_comp {n : ℕ} (a b : BoundaryMarking n) :
-    (a.comp b).symm = b.symm.comp a.symm := by
-  have := a.shift.neZero
-  obtain ⟨ao, r⟩ := a
-  obtain ⟨bo, s⟩ := b
-  cases ao <;> cases bo <;>
-    simp [BoundaryMarking.comp, BoundaryMarking.symm, BoundaryMarking.vertices, Equiv.trans_apply,
-      add_comm]
-
-private theorem BoundaryMarking.symm_symm {n : ℕ} (marking : BoundaryMarking n) :
-    marking.symm.symm = marking := by
-  obtain ⟨orientation, shift⟩ := marking
-  have := shift.neZero
-  cases orientation <;> simp [BoundaryMarking.symm]
-
-/-- Compose signed boundary markings without losing orientation at small boundary sizes. -/
-theorem BoundaryMarking.comp_assoc {n : ℕ} (a b c : BoundaryMarking n) :
-    (a.comp b).comp c = a.comp (b.comp c) := by
-  have shift := BoundaryMarking.comp_vertices a b c.shift
-  obtain ⟨ao, as⟩ := a
-  obtain ⟨bo, bs⟩ := b
-  obtain ⟨co, cs⟩ := c
-  cases ao <;> cases bo <;> cases co <;>
-    simp only [BoundaryMarking.comp, reduceCtorEq, ite_true, ite_false, mk.injEq, true_and]
-    <;> exact shift
-
-/-- Finite candidate input, with matrix entries indexed first by row, then by column. -/
-structure RawInput where
-  source : RawPresentation
-  target : RawPresentation
-  pullback : Array (Array ℤ)
-  orientation : ℤ
-  shift : ℕ
-  deriving Repr
-
 /-- A verified integral isometry with its specified action on the directed boundary. -/
 structure ValidInput where
   source : CoordinateData
@@ -244,44 +41,22 @@ structure ValidInput where
   boundary_size : target.shape.n = source.shape.n
   marking : BoundaryMarking source.shape.n
   pullback : Matrix (Fin 10) (Fin 10) ℤ
-  pullbackEquiv : (Fin 10 → ℤ) ≃ₗ[ℤ] (Fin 10 → ℤ)
-  pullback_eq : pullbackEquiv.toLinearMap = pullback.toLin'
-  gram_eq : pullbackᵀ * source.contracted.gram * pullback = target.contracted.gram
-  boundary_eq : ∀ j, pullback *ᵥ target.boundary j =
-    source.boundary (marking.vertices (finCongr boundary_size j))
+  certificate : BoundaryPullback source.contracted.gram target.contracted.gram
+    (fun j => source.contracted.boundaryAt (marking.vertices (finCongr boundary_size j)))
+    target.contracted.boundaryAt pullback
 
-/-- The integer sign used by the raw boundary-marking format. -/
-def Orientation.sign : Orientation → ℤ
-  | .preserving => 1
-  | .reversing => -1
+/-- Regard the specialized isometry as the same structural certificate. -/
+@[expose] def ValidInput.toStructuralInput (input : ValidInput) : StructuralInput :=
+  ⟨input.source.toValidatedPresentation, input.target.toValidatedPresentation, rfl, input.boundary_size,
+    input.marking, input.pullback, input.certificate⟩
 
-@[simp] theorem Orientation.sign_preserving : Orientation.preserving.sign = 1 := (rfl)
+/-- The certified pullback on the specialized coordinates. -/
+abbrev ValidInput.pullbackEquiv (input : ValidInput) : (Fin 10 → ℤ) ≃ₗ[ℤ] (Fin 10 → ℤ) :=
+  input.certificate.equiv
 
-@[simp] theorem Orientation.sign_reversing : Orientation.reversing.sign = -1 := (rfl)
-
-private def matrixRows (A : Matrix (Fin 10) (Fin 10) ℤ) : Array (Array ℤ) :=
-  Array.ofFn fun i : Fin 10 => Array.ofFn fun j : Fin 10 => A i j
-
-/-- Serialize the certified endpoints, integral matrix and signed boundary marking. -/
-def ValidInput.toRaw (input : ValidInput) : RawInput :=
-  ⟨input.source.shape.toRaw, input.target.shape.toRaw, matrixRows input.pullback,
-    input.marking.orientation.sign, input.marking.shift.val⟩
-
-@[simp] theorem ValidInput.toRaw_source (input : ValidInput) :
-    input.toRaw.source = input.source.shape.toRaw := by simp only [ValidInput.toRaw]
-
-/-- Equality of the submitted fields gives equality of the two serializations. -/
-theorem ValidInput.toRaw_congr {a b : ValidInput}
-    (source : a.source.shape.toRaw = b.source.shape.toRaw)
-    (target : a.target.shape.toRaw = b.target.shape.toRaw)
-    (pullback : a.pullback = b.pullback)
-    (orientation : a.marking.orientation = b.marking.orientation)
-    (shift : a.marking.shift.val = b.marking.shift.val) : a.toRaw = b.toRaw := by
-  simp only [toRaw, source, target, pullback, orientation, shift]
-
-/-- Raw data is valid when it is the exact serialization of a certificate. -/
-def RawInput.Valid (raw : RawInput) : Prop :=
-  ∃ input : ValidInput, input.toRaw = raw
+theorem ValidInput.pullbackEquiv_toLinearMap (input : ValidInput) :
+    input.pullbackEquiv.toLinearMap = input.pullback.toLin' :=
+  input.certificate.equiv_eq
 
 /-- The marking retains the directed minimal boundary numbering. -/
 @[expose] def ValidInput.HasIdentityMarking (action : ValidInput) : Prop :=
@@ -292,42 +67,24 @@ def RawInput.Valid (raw : RawInput) : Prop :=
     (source : a.source = b.source) (target : a.target = b.target)
     (marking : HEq a.marking b.marking) (pullback : a.pullback = b.pullback) : a = b := by
   cases a with
-  | mk s t n m A L hL _ _ =>
+  | mk s t n m A cert =>
     cases b with
-    | mk s' t' n' m' A' L' hL' _ _ =>
+    | mk s' t' n' m' A' cert' =>
       dsimp only at source target marking pullback
       subst s' t' A'
       cases marking
-      have h : L = L' := LinearEquiv.toLinearMap_injective (hL.trans hL'.symm)
-      subst L'
-      rfl
+      exact congrArg (ValidInput.mk s t n m A) (Subsingleton.elim cert cert')
 
 /-- Tabulate a certified minimal-lattice equivalence in the standard coordinates. -/
 def ValidInput.ofLinearEquiv (source target : CoordinateData) (hn : target.shape.n = source.shape.n)
     (marking : BoundaryMarking source.shape.n) (L : (Fin 10 → ℤ) ≃ₗ[ℤ] (Fin 10 → ℤ))
     (isometry : ∀ x y, source.contracted.gram.toBilin' (L x) (L y) = target.contracted.gram.toBilin' x y)
     (boundary : ∀ j, L (target.boundary j) = source.boundary (marking.vertices (finCongr hn j))) : ValidInput := by
-  let columns := Thunk.mk fun _ => LinearMap.cachedMatrix L.toLinearMap
-  let M := Matrix.of fun i j => columns.get.toMatrix i j
-  let inverse := LinearMap.cache L.symm.toLinearMap
-  have hL : L.toLinearMap = M.toLin' := by
-    change _ = (LinearMap.cachedMatrix L.toLinearMap).toMatrix.toLin'
-    rw [LinearMap.cachedMatrix_eq, Matrix.toLin'_toMatrix']
-  have hInverse : inverse = L.symm.toLinearMap := LinearMap.cache_eq _
-  let E : (Fin 10 → ℤ) ≃ₗ[ℤ] (Fin 10 → ℤ) := LinearEquiv.ofLinearMap M.toLin' inverse
-    (by rw [← hL, hInverse]; exact L.comp_symm)
-    (by rw [← hL, hInverse]; exact L.symm_comp)
-  have hGram : M.transpose * source.contracted.gram * M = target.contracted.gram := by
-    apply Matrix.toBilin'.injective
-    rw [← Matrix.toBilin'_comp, ← hL]
-    apply LinearMap.ext
-    intro x
-    apply LinearMap.ext
-    intro y
-    exact isometry x y
-  exact ⟨source, target, hn, marking, M, E, rfl, hGram, fun j => by
-    rw [← Matrix.toLin'_apply, ← hL]
-    exact boundary j⟩
+  let checked := BoundaryPullback.ofLinearEquiv source.contracted.gram target.contracted.gram
+    (fun j => source.contracted.boundaryAt (marking.vertices (finCongr hn j))) target.contracted.boundaryAt
+    L isometry (fun j => (congrArg L (target.boundaryAt_eq j)).trans
+      ((boundary j).trans (source.boundaryAt_eq _).symm))
+  exact ⟨source, target, hn, marking, checked.1, checked.2⟩
 
 theorem ValidInput.ofLinearEquiv_source {source target : CoordinateData}
     {hn : target.shape.n = source.shape.n} {marking : BoundaryMarking source.shape.n}
@@ -354,11 +111,7 @@ theorem ValidInput.ofLinearEquiv_pullbackEquiv {source target : CoordinateData}
     {hn : target.shape.n = source.shape.n} {marking : BoundaryMarking source.shape.n}
     {L : (Fin 10 → ℤ) ≃ₗ[ℤ] (Fin 10 → ℤ)} {isometry boundary} :
     (ValidInput.ofLinearEquiv source target hn marking L isometry boundary).pullbackEquiv = L := by
-  apply LinearEquiv.toLinearMap_injective
-  rw [(ValidInput.ofLinearEquiv source target hn marking L isometry boundary).pullback_eq]
-  unfold ofLinearEquiv
-  change (LinearMap.cachedMatrix L.toLinearMap).toMatrix.toLin' = _
-  rw [LinearMap.cachedMatrix_eq, Matrix.toLin'_toMatrix']
+  exact BoundaryPullback.ofLinearEquiv_equiv
 
 /-- A checked boundary-preserving move together with its lift to the auxiliary lattices. -/
 structure ValidInput.AuxiliaryStep {p q : PresentationShape}
@@ -383,34 +136,26 @@ private def ValidInput.AuxiliaryStep.ofCoordinates {p q : PresentationShape}
       let t : Boundary.Coordinates q 10 := target.property ▸ target.val.contracted
       t.boundaryClasses.map (Prod.map id auxiliary) = s.boundaryClasses ∧
         t.exceptional.map (Prod.map id auxiliary) = s.exceptional) : ValidInput.AuxiliaryStep auxiliary source := by
-  let s : Boundary.Coordinates p 10 := source.property ▸ source.val.contracted
-  let t : Boundary.Coordinates q 10 := target.property ▸ target.val.contracted
-  let restriction := s.restrictEquivalence t auxiliary isometry id related.2
-  let L := restriction.val
-  have hn : target.val.shape.n = source.val.shape.n := by
-    rw [source.property, target.property, hnShape]
-  let marking : BoundaryMarking source.val.shape.n :=
-    ⟨.preserving, ⟨0, source.val.shape.history.base_pos⟩⟩
-  have hPairing (x y : Fin 10 → ℤ) :
-      source.val.contracted.gram.toBilin' (L x) (L y) = target.val.contracted.gram.toBilin' x y := by
-    rw [← source.val.contracted.gram_castShape source.property, ← target.val.contracted.gram_castShape target.property]
-    exact s.restrictEquivalence_pairing t auxiliary isometry id related.2 x y
-  have hBoundary (j : Fin target.val.shape.n) :
-      L (target.val.boundary j) = source.val.boundary (marking.vertices (finCongr hn j)) := by
-    have he : L (target.val.boundary j) = source.val.boundary (finCongr hn j) := by
-      apply (Function.LeftInverse.injective s.project_embed)
-      rw [restriction.property]
-      exact source.val.boundaryEmbedding_transport target.val source.property target.property hn
-        auxiliary related.1 j
-    simpa only [marking, BoundaryMarking.vertices_preserving_zero] using he
-
-  let step := ValidInput.ofLinearEquiv source.val target.val hn marking L hPairing hBoundary
-  have hs : step.source = source.val := ValidInput.ofLinearEquiv_source
-  have ht : step.target = target.val := ValidInput.ofLinearEquiv_target
-  have hL : step.pullbackEquiv = L := ValidInput.ofLinearEquiv_pullbackEquiv
-  refine ⟨step, hs, (congrArg CoordinateData.shape ht).trans target.property, rfl, fun x => ?_⟩
-  rw [CoordinateData.contracted_cast_of_eq ht target.property, hL]
-  exact (restriction.property x).symm
+  obtain ⟨source, sourceShape⟩ := source
+  obtain ⟨target, targetShape⟩ := target
+  subst p q
+  let marking : BoundaryMarking source.shape.n := ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
+  have exceptions : target.contracted.exceptional.map (Prod.map id auxiliary) = source.contracted.exceptional :=
+    related.2
+  have boundary (j : Fin target.shape.n) :
+      auxiliary (target.contracted.embedding (target.contracted.boundaryAt j)) =
+        source.contracted.embedding (source.contracted.boundaryAt (marking.vertices (finCongr hnShape j))) := by
+    simpa only [marking, BoundaryMarking.vertices_preserving_zero, id_eq] using
+      Boundary.coordinates_boundaryClasses_matching source.contraction_eq target.contraction_eq auxiliary id hnShape
+        (by simpa only [Prod.map_id, List.map_id] using related.1) j
+  let checked := StructuralInput.ofAuxiliary source.toValidatedPresentation target.toValidatedPresentation
+    hnShape marking auxiliary isometry exceptions boundary
+  let step : ValidInput := ⟨source, target, hnShape, marking, checked.matrix, checked.pullback⟩
+  refine ⟨step, rfl, rfl, rfl, fun x => ?_⟩
+  exact (StructuralInput.ofAuxiliary_embedding
+    (source := source.toValidatedPresentation) (target := target.toValidatedPresentation)
+    (size := hnShape) (marking := marking) (L := auxiliary)
+    (isometry := isometry) (exceptions := exceptions) (boundary := boundary) x).symm
 
 /-- Restrict a marked auxiliary isometry to the independently computed minimal lattices. -/
 def ValidInput.ofMarkedAuxiliary {p q : PresentationShape}
@@ -423,11 +168,9 @@ def ValidInput.ofMarkedAuxiliary {p q : PresentationShape}
     (marked : ∀ i : Fin p.cycle.vertices.length,
       auxiliary (q.boundaryClass (q.rayOfVertex (finCongr (congrArg List.length vertices).symm i))) =
         p.boundaryClass (p.rayOfVertex i))
-    (weighted : auxiliary q.weightedBoundary = p.weightedBoundary)
-    (canonical : auxiliary q.canonicalClass = p.canonicalClass)
     (source : { c : CoordinateData // c.shape = p }) : ValidInput.AuxiliaryStep auxiliary source := by
   have transported := p.coordinatesWithShape_transport auxiliary isometry dimension size
-    history vertices marked weighted canonical source
+    history vertices marked source
   exact match certificate : q.coordinatesWithShape with
   | .error _ => False.elim (by
       obtain ⟨_, success, _⟩ := transported
@@ -442,12 +185,9 @@ def ValidInput.ofMarkedAuxiliary {p q : PresentationShape}
 def ValidInput.refl (data : CoordinateData) : ValidInput := by
   let marking : BoundaryMarking data.shape.n :=
     ⟨.preserving, ⟨0, data.shape.history.base_pos⟩⟩
-  refine ⟨data, data, rfl, marking, 1, LinearEquiv.refl ℤ _, ?_, ?_, ?_⟩
-  · simp
-  · simp
-  · intro j
-    rw [Matrix.one_mulVec]
-    simp only [marking, BoundaryMarking.vertices_preserving_zero, finCongr_refl, Equiv.refl_apply]
+  refine ⟨data, data, rfl, marking, 1, ?_⟩
+  simpa only [marking, BoundaryMarking.vertices_preserving_zero, finCongr_refl, Equiv.refl_apply] using
+    BoundaryPullback.refl data.contracted.gram data.contracted.boundaryAt
 
 @[simp] theorem ValidInput.refl_source (data : CoordinateData) :
     (ValidInput.refl data).source = data := by
@@ -466,94 +206,25 @@ def ValidInput.refl (data : CoordinateData) : ValidInput := by
 inductive InputError
   | source (error : CoordinateError)
   | target (error : CoordinateError)
-  | differentBoundarySizes
-  | badOrientation
-  | shiftOutOfRange
-  | wrongMatrixSize
   | nonunimodular
   | nonisometric
   | boundaryMismatch
   | auxiliaryDoesNotRestrict
   deriving DecidableEq, Repr
 
-private def readOrientation (value : ℤ) : Except InputError Orientation :=
-  if value = 1 then .ok .preserving
-  else if value = -1 then .ok .reversing
-  else .error .badOrientation
-
-private theorem readOrientation_serializes {value : ℤ} {orientation : Orientation}
-    (checked : readOrientation value = .ok orientation) : orientation.sign = value := by
-  unfold readOrientation at checked
-  split at checked
-  · rename_i pos
-    cases checked
-    exact pos.symm
-  · split at checked
-    · rename_i neg
-      cases checked
-      exact neg.symm
-    · cases checked
-
-private theorem readOrientation_sign (orientation : Orientation) :
-    readOrientation orientation.sign = .ok orientation := by
-  cases orientation <;> rfl
-
-private def readMatrix (rows : Array (Array ℤ)) :
-    Except InputError (Matrix (Fin 10) (Fin 10) ℤ) :=
-  if hrows : rows.size = 10 then
-    let row := fun i : Fin 10 => rows[i.val]'(hrows.symm ▸ i.isLt)
-    if hcols : ∀ i, (row i).size = 10 then
-      .ok fun i j => (row i)[j.val]'((hcols i).symm ▸ j.isLt)
-    else
-      .error .wrongMatrixSize
-  else
-    .error .wrongMatrixSize
-
-private theorem readMatrix_serializes {rows : Array (Array ℤ)} {A : Matrix (Fin 10) (Fin 10) ℤ}
-    (checked : readMatrix rows = .ok A) : matrixRows A = rows := by
-  unfold readMatrix at checked
-  split at checked
-  · rename_i hrows
-    dsimp only at checked
-    split at checked
-    · rename_i hcols
-      cases checked
-      apply Array.ext (Array.size_ofFn.trans hrows.symm)
-      intro i hi hr
-      let row : Fin 10 := ⟨i, hrows ▸ hr⟩
-      have count : rows[i].size = 10 := hcols row
-      simp only [Array.getElem_ofFn]
-      apply Array.ext (by rw [Array.size_ofFn, count])
-      intro j hj hw
-      simp only [Array.getElem_ofFn]
-    · cases checked
-  · cases checked
-
-private theorem readMatrix_rows (A : Matrix (Fin 10) (Fin 10) ℤ) :
-    readMatrix (matrixRows A) = .ok A := by
-  unfold readMatrix matrixRows
-  rw [dite_eq_left Array.size_ofFn]
-  dsimp only
-  split
-  · apply congrArg Except.ok
-    ext i j
-    simp only [Array.getElem_ofFn]
-  · rename_i absent
-    exact (absent (fun _ => by simp only [Array.getElem_ofFn, Array.size_ofFn])).elim
+private def pullbackError : BoundaryPullback.Error → InputError
+  | .nonunimodular => .nonunimodular
+  | .nonisometric => .nonisometric
+  | .boundaryMismatch => .boundaryMismatch
 
 /-- Verify a supplied pullback between two coordinate certificates. -/
 def ValidInput.validatePullback (source target : CoordinateData) (hn : target.shape.n = source.shape.n)
     (marking : BoundaryMarking source.shape.n) (pullback : Matrix (Fin 10) (Fin 10) ℤ) :
     Except InputError ValidInput := do
-  let some ⟨e, he⟩ := Lattice.unimodularCoordinates 10 pullback | throw .nonunimodular
-  if hgram : pullbackᵀ * source.contracted.gram * pullback = target.contracted.gram then
-    if h : ∀ j : Fin target.shape.n, pullback *ᵥ target.boundary j =
-        source.boundary (marking.vertices (finCongr hn j)) then
-      return ⟨source, target, hn, marking, pullback, e, he, hgram, h⟩
-    else
-      throw .boundaryMismatch
-  else
-    throw .nonisometric
+  let checked ← (BoundaryPullback.validate source.contracted.gram target.contracted.gram
+    (fun j => source.contracted.boundaryAt (marking.vertices (finCongr hn j)))
+    target.contracted.boundaryAt pullback).mapError pullbackError
+  return ⟨source, target, hn, marking, pullback, checked⟩
 
 /-- Successful validation retains the submitted endpoints, signed marking and matrix. -/
 theorem ValidInput.validatePullback_fields {source target : CoordinateData}
@@ -561,48 +232,31 @@ theorem ValidInput.validatePullback_fields {source target : CoordinateData}
     {pullback : Matrix (Fin 10) (Fin 10) ℤ} {result : ValidInput}
     (checked : validatePullback source target hn marking pullback = .ok result) :
     result.source = source ∧ result.target = target ∧ HEq result.marking marking ∧ result.pullback = pullback := by
-  cases computed : Lattice.unimodularCoordinates 10 pullback with
-  | none =>
-    simp only [validatePullback, computed] at checked
-    contradiction
-  | some inverse =>
-    simp only [validatePullback, computed] at checked
-    split at checked
-    · split at checked
-      · cases checked
-        exact ⟨rfl, rfl, HEq.rfl, rfl⟩
-      · contradiction
-    · contradiction
+  cases verified : BoundaryPullback.validate source.contracted.gram target.contracted.gram
+    (fun j => source.contracted.boundaryAt (marking.vertices (finCongr hn j)))
+    target.contracted.boundaryAt pullback with
+  | error error => simp [validatePullback, verified, Except.mapError, bind, Except.bind] at checked
+  | ok proof =>
+    simp only [validatePullback, verified, Except.mapError, bind, Except.bind] at checked
+    cases checked
+    exact ⟨rfl, rfl, HEq.rfl, rfl⟩
 
 /-- The finite matrix checks recover an already certified pullback. -/
 theorem ValidInput.validatePullback_eq_ok (input : ValidInput) :
     validatePullback input.source input.target input.boundary_size input.marking input.pullback = .ok input := by
-  obtain ⟨e, he⟩ := Lattice.unimodularCoordinates_complete input.pullback (by
-    rw [← input.pullback_eq]
-    exact input.pullbackEquiv.surjective)
-  simp only [validatePullback, he]
-  rw [dite_eq_left input.gram_eq, dite_eq_left input.boundary_eq]
-  exact congrArg Except.ok (ValidInput.ext rfl rfl HEq.rfl rfl)
+  unfold validatePullback
+  rw [BoundaryPullback.validate_eq_ok input.certificate]
+  cases input
+  rfl
 
 /-- Restrict an auxiliary pullback to the two marked minimal lattices and check the result. -/
 def ValidInput.restrictAuxiliary (source target : CoordinateData)
     (hn : target.shape.n = source.shape.n) (marking : BoundaryMarking source.shape.n)
     (pullback : target.shape.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates) :
     Except InputError ValidInput := do
-  let s := source.shape
-  let t := target.shape
-  let sourceIndex := s.fan.coordinateIndex s.labels.size
-  let targetIndex := t.fan.coordinateIndex t.labels.size
-  let columns := Vector.ofFn fun i : Fin 10 =>
-    let basisVector := Pi.single i (1 : ℤ)
-    let y := Vector.ofFn (target.contracted.embedding basisVector ∘ targetIndex.symm)
-    let x := Vector.ofFn (pullback (y.get ∘ targetIndex) ∘ sourceIndex.symm)
-    let z := Vector.ofFn (source.contracted.projection (x.get ∘ sourceIndex))
-    (x, z)
-  unless ∀ i : Fin 10,
-      source.contracted.embedding (columns.get i).2.get = (columns.get i).1.get ∘ sourceIndex do
-    throw .auxiliaryDoesNotRestrict
-  validatePullback source target hn marking (fun i j => (columns.get j).2.get i)
+  let some matrix := source.contracted.restrictionMatrix target.contracted pullback
+    | throw .auxiliaryDoesNotRestrict
+  validatePullback source target hn marking matrix
 
 /-- Restriction retains the supplied marking and agrees with the auxiliary map on the embedded lattice. -/
 theorem ValidInput.restrictAuxiliary_spec {source target : CoordinateData}
@@ -611,24 +265,16 @@ theorem ValidInput.restrictAuxiliary_spec {source target : CoordinateData}
     (checked : restrictAuxiliary source target hn marking lift = .ok result) :
     result.source = source ∧ result.target = target ∧ HEq result.marking marking ∧
       ∀ x, lift (target.contracted.embedding x) = source.contracted.embedding (result.pullbackEquiv x) := by
-  simp only [restrictAuxiliary, Vector.get_ofFn_eq, Function.comp_assoc,
-    Equiv.symm_comp_self, Function.comp_id] at checked
-  split at checked
-  · rename_i lyingInMinimal
-    obtain ⟨hs, ht, hm, entries⟩ := validatePullback_fields checked
-    refine ⟨hs, ht, hm, ?_⟩
-    have map_eq : lift.comp target.contracted.embedding =
-        source.contracted.embedding.comp result.pullbackEquiv.toLinearMap := by
-      apply (Pi.basisFun ℤ (Fin 10)).ext
-      intro i
-      let matrix : Matrix (Fin 10) (Fin 10) ℤ :=
-        fun row col => source.contracted.projection (lift (target.contracted.embedding (Pi.single col 1))) row
-      simp only [Pi.basisFun_apply, LinearMap.comp_apply]
-      rw [result.pullback_eq, show result.pullback = matrix from entries,
-        Matrix.toLin'_apply, Matrix.mulVec_single_one]
-      exact (lyingInMinimal i).symm
-    exact fun x => LinearMap.congr_fun map_eq x
-  · contradiction
+  unfold restrictAuxiliary at checked
+  cases entries : source.contracted.restrictionMatrix target.contracted lift with
+  | none => simp [entries] at checked
+  | some A =>
+    simp only [entries] at checked
+    obtain ⟨hs, ht, hm, eq⟩ := validatePullback_fields checked
+    refine ⟨hs, ht, hm, fun x => ?_⟩
+    change _ = source.contracted.embedding (result.pullbackEquiv.toLinearMap x)
+    rw [result.pullbackEquiv_toLinearMap, eq]
+    exact (source.contracted.restrictionMatrix_eq_some target.contracted lift A).mp entries x
 
 /-- Restricting a lift of a certified pullback recovers the same checked input. -/
 theorem ValidInput.restrictAuxiliary_eq_ok (input : ValidInput)
@@ -636,23 +282,12 @@ theorem ValidInput.restrictAuxiliary_eq_ok (input : ValidInput)
     (action : ∀ x, lift (input.target.contracted.embedding x) =
       input.source.contracted.embedding (input.pullbackEquiv x)) :
     restrictAuxiliary input.source input.target input.boundary_size input.marking lift = .ok input := by
-  have entry (i j : Fin 10) :
-      (input.source.contracted.projection (lift (input.target.contracted.embedding (Pi.single j 1)))) i =
-      input.pullback i j := by
-    rw [action, input.source.contracted.project_embed]
-    change input.pullbackEquiv.toLinearMap (Pi.single j 1) i = _
-    rw [input.pullback_eq, Matrix.toLin'_apply, Matrix.mulVec_single_one, Matrix.col_apply]
-  simp only [restrictAuxiliary, Vector.get_ofFn_eq]
-  simp only [Function.comp_assoc, Equiv.symm_comp_self, Function.comp_id]
-  have restricts : ∀ i : Fin 10, input.source.contracted.embedding
-      (input.source.contracted.projection (lift (input.target.contracted.embedding (Pi.single i 1)))) =
-      lift (input.target.contracted.embedding (Pi.single i 1)) := by
-    intro i
-    rw [action, input.source.contracted.project_embed]
-  have matrix : (fun i j : Fin 10 =>
-      (input.source.contracted.projection (lift (input.target.contracted.embedding (Pi.single j 1)))) i) =
-      input.pullback := funext fun i => funext (entry i)
-  rw [ite_eq_left restricts, matrix]
+  have entries := (input.source.contracted.restrictionMatrix_eq_some input.target.contracted lift input.pullback).mpr (by
+    intro x
+    rw [action, ← input.pullbackEquiv_toLinearMap]
+    rfl)
+  unfold restrictAuxiliary
+  rw [entries]
   exact input.validatePullback_eq_ok
 
 /-- Compute the minimal action of a marked move from its auxiliary pullback. -/
@@ -750,9 +385,7 @@ theorem ValidInput.validateMarkedStep_of_reindexing {q : PresentationShape}
     (history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
       ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
       source.shape.history.reverseInsertions q.history.reverseInsertions)
-    (marked : (source.shape.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses)
-    (weighted : L q.weightedBoundary = source.shape.weightedBoundary)
-    (canonical : L q.canonicalClass = source.shape.canonicalClass) :
+    (marked : (source.shape.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses) :
     ∃ result, validateMarkedStep source.shape q hn marking L.toLinearMap = .ok result ∧ result.source = source := by
   let index := (finCongr hn).trans marking.vertices
   have cycle (i j : Fin q.n) : Boundary.cyclePairing source.shape.n (index i) (index j) =
@@ -761,7 +394,7 @@ theorem ValidInput.validateMarkedStep_of_reindexing {q : PresentationShape}
       (marking.vertices (finCongr hn j)) = _
     rw [marking.cyclePairing, Boundary.cyclePairing_cast]
   obtain ⟨⟨target, shape⟩, _, exceptional, boundary⟩ := q.coordinatesWithShape_transport_reindexed
-    source L isometry rank rename index (fun j => minimal j) cycle history marked weighted canonical
+    source L isometry rank rename index (fun j => minimal j) cycle history marked
   let t : Boundary.Coordinates q 10 := shape ▸ target.contracted
   have contracted : t.exceptional.map (Prod.map rename.symm L) = source.contracted.exceptional := by
     rw [← exceptional, List.map_map]
@@ -798,154 +431,41 @@ theorem ValidInput.validatePreservingStep_eq_ok (input : ValidInput) {p q : Pres
   subst p
   exact heq_of_eq marking
 
-/-- Validate the two shapes and the exact supplied target-to-source action. -/
-def RawInput.validate (raw : RawInput) : Except InputError ValidInput := do
-  let source ← (coordinates raw.source).mapError .source
-  let target ← (coordinates raw.target).mapError .target
-  if hn : target.shape.n = source.shape.n then
-    let orientation ← readOrientation raw.orientation
-    if hs : raw.shift < source.shape.n then
-      let marking : BoundaryMarking source.shape.n := ⟨orientation, ⟨raw.shift, hs⟩⟩
-      let pullback ← readMatrix raw.pullback
-      ValidInput.validatePullback source target hn marking pullback
-    else
-      throw .shiftOutOfRange
-  else
-    throw .differentBoundarySizes
-
-private theorem RawInput.eq_of_fields {a b : RawInput}
-    (source : a.source = b.source) (target : a.target = b.target)
-    (pullback : a.pullback = b.pullback) (orientation : a.orientation = b.orientation)
-    (shift : a.shift = b.shift) : a = b := by
-  cases a
-  cases b
-  simp_all
-
-/-- Validation preserves the exact raw data, including the orientation of one- and two-vertex boundaries. -/
-theorem RawInput.validate_serializes {raw : RawInput} {input : ValidInput}
-    (checked : raw.validate = .ok input) : input.toRaw = raw := by
-  unfold RawInput.validate at checked
-  cases src : coordinates raw.source with
-  | error err => simp [src, Except.mapError, bind, Except.bind] at checked
-  | ok source =>
-    cases tgt : coordinates raw.target with
-    | error err => simp [src, tgt, Except.mapError, bind, Except.bind] at checked
-    | ok target =>
-      simp only [src, tgt, Except.mapError, bind, Except.bind] at checked
-      split at checked
-      · rename_i size
-        cases on : readOrientation raw.orientation with
-        | error err => simp [on] at checked
-        | ok orientation =>
-          simp only [on] at checked
-          split at checked
-          · rename_i bound
-            cases entries : readMatrix raw.pullback with
-            | error err => simp [entries] at checked
-            | ok A =>
-              simp only [entries] at checked
-              obtain ⟨hs, ht, hm, hA⟩ := ValidInput.validatePullback_fields checked
-              subst source
-              have mark : input.marking =
-                  (⟨orientation, ⟨raw.shift, bound⟩⟩ : BoundaryMarking input.source.shape.n) :=
-                eq_of_heq hm
-              have orientationEq := congrArg BoundaryMarking.orientation mark
-              have shiftEq := congrArg (fun m : BoundaryMarking input.source.shape.n => m.shift.val) mark
-              apply RawInput.eq_of_fields
-              · exact coordinates_serializes src
-              · exact (congrArg (PresentationShape.toRaw ∘ CoordinateData.shape) ht).trans (coordinates_serializes tgt)
-              · exact (congrArg matrixRows hA).trans (readMatrix_serializes entries)
-              · exact (congrArg Orientation.sign orientationEq).trans (readOrientation_serializes on)
-              · exact shiftEq
-          · cases checked
-      · cases checked
-
-/-- A serialized certificate is validated back to that same certificate. -/
-theorem ValidInput.validate_toRaw (input : ValidInput) : input.toRaw.validate = .ok input := by
-  unfold RawInput.validate
-  simp only [ValidInput.toRaw, input.source.coordinates_toRaw, input.target.coordinates_toRaw,
-    Except.mapError, bind, Except.bind, dite_eq_left input.boundary_size,
-    readOrientation_sign, dite_eq_left input.marking.shift.isLt, readMatrix_rows]
-  exact input.validatePullback_eq_ok
-
-/-- The validator accepts precisely the raw data admitting a certificate. -/
-theorem RawInput.valid_iff_validate (raw : RawInput) :
-    raw.Valid ↔ ∃ input, raw.validate = .ok input := by
-  constructor
-  · rintro ⟨input, rfl⟩
-    exact ⟨input, input.validate_toRaw⟩
-  · rintro ⟨input, checked⟩
-    exact ⟨input, RawInput.validate_serializes checked⟩
-
 theorem ValidInput.det_pullback (input : ValidInput) :
     input.pullback.det = 1 ∨ input.pullback.det = -1 := by
   let standard := Pi.basisFun ℤ (Fin 10)
   have h := input.pullbackEquiv.isUnit_det standard standard
   change IsUnit input.pullbackEquiv.toLinearMap.toMatrix'.det at h
-  rw [input.pullback_eq, LinearMap.toMatrix'_toLin'] at h
+  rw [input.pullbackEquiv_toLinearMap, LinearMap.toMatrix'_toLin'] at h
   exact Int.isUnit_iff.mp h
 
 theorem ValidInput.preserves_pairing (input : ValidInput) (x y : Fin 10 → ℤ) :
     input.source.contracted.gram.toBilin' (input.pullbackEquiv x) (input.pullbackEquiv y) =
-      input.target.contracted.gram.toBilin' x y := by
-  change input.source.contracted.gram.toBilin' (input.pullbackEquiv.toLinearMap x)
-    (input.pullbackEquiv.toLinearMap y) = _
-  rw [input.pullback_eq]
-  change (input.source.contracted.gram.toBilin'.comp input.pullback.toLin'
-    input.pullback.toLin') x y = _
-  rw [Matrix.toBilin'_comp, input.gram_eq]
-
-private theorem vertices_finCongr {a b : ℕ} (h : a = b) (m : BoundaryMarking a) (i : Fin a) :
-    (⟨m.orientation, finCongr h m.shift⟩ : BoundaryMarking b).vertices (finCongr h i) =
-      finCongr h (m.vertices i) := by
-  cases h
-  rfl
-
-private theorem boundary_finCongr {s t : CoordinateData} (h : s = t) (i : Fin s.shape.n) :
-    s.boundary i = t.boundary (finCongr (congrArg (fun data : CoordinateData => data.shape.n) h) i) := by
-  cases h
-  rfl
+      input.target.contracted.gram.toBilin' x y :=
+  input.certificate.preserves_pairing x y
 
 /-- The pullback equivalence implements the given boundary marking. -/
 theorem ValidInput.pullbackEquiv_boundary (input : ValidInput) (i : Fin input.target.shape.n) :
     input.pullbackEquiv (input.target.boundary i) =
       input.source.boundary (input.marking.vertices (finCongr input.boundary_size i)) := by
-  change input.pullbackEquiv.toLinearMap (input.target.boundary i) = _
-  rw [input.pullback_eq, Matrix.toLin'_apply]
-  exact input.boundary_eq i
+  simpa only [input.source.boundaryAt_eq, input.target.boundaryAt_eq] using input.certificate.equiv_boundary i
 
 /-- Reverse a certified pullback and its directed boundary marking. -/
-def ValidInput.symm (input : ValidInput) : ValidInput := by
-  let marking := input.marking.symm.transport input.boundary_size.symm
-  refine ValidInput.ofLinearEquiv input.target input.source input.boundary_size.symm marking
-    input.pullbackEquiv.symm ?_ ?_
-  · intro x y
-    simpa only [LinearEquiv.apply_symm_apply] using
-      (input.preserves_pairing (input.pullbackEquiv.symm x) (input.pullbackEquiv.symm y)).symm
-  · intro j
-    have moved : marking.vertices (finCongr input.boundary_size.symm j) =
-        finCongr input.boundary_size.symm (input.marking.vertices.symm j) :=
-      (vertices_finCongr input.boundary_size.symm input.marking.symm j).trans
-        (congrArg _ (input.marking.symm_vertices j))
-    rw [moved]
-    apply input.pullbackEquiv.injective
-    rw [LinearEquiv.apply_symm_apply, input.pullbackEquiv_boundary]
-    have index : finCongr input.boundary_size (finCongr input.boundary_size.symm (input.marking.vertices.symm j)) =
-        input.marking.vertices.symm j := Fin.ext rfl
-    rw [index, Equiv.apply_symm_apply]
+def ValidInput.symm (input : ValidInput) : ValidInput :=
+  let checked := input.toStructuralInput.symm
+  ⟨input.target, input.source, input.boundary_size.symm, checked.marking, checked.matrix, checked.pullback⟩
 
 @[simp] theorem ValidInput.symm_source (input : ValidInput) : input.symm.source = input.target := by
-  unfold symm
-  exact ValidInput.ofLinearEquiv_source
+  unfold ValidInput.symm
+  rfl
 
 @[simp] theorem ValidInput.symm_target (input : ValidInput) : input.symm.target = input.source := by
-  unfold symm
-  exact ValidInput.ofLinearEquiv_target
+  unfold ValidInput.symm
+  rfl
 
 @[simp] theorem ValidInput.symm_pullbackEquiv (input : ValidInput) :
-    input.symm.pullbackEquiv = input.pullbackEquiv.symm := by
-  unfold symm
-  exact ValidInput.ofLinearEquiv_pullbackEquiv
+    input.symm.pullbackEquiv = input.pullbackEquiv.symm :=
+  input.toStructuralInput.symm_pullbackEquiv
 
 /-- Inverting the checked action inverts its independent signed marking. -/
 theorem ValidInput.symm_marking (input : ValidInput) {n : ℕ} (size : input.source.shape.n = n)
@@ -972,42 +492,28 @@ theorem ValidInput.symm_marking_of_preserving_zero (input : ValidInput)
   exact congrArg Fin.val (neg_zero : -(0 : Fin input.source.shape.n) = 0)
 
 /-- Compose adjacent pullbacks in source-to-target order. -/
-def ValidInput.comp (first second : ValidInput) (agrees : second.source = first.target) : ValidInput := by
-  let hadjacent := congrArg (fun data : CoordinateData => data.shape.n) agrees
-  let mid := hadjacent.trans first.boundary_size
-  let h := second.boundary_size.trans mid
-  let adjusted := second.marking.transport mid
-  let marking := first.marking.comp adjusted
-  let equiv := second.pullbackEquiv.trans first.pullbackEquiv
-  refine ValidInput.ofLinearEquiv first.source second.target h marking equiv ?_ ?_
-  · intro x y
-    simp only [equiv, LinearEquiv.trans_apply, first.preserves_pairing]
-    rw [← agrees]
-    exact second.preserves_pairing x y
-  · intro j
-    simp only [equiv, LinearEquiv.trans_apply, second.pullbackEquiv_boundary]
-    rw [boundary_finCongr agrees, first.pullbackEquiv_boundary]
-    change _ = first.source.boundary ((first.marking.comp adjusted).vertices (finCongr h j))
-    rw [BoundaryMarking.comp_vertices]
-    have hj : finCongr h j = finCongr mid (finCongr second.boundary_size j) := Fin.ext rfl
-    rw [hj, show adjusted.vertices (finCongr mid (finCongr second.boundary_size j)) =
-      finCongr mid (second.marking.vertices (finCongr second.boundary_size j)) from vertices_finCongr _ _ _]
-    rfl
+def ValidInput.comp (first second : ValidInput) (agrees : second.source = first.target) : ValidInput :=
+  let checked := first.toStructuralInput.comp second.toStructuralInput
+    (congrArg CoordinateData.toValidatedPresentation agrees)
+  ⟨first.source, second.target, checked.sameBoundarySize, checked.marking, checked.matrix, checked.pullback⟩
 
 @[simp] theorem ValidInput.comp_source (first second : ValidInput) (h : second.source = first.target) :
     (first.comp second h).source = first.source := by
-  unfold comp ofLinearEquiv
+  unfold comp
   rfl
 
 @[simp] theorem ValidInput.comp_target (first second : ValidInput) (h : second.source = first.target) :
     (first.comp second h).target = second.target := by
-  unfold comp ofLinearEquiv
+  unfold comp
   rfl
 
 @[simp] theorem ValidInput.comp_pullbackEquiv (first second : ValidInput) (h : second.source = first.target) :
     (first.comp second h).pullbackEquiv = second.pullbackEquiv.trans first.pullbackEquiv := by
-  unfold comp
-  exact ValidInput.ofLinearEquiv_pullbackEquiv
+  have action := first.toStructuralInput.comp_pullbackEquiv second.toStructuralInput
+    (congrArg CoordinateData.toValidatedPresentation h)
+  change (first.comp second h).pullbackEquiv =
+    second.pullbackEquiv.trans ((LinearEquiv.refl ℤ _).trans first.pullbackEquiv) at action
+  simpa only [LinearEquiv.refl_trans] using action
 
 /-- Retaining the directed numbering is closed under concatenation. -/
 theorem ValidInput.comp_hasIdentityMarking {first second : ValidInput} (h : second.source = first.target)
@@ -1067,8 +573,8 @@ def ValidInput.AuxiliaryStep.comp {p q r : PresentationShape} {source : { c : Co
 theorem ValidInput.comp_pullback (first second : ValidInput) (h : second.source = first.target) :
     (first.comp second h).pullback = first.pullback * second.pullback := by
   apply Matrix.toLin'.injective
-  rw [← (first.comp second h).pullback_eq, ValidInput.comp_pullbackEquiv, Matrix.toLin'_mul,
-    ← first.pullback_eq, ← second.pullback_eq]
+  rw [← (first.comp second h).pullbackEquiv_toLinearMap, ValidInput.comp_pullbackEquiv, Matrix.toLin'_mul,
+    ← first.pullbackEquiv_toLinearMap, ← second.pullbackEquiv_toLinearMap]
   rfl
 
 /-- A checked move followed by its inverse has the identity matrix and marking. -/
@@ -1086,7 +592,7 @@ theorem ValidInput.comp_symm (input : ValidInput) :
     rw [mark, input.marking.comp_symm input.source.shape.history.base_pos]
     rfl
   · apply Matrix.toLin'.injective
-    rw [← (input.comp input.symm input.symm_source).pullback_eq, ValidInput.comp_pullbackEquiv,
+    rw [← (input.comp input.symm input.symm_source).pullbackEquiv_toLinearMap, ValidInput.comp_pullbackEquiv,
       ValidInput.symm_pullbackEquiv]
     change (input.pullbackEquiv.symm.trans input.pullbackEquiv).toLinearMap = Matrix.toLin' 1
     rw [LinearEquiv.symm_trans_self, Matrix.toLin'_one]
@@ -1098,8 +604,14 @@ theorem ValidInput.comp_symm (input : ValidInput) :
   apply ValidInput.ext identity.symm_source identity.symm_target
   · exact heq_of_eq (identity.symm_marking_of_preserving_zero rfl)
   · apply Matrix.toLin'.injective
-    rw [← identity.symm.pullback_eq, ValidInput.symm_pullbackEquiv, ← identity.pullback_eq]
-    rfl
+    rw [← identity.symm.pullbackEquiv_toLinearMap, ValidInput.symm_pullbackEquiv, ← identity.pullbackEquiv_toLinearMap]
+    have same : identity.pullbackEquiv = LinearEquiv.refl ℤ (Fin 10 → ℤ) := by
+      apply LinearEquiv.toLinearMap_injective
+      rw [identity.pullbackEquiv_toLinearMap]
+      change Matrix.toLin' (1 : Matrix (Fin 10) (Fin 10) ℤ) = _
+      rw [Matrix.toLin'_one]
+      rfl
+    simp [same]
 
 /-- Invert a composite checked action in the reverse order. -/
 theorem ValidInput.symm_comp (first second : ValidInput) (h : second.source = first.target) :
@@ -1120,7 +632,7 @@ theorem ValidInput.symm_comp (first second : ValidInput) (h : second.source = fi
     simp only [BoundaryMarking.symm_comp, BoundaryMarking.symm_transport, BoundaryMarking.transport_comp,
       BoundaryMarking.transport_transport]
   · apply Matrix.toLin'.injective
-    rw [← (first.comp second h).symm.pullback_eq, ← (second.symm.comp first.symm reversed).pullback_eq,
+    rw [← (first.comp second h).symm.pullbackEquiv_toLinearMap, ← (second.symm.comp first.symm reversed).pullbackEquiv_toLinearMap,
       ValidInput.symm_pullbackEquiv, ValidInput.comp_pullbackEquiv, ValidInput.comp_pullbackEquiv,
       LinearEquiv.trans_symm, ValidInput.symm_pullbackEquiv, ValidInput.symm_pullbackEquiv]
 
@@ -1134,7 +646,7 @@ theorem ValidInput.symm_comp (first second : ValidInput) (h : second.source = fi
     rw [BoundaryMarking.symm_transport, BoundaryMarking.symm_symm, BoundaryMarking.transport_transport]
     rfl
   · apply Matrix.toLin'.injective
-    rw [← input.symm.symm.pullback_eq, ← input.pullback_eq, ValidInput.symm_pullbackEquiv,
+    rw [← input.symm.symm.pullbackEquiv_toLinearMap, ← input.pullbackEquiv_toLinearMap, ValidInput.symm_pullbackEquiv,
       ValidInput.symm_pullbackEquiv, LinearEquiv.symm_symm]
 
 /-- Composing in the opposite order gives the identity on the other endpoint. -/
@@ -1194,11 +706,7 @@ theorem ValidInput.comp_refl (input : ValidInput) :
 /-- A verified boundary permutation preserves the sum of the minimal boundary classes. -/
 theorem ValidInput.preserves_delta (input : ValidInput) :
     input.pullbackEquiv input.target.delta = input.source.delta := by
-  rw [input.target.delta_eq, input.source.delta_eq, map_sum]
-  apply Fintype.sum_equiv ((finCongr input.boundary_size).trans input.marking.vertices)
-  intro j
-  change input.pullbackEquiv.toLinearMap (input.target.boundary j) = _
-  rw [input.pullback_eq]
-  exact input.boundary_eq j
+  simp only [input.target.delta_eq, input.source.delta_eq, map_sum, input.pullbackEquiv_boundary]
+  exact Equiv.sum_comp ((finCongr input.boundary_size).trans input.marking.vertices) _
 
 end ClusterFactorization

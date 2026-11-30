@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Contraction
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path

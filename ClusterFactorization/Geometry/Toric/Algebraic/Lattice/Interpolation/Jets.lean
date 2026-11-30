@@ -8,8 +8,9 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Boundary
 public import ClusterFactorization.Algebra.MvPolynomial.Fin.Two.Interpolation
+public import Mathlib.Algebra.MvPolynomial.Equiv
 
-import Mathlib.Tactic.LinearCombination
+import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Frame
 
 /-!
 # Ordinary polynomial charts for finite toric interpolation
@@ -25,20 +26,22 @@ namespace ClusterFactorization.Descent
 
 open Polynomial
 
+variable {K : Type*} [Field K]
+
 /-- Write a finite coefficient vector in normal and tangent coordinates. -/
 noncomputable def chartPolynomial {I : Type*} [Fintype I] (normal tangent : I → ℕ) :
-    (I → ℚ) →ₗ[ℚ] Polynomial (Polynomial ℚ) := by
+    (I → K) →ₗ[K] Polynomial (Polynomial K) := by
   classical
-  exact (LinearEquiv.piRing ℚ _ I ℚ).symm fun i => monomial (normal i) (X ^ tangent i)
+  exact (LinearEquiv.piRing K _ I K).symm fun i => monomial (normal i) (X ^ tangent i)
 
 /-- The normal slice and its coefficients are obtained by collecting exponents. -/
 theorem chartPolynomial_coeff {I : Type*} [Fintype I] (normal tangent : I → ℕ)
-    (c : I → ℚ) (n t : ℕ) :
+    (c : I → K) (n t : ℕ) :
     ((chartPolynomial normal tangent c).coeff n).coeff t =
       ∑ i, if normal i = n ∧ tangent i = t then c i else 0 := by
   simp only [chartPolynomial, LinearEquiv.piRing_symm_apply]
-  change Polynomial.lcoeff ℚ t
-    (Polynomial.lcoeff (Polynomial ℚ) n (∑ i, c i • monomial (normal i) (X ^ tangent i))) = _
+  change Polynomial.lcoeff K t
+    (Polynomial.lcoeff (Polynomial K) n (∑ i, c i • monomial (normal i) (X ^ tangent i))) = _
   rw [map_sum, map_sum]
   apply Finset.sum_congr rfl
   intro i _
@@ -72,15 +75,13 @@ theorem chart_exponents_injective {I : Type*}
     have := h₁ j
     omega
   apply injective
-  simp only [rayDet, Matrix.det_fin_two_of] at det hn ht
-  apply Prod.ext
-  · linear_combination prev.1 * hn + u.1 * ht - ((h i).1 - (h j).1) * det
-  · linear_combination prev.2 * hn + u.2 * ht - ((h i).2 - (h j).2) * det
+  apply (Fan.rayBasisCoordinates prev u det).injective
+  simpa only [Fan.rayBasisCoordinates_apply] using Prod.ext hn ht
 
 /-- There is no cancellation between distinct local exponent pairs. -/
 theorem chartPolynomial_coeff_at {I : Type*} [Fintype I]
     (normal tangent : I → ℕ) (injective : Function.Injective (fun i => (normal i, tangent i)))
-    (c : I → ℚ) (i : I) :
+    (c : I → K) (i : I) :
     ((chartPolynomial normal tangent c).coeff (normal i)).coeff (tangent i) = c i := by
   classical
   rw [chartPolynomial_coeff]
@@ -90,7 +91,7 @@ theorem chartPolynomial_coeff_at {I : Type*} [Fintype I]
 
 /-- Every nonzero term in the slice comes from a nonzero original coefficient. -/
 theorem chartPolynomial_support {I : Type*} [Fintype I] (normal tangent : I → ℕ)
-    (c : I → ℚ) (n t : ℕ) (in_support : t ∈ ((chartPolynomial normal tangent c).coeff n).support) :
+    (c : I → K) (n t : ℕ) (in_support : t ∈ ((chartPolynomial normal tangent c).coeff n).support) :
     ∃ i, normal i = n ∧ tangent i = t ∧ c i ≠ 0 := by
   have hn := Polynomial.mem_support_iff.mp in_support
   rw [chartPolynomial_coeff] at hn
@@ -105,91 +106,73 @@ theorem chartPolynomial_support {I : Type*} [Fintype I] (normal tangent : I → 
 /-- Truncate the local expansion at the specified tangent point to total degree
 strictly less than `order`. -/
 noncomputable def chartJets {I : Type*} [Fintype I] (normal tangent : I → ℕ)
-    (point : ℚ) (order : ℕ) : (I → ℚ) →ₗ[ℚ] (JetIndex order → ℚ) :=
+    (point : K) (order : ℕ) : (I → K) →ₗ[K] (JetIndex order → K) :=
   LinearMap.pi fun ij =>
-    (Polynomial.lcoeff ℚ ij.2.val).comp ((Polynomial.taylor point).comp
-      (((Polynomial.lcoeff (Polynomial ℚ) ij.1.val).restrictScalars ℚ).comp
+    (Polynomial.lcoeff K ij.2.val).comp ((Polynomial.taylor point).comp
+      (((Polynomial.lcoeff (Polynomial K) ij.1.val).restrictScalars K).comp
         (chartPolynomial normal tangent)))
 
-/-- An actual local jet constraint bounds the multiplicity at the tangent point after
-removing `b` common normal powers. -/
-theorem chartJets_boundary_order {I : Type*} [Fintype I]
-    (normal tangent : I → ℕ) (point : ℚ) (order b : ℕ) (c : I → ℚ)
-    (vanishing : chartJets normal tangent point order c = 0)
-    (slice_nonzero : (chartPolynomial normal tangent c).coeff b ≠ 0) :
-    order - b ≤ ((chartPolynomial normal tangent c).coeff b).rootMultiplicity point := by
-  rw [Polynomial.rootMultiplicity_eq_natTrailingDegree, ← Polynomial.taylor_apply]
-  apply Polynomial.le_natTrailingDegree
-    ((Polynomial.taylor_eq_zero point _).not.mpr slice_nonzero)
-  intro j hj
-  let normalIndex : Fin order := ⟨b, by omega⟩
-  let ij : JetIndex order := ⟨normalIndex, ⟨j, hj⟩⟩
-  have h := congrFun vanishing ij
-  simpa [chartJets, ij, normalIndex] using h
+/-- The chart polynomial expressed in the normal variable and the displacement
+from the specified tangent point. -/
+noncomputable def chartExpansion {I : Type*} [Fintype I] (normal tangent : I → ℕ)
+    (point : K) (c : I → K) : MvPolynomial (Option Unit) K :=
+  (MvPolynomial.optionEquivLeft K Unit).symm
+    (Polynomial.mapAlgHom ((MvPolynomial.uniqueAlgEquiv K Unit).symm.toAlgHom.comp
+      (Polynomial.taylorAlgHom point)) (chartPolynomial normal tangent c))
+
+/-- The chart jet coefficients are the low total degree coefficients of the translated expansion. -/
+theorem chartExpansion_coeff {I : Type*} [Fintype I] (normal tangent : I → ℕ)
+    (point : K) (c : I → K) (m : Option Unit →₀ ℕ) :
+    (chartExpansion normal tangent point c).coeff m =
+      (Polynomial.taylor point ((chartPolynomial normal tangent c).coeff (m none))).coeff (m (some ())) := by
+  rw [← MvPolynomial.optionEquivLeft_coeff_some_coeff_none K Unit]
+  unfold chartExpansion
+  rw [AlgEquiv.apply_symm_apply, Polynomial.coeff_mapAlgHom_apply]
+  simp only [AlgHom.comp_apply, AlgEquiv.coe_toAlgHom, MvPolynomial.coeff_uniqueAlgEquiv_symm,
+    Finsupp.some_apply]
+  rfl
+
+/-- A nonzero normal slice contributes a term of total degree equal to the
+normal exponent plus the root multiplicity of the slice. -/
+theorem chartExpansion_support_of_slice {I : Type*} [Fintype I] (normal tangent : I → ℕ)
+    (point : K) (c : I → K) (n : ℕ) (nonzero : (chartPolynomial normal tangent c).coeff n ≠ 0) :
+    ∃ m ∈ (chartExpansion normal tangent point c).support,
+      m none + m (some ()) = n + ((chartPolynomial normal tangent c).coeff n).rootMultiplicity point := by
+  let P := (chartPolynomial normal tangent c).coeff n
+  let t := P.rootMultiplicity point
+  let m := (Finsupp.single () t).optionElim n
+  refine ⟨m, MvPolynomial.mem_support_iff.mpr ?_, by simp [m, t, P]⟩
+  rw [chartExpansion_coeff]
+  simp only [m, Finsupp.optionElim_apply_none, Finsupp.optionElim_apply_some, Finsupp.single_eq_same]
+  change (Polynomial.taylor point P).coeff t ≠ 0
+  rw [show t = (Polynomial.taylor point P).natTrailingDegree by
+    dsimp only [t]
+    rw [Polynomial.rootMultiplicity_eq_natTrailingDegree, ← Polynomial.taylor_apply]]
+  exact Polynomial.mem_support_iff.mp (Polynomial.natTrailingDegree_mem_support_of_ne_zero
+    ((Polynomial.taylor_eq_zero point _).not.mpr nonzero))
+
+/-- Vanishing jets eliminate all supported terms of total degree below the specified order. -/
+theorem chartExpansion_totalDegree_ge {I : Type*} [Fintype I] (normal tangent : I → ℕ)
+    (point : K) (order : ℕ) (c : I → K) (vanishing : chartJets normal tangent point order c = 0) :
+    ∀ m ∈ (chartExpansion normal tangent point c).support, order ≤ m none + m (some ()) := by
+  intro m mem
+  by_contra! small
+  let j : JetIndex order :=
+    ⟨⟨m none, by omega⟩, ⟨m (some ()), by
+      change m (some ()) < order - m none
+      omega⟩⟩
+  have h := congrFun vanishing j
+  have zero : (chartExpansion normal tangent point c).coeff m = 0 := by
+    rw [chartExpansion_coeff]
+    simpa [chartJets, j] using h
+  exact (MvPolynomial.mem_support_iff.mp mem) zero
 
 /-- A boundary normal exponent is the distance to the corresponding wall of the
 monomial support inequalities. -/
 @[expose] def normalExponent (a : ℤ) (u h : ℤ × ℤ) : ℕ := (a + rayDet h u).toNat
 
 /-- The reversed tangent exponent is nonnegative by the preceding wall inequality. -/
-def tangentExponent (aPrev : ℤ) (prev h : ℤ × ℤ) : ℕ :=
+@[expose] def tangentExponent (aPrev : ℤ) (prev h : ℤ × ℤ) : ℕ :=
   normalExponent aPrev prev h
-
-/-- Compute the total adjusted vanishing at distinct labels on a ray. The minimum
-normal exponents of the supported terms supply the three boundary factors. -/
-theorem chart_label_orders_le_wall {I J : Type*} [Fintype I] [Fintype J]
-    (prev u next : ℤ × ℤ) (left : rayDet prev u = 1) (right : rayDet u next = 1)
-    (aPrev a aNext : ℤ) (h : I → ℤ × ℤ) (injective : Function.Injective h)
-    (admitted : ∀ i, 0 ≤ a + rayDet (h i) u ∧ 0 ≤ aPrev + rayDet (h i) prev)
-    (c : I → ℚ) (bPrev b bNext : ℕ)
-    (attains : ∃ i, c i ≠ 0 ∧ normalExponent a u (h i) = b)
-    (prev_bound : ∀ i, c i ≠ 0 → (bPrev : ℤ) ≤ aPrev + rayDet (h i) prev)
-    (next_bound : ∀ i, c i ≠ 0 → (bNext : ℤ) ≤ aNext + rayDet (h i) next)
-    (point : J → ℚ) (distinct : Function.Injective point) (nonzero : ∀ j, point j ≠ 0)
-    (order : J → ℕ)
-    (vanishing : ∀ j, chartJets (fun i => normalExponent a u (h i))
-      (fun i => tangentExponent aPrev prev (h i)) (point j) (order j) c = 0) :
-    (↑(∑ j, (order j - b)) : ℤ) ≤
-      (aPrev - bPrev) + (aNext - bNext) - rayDet prev next * (a - b) := by
-  let normal (i : I) := normalExponent a u (h i)
-  let tangent (i : I) := tangentExponent aPrev prev (h i)
-  have hinj : Function.Injective (fun i => (normal i, tangent i)) := by
-    simpa only [normal, tangent, normalExponent, tangentExponent, rayDet_flip (h _) prev,
-      sub_eq_add_neg] using chart_exponents_injective h injective prev u left aPrev a admitted
-  let p : ℚ[X] := (chartPolynomial normal tangent c).coeff b
-  have hp : p ≠ 0 := by
-    obtain ⟨i, hci, hbi⟩ := attains
-    have hc := chartPolynomial_coeff_at normal tangent hinj c i
-    change normal i = b at hbi
-    rw [hbi] at hc
-    intro hz
-    exact hci (by simpa [p, hz] using hc.symm)
-  let top := aPrev - rayDet prev next * (a - b) + (aNext - bNext)
-  have supportBounds (t : ℕ) (ht : t ∈ p.support) : bPrev ≤ t ∧ (t : ℤ) ≤ top := by
-    obtain ⟨i, hni, hti, hci⟩ := chartPolynomial_support normal tangent c b t ht
-    have hnormal : (b : ℤ) = a + rayDet (h i) u := by
-      rw [← hni]
-      exact Int.toNat_of_nonneg (admitted i).1
-    have htangent : (t : ℤ) = aPrev + rayDet (h i) prev := by
-      rw [← hti]
-      exact Int.toNat_of_nonneg (admitted i).2
-    have hbprev := prev_bound i hci
-    have hbnext := next_bound i hci
-    have hint := boundary_exponent_interval prev u next (h i) (aPrev - bPrev)
-      (a - b) (aNext - bNext) left right (by omega) (by omega) (by omega)
-    constructor
-    · omega
-    · rw [rayDet_flip (h i) prev] at htangent
-      dsimp [top]
-      omega
-  have hmin := (supportBounds _ (Polynomial.natTrailingDegree_mem_support_of_ne_zero hp)).1
-  have hmax := (supportBounds _ (Polynomial.natDegree_mem_support_of_ne_zero hp)).2
-  have hsum : (∑ j, (order j - b)) ≤ ∑ j, p.rootMultiplicity (point j) :=
-    Finset.sum_le_sum (fun j (_ : j ∈ Finset.univ) =>
-      chartJets_boundary_order normal tangent (point j) (order j) b c (vanishing j) hp)
-  have hdegree := p.natTrailingDegree_le_natDegree
-  have hwidth := sum_boundary_rootMultiplicity_le p point distinct nonzero
-  dsimp [top] at hmax
-  omega
 
 end ClusterFactorization.Descent

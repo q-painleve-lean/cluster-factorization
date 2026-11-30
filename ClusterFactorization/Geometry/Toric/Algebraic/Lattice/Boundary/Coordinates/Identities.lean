@@ -6,17 +6,26 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Quotient
+public import Mathlib.Algebra.GCDMonoid.Finset
 
 import ClusterFactorization.Combinatorics.Graph.Cycle.Weights
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
-import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Splitting
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Splitting
 
 /-! # Boundary and canonical identities of a successful contraction -/
 
 public section
 
-namespace ClusterFactorization.Boundary
+namespace ClusterFactorization
+
+/-- Identities relating the contracted boundary to the auxiliary boundary and canonical class. -/
+@[expose] def CoordinateIdentities (p : PresentationShape) {d : ℕ} (state : Boundary.Coordinates p d)
+    (delta : Fin d → ℤ) : Prop :=
+  state.embedding delta = p.weightedBoundary ∧
+  p.canonicalClass = -state.embedding delta + (state.exceptional.map Prod.snd).sum
+
+namespace Boundary
 
 open Matrix
 
@@ -41,14 +50,8 @@ private theorem projection_sum {p : PresentationShape} {d : ℕ} {s : Coordinate
       by_cases hi : p.cycle.vertices[i].id < p.n
       · rw [minimal i hi, one_smul, ite_eq_left hi]
       · rw [ite_eq_right hi]
-        have zero : projected i = 0 := by
-          rcases s.projected_boundary i with zero | entry
-          · exact zero
-          · rw [coordinates_boundary_eq checked] at entry
-            obtain ⟨j, _, he⟩ := List.mem_map.mp entry
-            have equal : j.val = p.cycle.vertices[i].id := congrArg Prod.fst he
-            exact (hi (equal ▸ j.isLt)).elim
-        rw [show s.projection (p.boundaryClass (p.rayOfVertex i)) = 0 from zero, smul_zero]
+        rw [Coordinates.boundary_projection_inserted checked i (Nat.le_of_not_gt hi),
+          smul_zero]
     _ = _ := by
       refine Finset.sum_bij index (fun _ _ => Finset.mem_univ _) ?_ ?_ ?_
       · intro i hi j hj eq
@@ -58,7 +61,14 @@ private theorem projection_sum {p : PresentationShape} {d : ℕ} {s : Coordinate
         have h : i ∈ small := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi.symm ▸ j.isLt⟩
         exact ⟨i, h, Fin.ext hi⟩
       · intro i hi
-        exact s.projected_class_of_entry i (boundaryOf (index i hi)) rfl
+        exact Coordinates.boundary_projection checked i (index i hi) rfl
+
+/-- The projected canonical class is the negative of the sum of the retained boundary classes. -/
+theorem coordinates_projection_canonical {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
+    (checked : coordinates p = .ok ⟨d, s⟩) : s.projection p.canonicalClass = -(∑ j, s.boundaryAt j) := by
+  rw [PresentationShape.canonicalClass, map_neg, neg_inj, map_sum]
+  rw [← p.rayOfVertex.sum_comp (fun i => s.projection (p.boundaryClass i))]
+  simpa only [one_smul] using projection_sum checked (fun _ => 1) (fun _ _ => rfl)
 
 /-- Every successful contraction identifies the weighted strict boundary with the
 sum of the retained classes, and recovers the canonical class from that sum and the exceptions. -/
@@ -85,10 +95,7 @@ theorem coordinates_identities {p : PresentationShape} {d : ℕ} {s : Coordinate
     apply projection_sum checked
     intro i hi
     exact_mod_cast (ite_eq_left hi ▸ p.cycle.weights _ (List.getElem_mem i.isLt))
-  have canonical : s.projection p.canonicalClass = -D := by
-    rw [PresentationShape.canonicalClass, map_neg, neg_inj, map_sum]
-    rw [← p.rayOfVertex.sum_comp (fun i => s.projection (p.boundaryClass i))]
-    simpa only [one_smul] using projection_sum checked (fun _ => 1) (fun _ _ => rfl)
+  have canonical : s.projection p.canonicalClass = -D := coordinates_projection_canonical checked
   refine ⟨?_, ?_⟩
   · change s.embedding D = p.weightedBoundary
     rw [← weighted]
@@ -124,25 +131,28 @@ theorem Coordinates.boundary_sum_primitive_of_pairing_one {p : PresentationShape
   rw [← one, scaled, map_smul, LinearMap.smul_apply, smul_eq_mul]
   exact dvd_mul_right _ _
 
-/-- An isotropic retained boundary sum forces the contracted rank to be ten. -/
-theorem coordinates_rank_eq_ten {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
-    (checked : coordinates p = .ok ⟨d, s⟩)
-    (isotropic : s.gram.toBilin' (∑ j, s.boundaryAt j) (∑ j, s.boundaryAt j) = 0) :
-    d = 10 := by
+/-- The canonical class has exceptional coefficient one in each contracted direction. -/
+theorem Coordinates.orthogonalCoordinates_canonicalClass {p : PresentationShape} {d : ℕ} (s : Coordinates p d)
+    (checked : coordinates p = .ok ⟨d, s⟩) :
+    s.orthogonalCoordinates p.canonicalClass = (-(∑ j, s.boundaryAt j), fun _ => 1) := by
+  apply s.orthogonalCoordinates.symm.injective
+  rw [s.orthogonalCoordinates.symm_apply_apply, s.orthogonalCoordinates_symm_apply,
+    (coordinates_identities checked).2]
+  simp only [map_neg, one_smul, ← List.ofFn_getElem_eq_map, List.sum_ofFn]
+  rfl
+
+/-- The square of the retained boundary sum plus the contracted rank is ten. -/
+theorem coordinates_boundary_square_add_rank {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
+    (checked : coordinates p = .ok ⟨d, s⟩) :
+    s.gram.toBilin' (∑ j, s.boundaryAt j) (∑ j, s.boundaryAt j) + d = 10 := by
   let D := ∑ j, s.boundaryAt j
-  have identities := coordinates_identities checked
-  have K : s.orthogonalCoordinates p.canonicalClass = (-D, fun _ => 1) := by
-    apply s.orthogonalCoordinates.symm.injective
-    rw [s.orthogonalCoordinates.symm_apply_apply, s.orthogonalCoordinates_symm_apply, identities.2]
-    simp only [map_neg, one_smul, ← List.ofFn_getElem_eq_map, List.sum_ofFn]
-    rfl
   have B := s.orthogonalCoordinates_pairing p.canonicalClass p.canonicalClass
-  rw [K] at B
+  rw [s.orthogonalCoordinates_canonicalClass checked] at B
   change (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.canonicalClass =
     s.gram.toBilin' (-D) (-D) - ∑ i : Fin s.exceptional.length, (1 : ℤ) at B
-  have zero : s.gram.toBilin' D D = 0 := isotropic
-  simp only [map_neg, LinearMap.neg_apply, neg_neg, zero, Finset.sum_const,
-    Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one, zero_sub] at B
+  simp only [map_neg, LinearMap.neg_apply, neg_neg, Finset.sum_const,
+    Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one] at B
+  change s.gram.toBilin' D D + (d : ℤ) = 10
   have hex : s.exceptional.length = p.history.reverseInsertions.length := by
     have h := congrArg List.length (coordinates_exceptionalIds checked)
     simpa only [List.length_map, List.length_reverse] using h
@@ -150,4 +160,14 @@ theorem coordinates_rank_eq_ten {p : PresentationShape} {d : ℕ} {s : Coordinat
   have canon := p.canonicalClass_square_add_rank
   omega
 
-end ClusterFactorization.Boundary
+/-- An isotropic retained boundary sum therefore has rank ten. -/
+theorem coordinates_rank_eq_ten {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
+    (checked : coordinates p = .ok ⟨d, s⟩)
+    (isotropic : s.gram.toBilin' (∑ j, s.boundaryAt j) (∑ j, s.boundaryAt j) = 0) :
+    d = 10 := by
+  have rank := coordinates_boundary_square_add_rank checked
+  rw [isotropic, zero_add] at rank
+  exact_mod_cast rank
+
+end Boundary
+end ClusterFactorization

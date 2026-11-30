@@ -7,9 +7,10 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Combinatorics.Graph.Cycle.Addresses
+public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Admissibility
 public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Replay
 
-import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Splitting
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Synchronization
 
 /-!
 # Synchronizing directed boundary subdivisions
@@ -43,37 +44,31 @@ private def completeHistoryStep (state : PresentationShape × StarWord) (address
 private def ReplaysHistory (start : CoordinateData) (state : PresentationShape × StarWord) : Prop :=
   ∃ action, replayChecked start state.2.val.reverse = .ok action ∧ action.target.shape = state.1
 
-private theorem completeHistoryStep_replays {start : CoordinateData} {s : PresentationShape}
-    {word : StarWord} {address : Address} {out : PresentationShape × StarWord}
-    (previous : ReplaysHistory start (s, word)) (checked : completeHistoryStep (s, word) address = some out) :
-    ReplaysHistory start out := by
-  obtain ⟨action, replayed, same⟩ := previous
-  change action.target.shape = s at same
-  subst s
+private theorem completeHistoryStep_preserves {P : PresentationShape × StarWord → Prop}
+    (extend : ∀ (s : PresentationShape) (word : StarWord) (edge : Fin s.cycle.vertices.length)
+      (stars : ∀ m ∈ Move.starAt s edge :: word.val, m.IsStar), P (s, word) →
+        P (s.starSubdivide edge, ⟨Move.starAt s edge :: word.val, stars⟩))
+    {s : PresentationShape} {word : StarWord} {address : Address} {out : PresentationShape × StarWord}
+    (previous : P (s, word)) (checked : completeHistoryStep (s, word) address = some out) : P out := by
   unfold completeHistoryStep at checked
   dsimp only at checked
   split at checked
-  · exact Option.some.inj checked ▸ ⟨action, replayed, rfl⟩
-  · let history := action.target.shape.history.addressed
-    cases located : history.leaves.finIdxOf? address with
+  · exact Option.some.inj checked ▸ previous
+  · cases located : s.history.addressed.leaves.finIdxOf? address with
     | none =>
-      change action.target.shape.history.addressed.leaves.finIdxOf? address = none at located
       simp only [located] at checked
       cases checked
     | some position =>
-      change action.target.shape.history.addressed.leaves.finIdxOf? address = some position at located
       simp only [located] at checked
-      let edge := finCongr history.length_eq position
-      let step := PresentationShape.starStep action.target edge
-      have forward := replayChecked_single (Move.interpret_starAt action.target edge) step.source_eq
-      have replay := replayChecked_append replayed forward
       cases checked
-      exact ⟨_, by simpa only [List.reverse_cons] using replay,
-        (congrArg CoordinateData.shape (ValidInput.comp_target _ _ _)).trans step.target_shape⟩
+      exact extend s word _ _ previous
 
-private theorem completeHistoryFold_replays {start : CoordinateData} {state out : PresentationShape × StarWord}
-    (addresses : List Address) (previous : ReplaysHistory start state)
-    (checked : addresses.foldlM completeHistoryStep state = some out) : ReplaysHistory start out := by
+private theorem completeHistoryFold_preserves {P : PresentationShape × StarWord → Prop}
+    (extend : ∀ (s : PresentationShape) (word : StarWord) (edge : Fin s.cycle.vertices.length)
+      (stars : ∀ m ∈ Move.starAt s edge :: word.val, m.IsStar), P (s, word) →
+        P (s.starSubdivide edge, ⟨Move.starAt s edge :: word.val, stars⟩))
+    (addresses : List Address) {state out : PresentationShape × StarWord}
+    (previous : P state) (checked : addresses.foldlM completeHistoryStep state = some out) : P out := by
   induction addresses generalizing state with
   | nil => exact Option.some.inj checked ▸ previous
   | cons address tail ih =>
@@ -83,7 +78,38 @@ private theorem completeHistoryFold_replays {start : CoordinateData} {state out 
     | none => rw [step] at checked; cases checked
     | some next =>
       rw [step] at checked
-      exact ih (completeHistoryStep_replays previous step) checked
+      exact ih (completeHistoryStep_preserves extend previous step) checked
+
+private theorem replaysHistory_star (start : CoordinateData) (s : PresentationShape) (word : StarWord)
+    (edge : Fin s.cycle.vertices.length) (stars : ∀ m ∈ Move.starAt s edge :: word.val, m.IsStar)
+    (previous : ReplaysHistory start (s, word)) :
+    ReplaysHistory start (s.starSubdivide edge, ⟨Move.starAt s edge :: word.val, stars⟩) := by
+  obtain ⟨action, replayed, same⟩ := previous
+  change action.target.shape = s at same
+  subst s
+  let step := PresentationShape.starStep action.target edge
+  have forward := replayChecked_single (Move.interpret_starAt action.target edge) step.source_eq
+  have replay := replayChecked_append replayed forward
+  exact ⟨_, by simpa only [List.reverse_cons] using replay,
+    (congrArg CoordinateData.shape (ValidInput.comp_target _ _ _)).trans step.target_shape⟩
+
+private def ReplaysStructuralHistory (start : ValidatedPresentation) (state : PresentationShape × StarWord) : Prop :=
+  ∃ action, replayStructural start state.2.val.reverse = .ok action ∧ action.val.target.shape = state.1 ∧
+    action.val.HasIdentityMarking ∧ action.val.Admissible
+
+private theorem replaysStructuralHistory_star (start : ValidatedPresentation) (s : PresentationShape) (word : StarWord)
+    (edge : Fin s.cycle.vertices.length) (stars : ∀ m ∈ Move.starAt s edge :: word.val, m.IsStar)
+    (previous : ReplaysStructuralHistory start (s, word)) :
+    ReplaysStructuralHistory start (s.starSubdivide edge, ⟨Move.starAt s edge :: word.val, stars⟩) := by
+  obtain ⟨action, replayed, same, marking, admissible⟩ := previous
+  change action.val.target.shape = s at same
+  subst s
+  let step := PresentationShape.starStructuralStep action.val.target edge
+  have forward := replayStructural_single (Move.interpretStructural_starAt action.val.target edge)
+  have replay := replayStructural_append replayed forward
+  exact ⟨_, by simpa only [List.reverse_cons] using replay, step.target_shape,
+    StructuralInput.comp_hasIdentityMarking step.source_eq marking step.marking_eq,
+    StructuralInput.Admissible.comp step.source_eq admissible step.admissible⟩
 
 private theorem completeHistoryStep_success (s : PresentationShape) (word : StarWord) {a : Address}
     (available : (∃ i : Fin s.n, a = ⟨i.val, []⟩) ∨
@@ -158,6 +184,9 @@ private structure HistoryCompletion (s t : PresentationShape) where
     b ∈ s.history.addressed.splits.map Prod.fst ∨ b ∈ t.history.addressed.splits.map Prod.fst
   replay : ∀ start : CoordinateData, start.shape = s →
     ∃ action, replayChecked start word.val = .ok action ∧ action.target.shape = shape
+  replayStructural : ∀ start : ValidatedPresentation, start.shape = s →
+    ∃ action, ClusterFactorization.replayStructural start word.val = .ok action ∧ action.val.target.shape = shape ∧
+      action.val.HasIdentityMarking ∧ action.val.Admissible
 
 /-- Fill missing addresses from another checked history in its own insertion order. -/
 private def completeHistory (s t : PresentationShape) (size : s.n = t.n) : HistoryCompletion s t :=
@@ -175,7 +204,12 @@ private def completeHistory (s t : PresentationShape) (size : s.n = t.n) : Histo
         intro data same
         have initial : ReplaysHistory data start :=
           ⟨ValidInput.refl data, replayChecked_nil _, (congrArg CoordinateData.shape (ValidInput.refl_target _)).trans same⟩
-        exact completeHistoryFold_replays _ initial h⟩
+        exact completeHistoryFold_preserves (replaysHistory_star data) _ initial h, by
+        intro data same
+        have initial : ReplaysStructuralHistory data start :=
+          ⟨⟨StructuralInput.refl data, rfl⟩, replayStructural_nil data, same, rfl,
+            StructuralInput.admissible_refl data⟩
+        exact completeHistoryFold_preserves (replaysStructuralHistory_star data) _ initial h⟩
   | none => False.elim (by
     obtain ⟨out, done, _, _⟩ := completeHistoryFold_success start t.history size
     rw [done] at h
@@ -196,6 +230,12 @@ structure SynchronizedShapes (startSource startTarget : PresentationShape) where
     ∃ action, replayChecked start sourceWord = .ok action ∧ action.target.shape = source
   target_replays : ∀ start : CoordinateData, start.shape = startTarget →
     ∃ action, replayChecked start targetWord = .ok action ∧ action.target.shape = target
+  source_replaysStructural : ∀ start : ValidatedPresentation, start.shape = startSource →
+    ∃ action, replayStructural start sourceWord = .ok action ∧ action.val.target.shape = source ∧
+      action.val.HasIdentityMarking ∧ action.val.Admissible
+  target_replaysStructural : ∀ start : ValidatedPresentation, start.shape = startTarget →
+    ∃ action, replayStructural start targetWord = .ok action ∧ action.val.target.shape = target ∧
+      action.val.HasIdentityMarking ∧ action.val.Admissible
 
 /-- Fill the missing split addresses, assuming the minimal cycles have already been aligned. -/
 def synchronizeShapes (source target : PresentationShape) (size : source.n = target.n) :
@@ -208,7 +248,290 @@ def synchronizeShapes (source target : PresentationShape) (size : source.n = tar
   have sameBase : left.shape.n = right.shape.n := left.size.trans (size.trans right.size.symm)
   have leaves := History.addressed_leaves_eq_of_splits left.shape.history right.shape.history sameBase splits
   ⟨left.shape, right.shape, left.word.val, right.word.val, splits, leaves, left.word.property, right.word.property,
-    left.replay, right.replay⟩
+    left.replay, right.replay, left.replayStructural, right.replayStructural⟩
+
+/-- The accumulated admissible action at one side of a synchronized boundary. -/
+structure ReplayedSide (start : ValidatedPresentation) (finish : PresentationShape) where
+  word : List Move
+  action : {a : StructuralInput // a.source = start}
+  replayed : replayStructural start word = .ok action
+  shape : action.val.target.shape = finish
+  marking : action.val.HasIdentityMarking
+  admissible : action.val.Admissible
+
+/-- Compose two replayed segments, preserving the exact admissible action. -/
+@[expose] def ReplayedSide.appendWord {start : ValidatedPresentation} {finish endShape : PresentationShape}
+    (previous : ReplayedSide start finish) (suffix : ReplayedSide previous.action.val.target endShape) :
+    ReplayedSide start endShape :=
+  let step := suffix.action
+  ⟨previous.word ++ suffix.word, ⟨previous.action.val.comp step.val step.property, previous.action.property⟩,
+    replayStructural_append previous.replayed suffix.replayed, suffix.shape,
+    StructuralInput.comp_hasIdentityMarking step.property previous.marking suffix.marking,
+    StructuralInput.Admissible.comp step.property previous.admissible suffix.admissible⟩
+
+/-- Append an admissible move that preserves the directed marking. -/
+@[expose] def ReplayedSide.append {start : ValidatedPresentation} {finish : PresentationShape}
+    (previous : ReplayedSide start finish) {move : Move} {step : StructuralInput}
+    (adjacent : step.source = previous.action.val.target)
+    (checked : move.interpretStructural previous.action.val.target = .ok ⟨step, adjacent⟩)
+    (marking : step.HasIdentityMarking) (admissible : step.Admissible) :
+    ReplayedSide start step.target.shape :=
+  previous.appendWord ⟨[move], ⟨step, adjacent⟩, replayStructural_single checked, rfl, marking, admissible⟩
+
+private def replayRefinement (start : ValidatedPresentation) (finish : PresentationShape) (word : List Move)
+    (works : ∃ a, replayStructural start word = .ok a ∧ a.val.target.shape = finish ∧
+      a.val.HasIdentityMarking ∧ a.val.Admissible) : ReplayedSide start finish :=
+  match checked : replayStructural start word with
+  | .error _ => False.elim (by
+    obtain ⟨a, ok, _⟩ := works
+    rw [checked] at ok
+    cases ok)
+  | .ok action => by
+    have facts : action.val.target.shape = finish ∧ action.val.HasIdentityMarking ∧ action.val.Admissible := by
+      obtain ⟨a, ok, facts⟩ := works
+      rw [checked] at ok
+      exact Except.ok.inj ok ▸ facts
+    exact ⟨word, action, checked, facts.1, facts.2.1, facts.2.2⟩
+
+/-- Reframe a replayed side using the ordinary two frame moves. -/
+def ReplayedSide.inFrame {start : ValidatedPresentation} {finish : PresentationShape}
+    (previous : ReplayedSide start finish) {f : Fan}
+    (e : Fan.FrameChange f previous.action.val.target.shape.fan) :
+    ReplayedSide start (previous.action.val.target.shape.inFrame e) :=
+  let frame := frameReplayStructural previous.action.val.target e
+  previous.appendWord ⟨Move.frameWord e, ⟨frame.step.input, frame.step.source_eq⟩,
+    frame.replayed, frame.step.target_shape, frame.step.hasIdentityMarking, frame.admissible⟩
+
+/-- The pending action between the synchronized specified lattices. -/
+@[expose] def synchronizedResidual (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) : StructuralInput :=
+  (left.val.symm.comp input left.property.symm).comp right.val right.property
+
+private theorem synchronizedResidual_apply (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) (x : Fin right.val.target.rank → ℤ) :
+    let targetCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank right.property))
+    let sourceCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
+      (finCongr (congrArg ValidatedPresentation.rank left.property.symm))
+    (synchronizedResidual input left right).pullbackEquiv x =
+      left.val.pullbackEquiv.symm (sourceCast (input.pullbackEquiv (targetCast (right.val.pullbackEquiv x)))) := by
+  let first := left.val.symm.comp input left.property.symm
+  let targetCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank right.property))
+  let y := targetCast (right.val.pullbackEquiv x)
+  exact (LinearEquiv.congr_fun (first.comp_pullbackEquiv right.val right.property) x).trans
+    ((LinearEquiv.congr_fun (left.val.symm.comp_pullbackEquiv input left.property.symm) y).trans
+      (LinearEquiv.congr_fun left.val.symm_pullbackEquiv _))
+
+/-- Appending a source move composes the specified residual with the inverse of that move. -/
+theorem synchronizedResidual_appendSource (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target})
+    (step : StructuralInput) (adjacent : step.source = left.val.target)
+    (x : Fin right.val.target.rank → ℤ) :
+    step.pullbackEquiv
+      ((synchronizedResidual input ⟨left.val.comp step adjacent, left.property⟩ right).pullbackEquiv x) =
+    (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent).symm))
+      ((synchronizedResidual input left right).pullbackEquiv x) := by
+  let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent))
+  let back := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent).symm)
+  let map := step.pullbackEquiv.trans (e.trans left.val.pullbackEquiv)
+  have reverse : (left.val.comp step adjacent).pullbackEquiv.symm = map.symm :=
+    congrArg (fun g : (Fin step.target.rank → ℤ) ≃ₗ[ℤ] (Fin left.val.source.rank → ℤ) => g.symm)
+      (left.val.comp_pullbackEquiv step adjacent)
+  let targetCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank right.property))
+  let sourceCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
+    (finCongr (congrArg ValidatedPresentation.rank left.property.symm))
+  let z := sourceCast (input.pullbackEquiv (targetCast (right.val.pullbackEquiv x)))
+  have new := synchronizedResidual_apply input ⟨left.val.comp step adjacent, left.property⟩ right x
+  have old := synchronizedResidual_apply input left right x
+  calc
+    _ = step.pullbackEquiv ((left.val.comp step adjacent).pullbackEquiv.symm z) := congrArg step.pullbackEquiv new
+    _ = step.pullbackEquiv (map.symm z) := congrArg step.pullbackEquiv (LinearEquiv.congr_fun reverse z)
+    _ = back (left.val.pullbackEquiv.symm z) := step.pullbackEquiv.apply_symm_apply _
+    _ = _ := congrArg back old.symm
+
+/-- Appending a target move precomposes the residual with that move's pullback. -/
+theorem synchronizedResidual_appendTarget (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target})
+    (step : StructuralInput) (adjacent : step.source = right.val.target)
+    (x : Fin step.target.rank → ℤ) :
+    (synchronizedResidual input left ⟨right.val.comp step adjacent, right.property⟩).pullbackEquiv x =
+      (synchronizedResidual input left right).pullbackEquiv
+        ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent)))
+          (step.pullbackEquiv x)) := by
+  let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent))
+  let targetCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank right.property))
+  let sourceCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
+    (finCongr (congrArg ValidatedPresentation.rank left.property.symm))
+  let carry := left.val.pullbackEquiv.symm ∘ sourceCast ∘ input.pullbackEquiv ∘ targetCast
+  have new := synchronizedResidual_apply input left ⟨right.val.comp step adjacent, right.property⟩ x
+  have old := synchronizedResidual_apply input left right (e (step.pullbackEquiv x))
+  exact new.trans ((congrArg carry (LinearEquiv.congr_fun (right.val.comp_pullbackEquiv step adjacent) x)).trans old.symm)
+
+/-- Synchronization at arbitrary rank when the input's directed origins already match. -/
+structure AlignedSynchronization (input : StructuralInput) where
+  sourceShape : PresentationShape
+  targetShape : PresentationShape
+  source : ReplayedSide input.source sourceShape
+  target : ReplayedSide input.target targetShape
+  leaves : targetShape.history.addressed.leaves = sourceShape.history.addressed.leaves
+  splits : ∀ a, a ∈ targetShape.history.addressed.splits.map Prod.fst ↔
+    a ∈ sourceShape.history.addressed.splits.map Prod.fst
+
+theorem AlignedSynchronization.same_leaves {input : StructuralInput} (sync : AlignedSynchronization input) :
+    sync.target.action.val.target.shape.history.addressed.leaves =
+      sync.source.action.val.target.shape.history.addressed.leaves := by
+  rw [sync.source.shape, sync.target.shape, sync.leaves]
+
+theorem AlignedSynchronization.same_splits {input : StructuralInput} (sync : AlignedSynchronization input)
+    (a : Address) : a ∈ sync.target.action.val.target.shape.history.addressed.splits.map Prod.fst ↔
+      a ∈ sync.source.action.val.target.shape.history.addressed.splits.map Prod.fst := by
+  rw [sync.source.shape, sync.target.shape]
+  exact sync.splits a
+
+theorem AlignedSynchronization.cycleSize {input : StructuralInput} (sync : AlignedSynchronization input) :
+    sync.target.action.val.target.shape.cycle.vertices.length =
+      sync.source.action.val.target.shape.cycle.vertices.length :=
+  sync.target.action.val.target.shape.history.addressed.length_eq.symm.trans
+    ((congrArg List.length sync.same_leaves).trans sync.source.action.val.target.shape.history.addressed.length_eq)
+
+/-- The correspondence of the synchronized rays, in the two fan index types. -/
+@[expose] def AlignedSynchronization.rayEquiv {input : StructuralInput} (sync : AlignedSynchronization input) :
+    Fin sync.target.action.val.target.shape.fan.rays.size ≃ Fin sync.source.action.val.target.shape.fan.rays.size :=
+  sync.source.action.val.target.shape.boundaryRayEquiv sync.target.action.val.target.shape sync.cycleSize
+
+theorem AlignedSynchronization.rayEquiv_succ {input : StructuralInput} (sync : AlignedSynchronization input)
+    (u : Fin sync.target.action.val.target.shape.fan.rays.size) :
+    sync.rayEquiv (finRotate _ u) = finRotate _ (sync.rayEquiv u) :=
+  PresentationShape.boundaryRayEquiv_succ _ _ _ u
+
+/-- Reframe the source while keeping the synchronized target presentation. -/
+def AlignedSynchronization.inSourceFrame {input : StructuralInput} (sync : AlignedSynchronization input)
+    {f : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan) :
+    {next : AlignedSynchronization input //
+      next.source.action.val.target.shape.fan = f ∧ next.target.action = sync.target.action} := by
+  let step := sync.source.inFrame e
+  let next : AlignedSynchronization input :=
+    ⟨_, sync.targetShape, step, sync.target,
+      (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.target.shape).symm.trans
+        sync.same_leaves, fun a => by
+          rw [← sync.target.shape]
+          exact sync.same_splits a⟩
+  exact ⟨next, congrArg PresentationShape.fan step.shape, rfl⟩
+
+/-- Reframe the target while keeping the synchronized source presentation. -/
+def AlignedSynchronization.inTargetFrame {input : StructuralInput} (sync : AlignedSynchronization input)
+    {f : Fan} (e : Fan.FrameChange f sync.target.action.val.target.shape.fan) :
+    {next : AlignedSynchronization input //
+      next.target.action.val.target.shape.fan = f ∧ next.source.action = sync.source.action} := by
+  let step := sync.target.inFrame e
+  let next : AlignedSynchronization input :=
+    ⟨sync.sourceShape, _, sync.source, step,
+      sync.same_leaves.trans (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.source.shape),
+      fun a => by
+        rw [← sync.source.shape]
+        exact sync.same_splits a⟩
+  exact ⟨next, congrArg PresentationShape.fan step.shape, rfl⟩
+
+/-- Refine the two directed histories by taking their union in abstract addresses. -/
+def synchronizeAligned (input : StructuralInput) : AlignedSynchronization input :=
+  let shapes := synchronizeShapes input.source.shape input.target.shape input.sameBoundarySize.symm
+  ⟨shapes.source, shapes.target,
+    replayRefinement input.source shapes.source shapes.sourceWord (shapes.source_replaysStructural input.source rfl),
+    replayRefinement input.target shapes.target shapes.targetWord (shapes.target_replaysStructural input.target rfl),
+    shapes.leaves_eq.symm, fun a => (shapes.same_splits a).symm⟩
+
+theorem AlignedSynchronization.residual_hasIdentityMarking {input : StructuralInput}
+    (sync : AlignedSynchronization input) (marking : input.HasIdentityMarking) :
+    (synchronizedResidual input sync.source.action sync.target.action).HasIdentityMarking := by
+  let left := sync.source.action
+  let right := sync.target.action
+  let first := left.val.symm.comp input left.property.symm
+  exact StructuralInput.comp_hasIdentityMarking (first := first) (second := right.val) right.property
+    (StructuralInput.comp_hasIdentityMarking (first := left.val.symm) (second := input) left.property.symm
+      (left.val.symm_hasIdentityMarking sync.source.marking) marking) sync.target.marking
+
+/-- Extend the synchronized residual action to the full auxiliary lattices. -/
+def AlignedSynchronization.extend {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) :
+    let residual := synchronizedResidual input sync.source.action sync.target.action
+    residual.source.contracted.HistoryExtension residual.target.contracted residual.pullbackEquiv sync.cycleSize := by
+  let residual := synchronizedResidual input sync.source.action sync.target.action
+  exact residual.extendAlignedBoundary (sync.residual_hasIdentityMarking marking) sync.same_leaves sync.same_splits
+
+theorem AlignedSynchronization.residual_admissible {input : StructuralInput}
+    (sync : AlignedSynchronization input) (admissible : input.Admissible) :
+    (synchronizedResidual input sync.source.action sync.target.action).Admissible := by
+  let left := sync.source.action
+  let right := sync.target.action
+  let first := left.val.symm.comp input left.property.symm
+  exact StructuralInput.Admissible.comp (first := first) (second := right.val) right.property
+    (StructuralInput.Admissible.comp (first := left.val.symm) (second := input)
+      left.property.symm sync.source.admissible.symm admissible) sync.target.admissible
+
+/-- The full auxiliary isometry after synchronizing the two boundaries. -/
+def AlignedSynchronization.pullback {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) :
+    sync.target.action.val.target.shape.LatticeCoordinates ≃ₗ[ℤ]
+      sync.source.action.val.target.shape.LatticeCoordinates :=
+  let residual := synchronizedResidual input sync.source.action sync.target.action
+  residual.source.contracted.extendByExceptional residual.target.contracted residual.pullbackEquiv
+    (sync.extend marking).exceptionals
+
+/-- On the embedded specified lattice the auxiliary map acts by the replayed residual. -/
+theorem AlignedSynchronization.pullback_embedding {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) :
+    let residual := synchronizedResidual input sync.source.action sync.target.action
+    ∀ x, sync.pullback marking (residual.target.contracted.embedding x) =
+      residual.source.contracted.embedding (residual.pullbackEquiv x) :=
+  let residual := synchronizedResidual input sync.source.action sync.target.action
+  residual.source.contracted.extendByExceptional_embedding _ _ (sync.extend marking).exceptionals
+
+theorem AlignedSynchronization.pullback_pairing {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) :
+    let p := sync.source.action.val.target.shape
+    let q := sync.target.action.val.target.shape
+    ∀ x y, (p.fan.gram p.labels.size).toBilin' (sync.pullback marking x) (sync.pullback marking y) =
+      (q.fan.gram q.labels.size).toBilin' x y := by
+  let residual := synchronizedResidual input sync.source.action sync.target.action
+  exact residual.source.contracted.extendByExceptional_pairing _ _ _ residual.preserves_pairing
+
+theorem AlignedSynchronization.pullback_canonical {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) :
+    sync.pullback marking sync.target.action.val.target.shape.canonicalClass =
+      sync.source.action.val.target.shape.canonicalClass := by
+  let residual := synchronizedResidual input sync.source.action sync.target.action
+  exact residual.extendByExceptional_canonical (sync.extend marking).exceptionals
+
+theorem AlignedSynchronization.pullback_boundary {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) :
+    let p := sync.source.action.val.target.shape
+    let q := sync.target.action.val.target.shape
+    ∀ i, sync.pullback marking (q.boundaryClass (q.rayOfVertex i)) =
+      p.boundaryClass (p.rayOfVertex (finCongr sync.cycleSize i)) :=
+  (sync.extend marking).boundary
+
+theorem AlignedSynchronization.pullback_boundaryClass {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) (u : Fin sync.target.action.val.target.shape.fan.rays.size) :
+    sync.pullback marking (sync.target.action.val.target.shape.boundaryClass u) =
+      sync.source.action.val.target.shape.boundaryClass (sync.rayEquiv u) := by
+  let q := sync.target.action.val.target.shape
+  have h := sync.pullback_boundary marking (q.rayOfVertex.symm u)
+  rwa [Equiv.apply_symm_apply] at h
+
+theorem AlignedSynchronization.pullback_admissible {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) (admissible : input.Admissible) :
+    let p := sync.source.action.val.target.shape
+    let q := sync.target.action.val.target.shape
+    let L := sync.pullback marking
+    let S := (p.fan.gram p.labels.size).toBilin'
+    let T := (q.fan.gram q.labels.size).toBilin'
+    L '' Lattice.positiveCone T q.numericalMonoid = Lattice.positiveCone S p.numericalMonoid ∧
+      L '' Lattice.positiveNumericalExceptionals T q.canonicalClass q.numericalMonoid =
+        Lattice.positiveNumericalExceptionals S p.canonicalClass p.numericalMonoid :=
+  (sync.residual_admissible admissible).extendByExceptional (sync.extend marking).exceptionals
 
 private def alignmentDirection : Orientation → List Move
   | .preserving => []
@@ -216,6 +539,89 @@ private def alignmentDirection : Orientation → List Move
 
 private def alignmentRotation {n : ℕ} (shift : Fin n) : List Move :=
   if shift.val = 0 then [] else [.rotateBoundary shift.val]
+
+private def alignmentStructuralWord (input : StructuralInput) : List Move :=
+  haveI := input.marking.shift.neZero
+  alignmentDirection input.marking.orientation ++ alignmentRotation (-input.marking.shift)
+
+private theorem alignmentStructuralDirection (start : ValidatedPresentation) (orientation : Orientation) :
+    ∃ action, replayStructural start (alignmentDirection orientation) = .ok action ∧
+      HEq action.val.marking (⟨orientation, ⟨0, start.shape.history.base_pos⟩⟩ : BoundaryMarking start.shape.n) ∧
+      action.val.Admissible := by
+  cases orientation with
+  | preserving =>
+    exact ⟨_, replayStructural_nil start, HEq.rfl, StructuralInput.admissible_refl start⟩
+  | reversing =>
+    obtain ⟨step, seen, marking, admissible⟩ := PresentationShape.reverseOrientationStructural_succeeds start
+    have interpreted : Move.reverseOrientation.interpretStructural start = .ok step := by
+      rw [Move.interpretStructural_reverseOrientation, seen]
+      rfl
+    exact ⟨step, replayStructural_single interpreted, marking, admissible⟩
+
+private theorem alignmentStructuralRotation (start : ValidatedPresentation) {n : ℕ}
+    (size : start.shape.n = n) (shift : Fin n) :
+    ∃ action, replayStructural start (alignmentRotation shift) = .ok action ∧
+      HEq action.val.marking (⟨.preserving, shift⟩ : BoundaryMarking n) ∧ action.val.Admissible := by
+  by_cases zero : shift.val = 0
+  · rw [alignmentRotation, ite_eq_left zero]
+    exact ⟨_, replayStructural_nil start, BoundaryMarking.heq_of_fields size rfl zero.symm,
+      StructuralInput.admissible_refl start⟩
+  · rw [alignmentRotation, ite_eq_right zero]
+    let localShift := finCongr size.symm shift
+    obtain ⟨step, seen, marking, admissible⟩ := PresentationShape.rotateBoundaryStructural_succeeds start localShift
+    have interpreted : (Move.rotateBoundary shift.val).interpretStructural start = .ok step := by
+      change (Move.rotateBoundary localShift.val).interpretStructural start = .ok step
+      rw [Move.interpretStructural_rotateBoundary, seen]
+      rfl
+    exact ⟨step, replayStructural_single interpreted,
+      marking.trans (BoundaryMarking.heq_of_fields size rfl rfl), admissible⟩
+
+private theorem alignmentStructuralWord_succeeds (input : StructuralInput) :
+    ∃ action, replayStructural input.target (alignmentStructuralWord input) = .ok action ∧
+      (input.comp action.val action.property).HasIdentityMarking ∧ action.val.Admissible := by
+  have := input.marking.shift.neZero
+  let positive := input.source.shape.history.base_pos
+  let direction : BoundaryMarking input.source.shape.n := ⟨input.marking.orientation, ⟨0, positive⟩⟩
+  let rotation : BoundaryMarking input.source.shape.n := ⟨.preserving, -input.marking.shift⟩
+  obtain ⟨turn, turned, markingTurn, admissibleTurn⟩ := alignmentStructuralDirection input.target input.marking.orientation
+  let sizes := (congrArg (fun p : ValidatedPresentation => p.shape.n) turn.property).trans input.sameBoundarySize
+  obtain ⟨shift, shifted, markingShift, admissibleShift⟩ :=
+    alignmentStructuralRotation turn.val.target (turn.val.sameBoundarySize.trans sizes) rotation.shift
+  let align := turn.val.comp shift.val shift.property
+  have markingDir : HEq turn.val.marking direction :=
+    markingTurn.trans (BoundaryMarking.heq_of_fields input.sameBoundarySize rfl rfl)
+  have inverse : HEq align.marking input.marking.symm :=
+    (StructuralInput.comp_marking shift.property sizes markingDir markingShift).trans
+      (heq_of_eq (input.marking.symm_eq_reflect_rotate positive))
+  refine ⟨⟨align, turn.property⟩, replayStructural_append turned shifted, ?_,
+    StructuralInput.Admissible.comp shift.property admissibleTurn admissibleShift⟩
+  apply eq_of_heq
+  exact (StructuralInput.comp_marking (first := input) (second := align) turn.property rfl HEq.rfl inverse).trans
+    (heq_of_eq (input.marking.comp_symm positive))
+
+/-- Align the target of an arbitrary signed input and synchronize the two resulting histories. -/
+structure StructuralSynchronization (input : StructuralInput) where
+  alignmentWord : List Move
+  alignment : {a : StructuralInput // a.source = input.target}
+  replayed : replayStructural input.target alignmentWord = .ok alignment
+  admissible : alignment.val.Admissible
+  marking : (input.comp alignment.val alignment.property).HasIdentityMarking
+  synchronized : AlignedSynchronization (input.comp alignment.val alignment.property)
+
+/-- Construct the two finite words used for alignment and history synchronization. -/
+def synchronizeStructural (input : StructuralInput) : StructuralSynchronization input :=
+  let word := alignmentStructuralWord input
+  match checked : replayStructural input.target word with
+  | .error _ => False.elim (by
+    obtain ⟨action, replayed, _⟩ := alignmentStructuralWord_succeeds input
+    rw [show replayStructural input.target (alignmentStructuralWord input) = .error _ from checked] at replayed
+    cases replayed)
+  | .ok alignment => by
+    have facts : (input.comp alignment.val alignment.property).HasIdentityMarking ∧ alignment.val.Admissible := by
+      obtain ⟨action, replayed, facts⟩ := alignmentStructuralWord_succeeds input
+      have eq : action = alignment := Except.ok.inj (replayed.symm.trans checked)
+      exact eq ▸ facts
+    exact ⟨word, alignment, checked, facts.2, facts.1, synchronizeAligned (input.comp alignment.val alignment.property)⟩
 
 /-- Correct the target direction and then rotate its marked boundary to cancel the input marking. -/
 def alignmentWord (input : ValidInput) : List Move :=
@@ -341,20 +747,12 @@ structure SynchronizedInput where
 /-- The ray identification induced by the synchronized directed boundary. -/
 @[expose] def SynchronizedInput.rayEquiv (s : SynchronizedInput) :
     Fin s.targetSide.target.shape.fan.rays.size ≃ Fin s.sourceSide.target.shape.fan.rays.size :=
-  (s.targetSide.target.shape.rayOfVertex.symm.trans (finCongr s.cycle_size)).trans
-    s.sourceSide.target.shape.rayOfVertex
+  s.sourceSide.target.shape.boundaryRayEquiv s.targetSide.target.shape s.cycle_size
 
 @[simp] theorem SynchronizedInput.rayEquiv_succ (s : SynchronizedInput)
     (u : Fin s.targetSide.target.shape.fan.rays.size) :
-    s.rayEquiv (finRotate _ u) = finRotate _ (s.rayEquiv u) := by
-  let p := s.sourceSide.target.shape
-  let q := s.targetSide.target.shape
-  have back : q.rayOfVertex.symm (finRotate _ u) = finRotate _ (q.rayOfVertex.symm u) := by
-    apply q.rayOfVertex.injective
-    rw [q.rayOfVertex_succ, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
-  change p.rayOfVertex (finCongr s.cycle_size (q.rayOfVertex.symm (finRotate _ u))) = _
-  rw [back, Fin.finCongr_rotate, p.rayOfVertex_succ]
-  rfl
+    s.rayEquiv (finRotate _ u) = finRotate _ (s.rayEquiv u) :=
+  PresentationShape.boundaryRayEquiv_succ _ _ _ u
 
 /-- The auxiliary pullback carries the strict boundary along the marked ray identification. -/
 theorem SynchronizedInput.pullback_boundaryClass (s : SynchronizedInput)
@@ -659,70 +1057,6 @@ private def replaySynchronizedShape (start : CoordinateData) (word : List Move) 
       obtain ⟨other, h, target⟩ := valid
       exact (Except.ok.inj (replayed.symm.trans h)).symm ▸ target⟩
 
-private theorem exceptional_count (data : CoordinateData) :
-    data.contracted.exceptional.length = data.shape.history.addressed.splits.length := by
-  have ids := (coordinates_exceptionalIds data.contraction_eq).trans data.shape.history.reverseInsertions_ids
-  simpa only [List.length_map] using congrArg List.length ids
-
-private theorem exceptional_boundary_pairing (data : CoordinateData)
-    (i : Fin data.shape.cycle.vertices.length) (k : Fin data.contracted.exceptional.length) :
-    let p := data.shape
-    let a := p.history.addressed.splits[finCongr (exceptional_count data) k].1
-    (p.fan.gram p.labels.size).toBilin' (p.boundaryClass (p.rayOfVertex i)) data.contracted.exceptional[k].2 =
-      a.boundaryPairing p.n (p.history.vertexAddressAt i) := by
-  let p := data.shape
-  let entry := data.contracted.exceptional[k]
-  let index := finCongr (exceptional_count data) k
-  let split := p.history.addressed.splits[index]
-  obtain ⟨r, hr, id, incidence⟩ := coordinates_exceptionalIncidence data.contraction_eq entry (List.getElem_mem k.isLt)
-  have ids := (coordinates_exceptionalIds data.contraction_eq).trans p.history.reverseInsertions_ids
-  have sameId : entry.1 = split.2 := by
-    have atIndex := List.getElem_of_eq ids (i := k.val) (by simpa only [List.length_map] using k.isLt)
-    change data.contracted.exceptional[k.val].1 =
-      (p.history.addressed.splits[k.val]'(by rw [← exceptional_count data]; exact k.isLt)).2
-    simpa only [List.getElem_map] using atIndex
-  have eq : split = (split.1, r.insertedId) := Prod.ext rfl (sameId.symm.trans id)
-  have recorded : (split.1, r.insertedId) ∈ p.history.addressed.splits := by
-    rw [← eq]
-    exact List.getElem_mem index.isLt
-  exact (incidence i).trans (p.history.insertion_boundaryPairing hr recorded i)
-
-private theorem projected_boundary (g : ValidInput) (marking : g.HasIdentityMarking)
-    (source target : CoordinateData) (hs : g.source = source) (ht : g.target = target)
-    (leaves : target.shape.history.addressed.leaves = source.shape.history.addressed.leaves)
-    (size : target.shape.cycle.vertices.length = source.shape.cycle.vertices.length)
-    (i : Fin target.shape.cycle.vertices.length) :
-    g.pullbackEquiv (target.contracted.projection (target.shape.boundaryClass (target.shape.rayOfVertex i))) =
-      source.contracted.projection (source.shape.boundaryClass (source.shape.rayOfVertex (finCongr size i))) := by
-  subst source
-  subst target
-  let target := g.target
-  let source := g.source
-  let j := finCongr size i
-  have tags := congrArg (List.map Address.minimalTail) leaves
-  rw [target.shape.history.addressed_minimalIds, source.shape.history.addressed_minimalIds] at tags
-  have tagsAt : target.shape.cycle.vertices[i].minimalId target.shape.n =
-      source.shape.cycle.vertices[j].minimalId source.shape.n := by
-    have atIndex := List.getElem_of_eq tags (i := i.val) (by simpa only [List.length_map] using i.isLt)
-    simpa only [List.getElem_map, Fin.getElem_fin, j, finCongr_apply, Fin.val_cast] using atIndex
-  cases tag : target.shape.cycle.vertices[i].minimalId target.shape.n with
-  | none =>
-    rw [tag] at tagsAt
-    have inserted := (Vertex.minimalId_eq_none_iff _ _).mp tag
-    have insertedSource := (Vertex.minimalId_eq_none_iff _ _).mp tagsAt.symm
-    rw [target.boundary_projection_inserted i inserted, source.boundary_projection_inserted j insertedSource, map_zero]
-  | some id =>
-    rw [tag] at tagsAt
-    have onTarget := (Vertex.minimalId_eq_some_iff _ _).mp tag
-    have onSource := (Vertex.minimalId_eq_some_iff _ _).mp tagsAt.symm
-    let boundary : Fin target.shape.n := ⟨id, onTarget.2 ▸ onTarget.1⟩
-    change g.marking = ⟨.preserving, ⟨0, g.source.shape.history.base_pos⟩⟩ at marking
-    have moved := g.pullbackEquiv_boundary boundary
-    rw [marking, BoundaryMarking.vertices_preserving_zero] at moved
-    rw [target.boundary_projection i boundary onTarget.2,
-      source.boundary_projection j (finCongr g.boundary_size boundary) onSource.2]
-    exact moved
-
 /-- Align the directed minimal marking, replay both star lists, and extend the prescribed
 isometry by matching exceptional classes at identical abstract addresses. -/
 def synchronize (input : ValidInput) : Synchronization input := by
@@ -755,17 +1089,7 @@ def synchronize (input : ValidInput) : Synchronization input := by
       a ∈ p.history.addressed.splits.map Prod.fst := by
     rw [hp, hq]
     exact (shapes.same_splits a).symm
-  let targetIndices := finCongr (exceptional_count target)
-  let sourceIndices := finCongr (exceptional_count source)
-  let matched := q.history.splitIndexEquiv p.history sameSplits
-  let exceptionals := targetIndices.trans (matched.val.trans sourceIndices.symm)
   let minimal := (targetSide.pullbackEquiv.trans input.pullbackEquiv).trans sourceSide.pullbackEquiv.symm
-  let pullback := source.contracted.extendByExceptional target.contracted minimal exceptionals
-  have hmin : pullback.toLinearMap.comp target.contracted.embedding =
-      source.contracted.embedding.comp minimal.toLinearMap := by
-    apply LinearMap.ext
-    intro x
-    exact source.contracted.extendByExceptional_embedding target.contracted minimal exceptionals x
   let markedTarget := input.comp targetSide htStart
   have sourceMarking := replayChecked_stars_hasIdentityMarking shapes.source_stars sourceReplay
   have targetMarking : markedTarget.HasIdentityMarking := by
@@ -786,46 +1110,33 @@ def synchronize (input : ValidInput) : Synchronization input := by
       source.contracted.gram.toBilin' (minimal x) (minimal y) = target.contracted.gram.toBilin' x y := by
     rw [← sameMap, ← residualSource, ← residualTarget]
     exact residual.preserves_pairing x y
-  have projected (i : Fin q.cycle.vertices.length) :
-      minimal (target.contracted.projection (q.boundaryClass (q.rayOfVertex i))) =
-        source.contracted.projection (p.boundaryClass (p.rayOfVertex (finCongr hs i))) := by
-    rw [← sameMap]
-    exact projected_boundary residual identity source target residualSource residualTarget leaves hs i
-  let Ds (i : Fin p.cycle.vertices.length) := p.boundaryClass (p.rayOfVertex i)
-  let Dt (i : Fin q.cycle.vertices.length) := q.boundaryClass (q.rayOfVertex i)
   have base : q.n = p.n :=
     (congrArg (fun c : CoordinateData => c.shape.n) residualTarget).symm.trans
       (residual.boundary_size.trans (congrArg (fun c : CoordinateData => c.shape.n) residualSource))
-  have hn (i : Fin q.cycle.vertices.length) (k : Fin source.contracted.exceptional.length) :
-      (target.contracted.orthogonalCoordinates (Dt i)).2 (exceptionals.symm k) =
-        (source.contracted.orthogonalCoordinates (Ds (finCongr hs i))).2 k := by
-    let j := targetIndices (exceptionals.symm k)
-    have matchIndex : matched.val j = sourceIndices k := by
-      apply sourceIndices.symm.injective
-      exact (exceptionals.apply_symm_apply k).trans (sourceIndices.symm_apply_apply k).symm
-    have address : p.history.addressed.splits[sourceIndices k].1 = q.history.addressed.splits[j].1 :=
-      (congrArg (fun idx : Fin p.history.addressed.splits.length => p.history.addressed.splits[idx].1)
-        matchIndex).symm.trans (matched.property j)
-    have vertex := q.history.vertexAddressAt_eq_of_leaves p.history base leaves hs i
-    unfold Dt Ds
-    rw [Coordinates.orthogonalCoordinates_snd, Coordinates.orthogonalCoordinates_snd,
-      exceptional_boundary_pairing, exceptional_boundary_pairing]
-    change -(q.history.addressed.splits[j].1.boundaryPairing q.n (q.history.vertexAddressAt i)) =
-      -(p.history.addressed.splits[sourceIndices k].1.boundaryPairing p.n (p.history.vertexAddressAt (finCongr hs i)))
-    rw [address, vertex]
-    exact congrArg (fun m => -(q.history.addressed.splits[j].1.boundaryPairing m
-      (p.history.vertexAddressAt (finCongr hs i)))) base
-  have hb (i : Fin q.cycle.vertices.length) : pullback (Dt i) = Ds (finCongr hs i) := by
-    apply source.contracted.orthogonalCoordinates.injective
-    change source.contracted.orthogonalCoordinates (source.contracted.extendByExceptional
-      target.contracted minimal exceptionals (Dt i)) = _
-    rw [source.contracted.orthogonalCoordinates_extendByExceptional]
-    apply Prod.ext
-    · simpa only [Coordinates.orthogonalCoordinates_fst] using projected i
-    · exact funext (hn i)
+  have preserves_of (g : ValidInput) (marking : g.HasIdentityMarking)
+      (a b : CoordinateData) (ha : g.source = a) (hb : g.target = b)
+      (size : b.shape.n = a.shape.n) (j : Fin b.shape.n) :
+      g.pullbackEquiv (b.contracted.boundaryAt j) =
+        a.contracted.boundaryAt (finCongr size j) := by
+    subst a b
+    have moved := g.pullbackEquiv_boundary j
+    rw [marking, BoundaryMarking.vertices_preserving_zero] at moved
+    simpa only [CoordinateData.boundaryAt_eq] using moved
+  have preserves (j : Fin q.n) : minimal (target.contracted.boundaryAt j) =
+      source.contracted.boundaryAt (finCongr base j) := by
+    rw [← sameMap]
+    exact preserves_of residual identity source target residualSource residualTarget base j
+  let extension := Coordinates.extendByHistory source.contraction_eq target.contraction_eq
+    minimal base hs leaves sameSplits preserves
+  let pullback := source.contracted.extendByExceptional target.contracted minimal extension.exceptionals
+  have hmin : pullback.toLinearMap.comp target.contracted.embedding =
+      source.contracted.embedding.comp minimal.toLinearMap := by
+    apply LinearMap.ext
+    intro x
+    exact source.contracted.extendByExceptional_embedding target.contracted minimal extension.exceptionals x
   let synchronized : SynchronizedInput := ⟨input, sourceSide, targetSide, hsStart, htStart, pullback,
-    source.contracted.extendByExceptional_pairing target.contracted minimal exceptionals minimal_pairing,
-    hmin, hs, leaves, hb⟩
+    source.contracted.extendByExceptional_pairing target.contracted minimal extension.exceptionals minimal_pairing,
+    hmin, hs, leaves, extension.boundary⟩
   exact ⟨synchronized, rfl, shapes.sourceWord, sourceReplay,
     sourceMarking, rearranged, reoriented,
     alignmentWord_correct input reoriented,

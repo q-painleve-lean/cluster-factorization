@@ -42,12 +42,53 @@ private theorem reindexLabels_single (f : Fan) {r s : ℕ} (h : r = s) (i : Fin 
   subst s
   exact reindexLabels_refl f r _
 
+private theorem reindexLabels_symm_reduce (f : Fan) {r s : ℕ} (h : r = s)
+    (a : Fin f.rays.size → ℤ) (b : Fin s → ℤ) :
+    (reindexLabels f h).symm (f.reduce s (Sum.elim a b)) =
+      f.reduce r (Sum.elim a (b ∘ finCongr h)) := by
+  subst s
+  have unchanged : b ∘ finCongr (rfl : r = r) = b := by funext i; rfl
+  rw [unchanged]
+  exact (LinearEquiv.symm_apply_eq _).mpr (reindexLabels_refl f r (f.reduce r (Sum.elim a b))).symm
+
 /-- The lattice after an actual decorated star splits into the old lattice and the new corner. -/
 def starSplitting (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     (p.LatticeCoordinates × ℤ) ≃ₗ[ℤ] (p.starSubdivide edge).LatticeCoordinates :=
   let j := p.rayOfVertex edge
   (p.fan.starCoordinatesEquiv j p.labels.size).trans
     (reindexLabels (p.fan.starSubdivide j) (p.starSubdivide_labelCount edge)).symm
+
+/-- The decorated star splitting transports ray coefficients using the fan star
+and reindexes the unchanged label coefficients. -/
+theorem starSplitting_coefficients (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (a : Fin p.fan.rays.size → ℤ) (b : Fin p.labels.size → ℤ) (m : ℤ) :
+    let q := p.starSubdivide edge
+    p.starSplitting edge (p.fan.reduce p.labels.size (Sum.elim a b), -m) =
+      q.fan.reduce q.labels.size (Sum.elim (p.fan.starCoefficients (p.rayOfVertex edge) a m)
+        (b ∘ finCongr (p.starSubdivide_labelCount edge))) := by
+  let j := p.rayOfVertex edge
+  change (reindexLabels (p.fan.starSubdivide j) (p.starSubdivide_labelCount edge)).symm
+    (p.fan.starCoordinatesEquiv j p.labels.size (p.fan.reduce p.labels.size (Sum.elim a b), -m)) = _
+  rw [p.fan.starCoordinatesEquiv_coefficients, reindexLabels_symm_reduce]
+  rfl
+
+/-- An interior exceptional generator moves to its reindexed label. -/
+theorem starSplitting_exceptional (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (i : Fin p.labels.size) :
+    p.starSplitting edge (p.exceptional i, 0) =
+      (p.starSubdivide edge).exceptional (finCongr (p.starSubdivide_labelCount edge).symm i) := by
+  let j := p.rayOfVertex edge
+  let f := p.fan.starSubdivide j
+  let h := p.starSubdivide_labelCount edge
+  let e := reindexLabels f h
+  change e.symm (p.fan.starCoordinatesEquiv j p.labels.size (p.exceptional i, 0)) = _
+  rw [← p.fan.starPullback_apply, exceptional, ← p.fan.reduce_exceptional_unit, p.fan.starPullback_label,
+    f.reduce_exceptional_unit]
+  apply e.injective
+  rw [e.apply_symm_apply]
+  change Pi.single (.inr i) 1 = e (Pi.single (.inr (finCongr h.symm i)) 1)
+  have index : finCongr h (finCongr h.symm i) = i := Fin.ext rfl
+  rw [reindexLabels_single, index]
 
 /-- The decorated star uses the orthogonal splitting with square minus one on its new direction. -/
 theorem starSplitting_pairing (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
@@ -216,11 +257,15 @@ def starProjection (p : PresentationShape) (edge : Fin p.cycle.vertices.length) 
     (p.starSubdivide edge).LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates :=
   (LinearMap.fst ℤ p.LatticeCoordinates ℤ).comp (p.starSplitting edge).symm.toLinearMap
 
+@[simp] theorem starProjection_starSplitting (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (x : p.LatticeCoordinates) (a : ℤ) :
+    p.starProjection edge (p.starSplitting edge (x, a)) = x := by
+  change ((p.starSplitting edge).symm (p.starSplitting edge (x, a))).1 = x
+  rw [LinearEquiv.symm_apply_apply]
+
 @[simp] theorem starProjection_starInclusion (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (x : p.LatticeCoordinates) : p.starProjection edge (p.starInclusion edge x) = x := by
-  rw [p.starInclusion_apply, starProjection]
-  change ((p.starSplitting edge).symm (p.starSplitting edge (x, 0))).1 = x
-  rw [LinearEquiv.symm_apply_apply]
+  rw [p.starInclusion_apply, p.starProjection_starSplitting]
 
 private theorem subdivide_sum {n : ℕ} (c : Boundary.Cycle n) (hn : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) {A : Type*} [AddCommMonoid A]
@@ -419,5 +464,164 @@ theorem UnstarResult.inclusion_of_star (p : PresentationShape) (edge : Fin p.cyc
     subst s
     exact unstarInclusion_of_star p edge
   exact cast r.shape restores _ r.labels_size
+
+section PairedStar
+
+variable {p₀ q₀ : PresentationShape} (size : q₀.cycle.vertices.length = p₀.cycle.vertices.length)
+  (L : q₀.LatticeCoordinates ≃ₗ[ℤ] p₀.LatticeCoordinates)
+
+/-- Extend the synchronized auxiliary map across one paired star by the identity
+on the two new corner directions. -/
+def pairedStarPullback (edge : Fin p₀.cycle.vertices.length) :
+    (q₀.starSubdivide (finCongr size.symm edge)).LatticeCoordinates ≃ₗ[ℤ]
+      (p₀.starSubdivide edge).LatticeCoordinates :=
+  ((q₀.starSplitting (finCongr size.symm edge)).symm.trans
+    (L.prodCongr (LinearEquiv.refl ℤ ℤ))).trans
+    (p₀.starSplitting edge)
+
+/-- The extension has the old action on the old summand and fixes the new direction. -/
+theorem pairedStarPullback_apply (edge : Fin p₀.cycle.vertices.length)
+    (x : q₀.LatticeCoordinates) (a : ℤ) :
+    pairedStarPullback size L edge
+      (q₀.starSplitting (finCongr size.symm edge) (x, a)) =
+        p₀.starSplitting edge (L x, a) := by
+  simp only [pairedStarPullback, LinearEquiv.trans_apply, LinearEquiv.symm_apply_apply,
+    LinearEquiv.prodCongr_apply, LinearEquiv.refl_apply]
+
+/-- The paired star extension preserves the full auxiliary pairing. -/
+theorem pairedStarPullback_pairing
+    (pairing : ∀ x y, (p₀.fan.gram p₀.labels.size).toBilin' (L x) (L y) =
+      (q₀.fan.gram q₀.labels.size).toBilin' x y) (edge : Fin p₀.cycle.vertices.length)
+    (x y : (q₀.starSubdivide (finCongr size.symm edge)).LatticeCoordinates) :
+    let p := p₀.starSubdivide edge
+    let q := q₀.starSubdivide (finCongr size.symm edge)
+    (p.fan.gram p.labels.size).toBilin' (pairedStarPullback size L edge x) (pairedStarPullback size L edge y) =
+      (q.fan.gram q.labels.size).toBilin' x y := by
+  obtain ⟨⟨x, a⟩, rfl⟩ :=
+    (q₀.starSplitting (finCongr size.symm edge)).surjective x
+  obtain ⟨⟨y, b⟩, rfl⟩ :=
+    (q₀.starSplitting (finCongr size.symm edge)).surjective y
+  dsimp only
+  rw [pairedStarPullback_apply size L, pairedStarPullback_apply size L,
+    PresentationShape.starSplitting_pairing, PresentationShape.starSplitting_pairing, pairing]
+
+/-- A pulled-back class has multiplicity zero on a corner newly inserted by a paired star. -/
+theorem pairedStarPullback_zero_new_corner (edge : Fin p₀.cycle.vertices.length)
+    (x : q₀.LatticeCoordinates) :
+    let p := p₀
+    let p' := p.starSubdivide edge
+    (p'.fan.gram p'.labels.size).toBilin'
+      (pairedStarPullback size L edge
+        (q₀.starSplitting (finCongr size.symm edge) (x, 0)))
+      (p.starSplitting edge (0, 1)) = 0 := by
+  dsimp only
+  rw [pairedStarPullback_apply size L, PresentationShape.starSplitting_pairing]
+  simp
+
+/-- The paired extension carries the inserted strict boundary to its corresponding ray. -/
+theorem pairedStarPullback_inserted_boundary (edge : Fin p₀.cycle.vertices.length) :
+    let p := p₀
+    let q := q₀
+    let te := finCongr size.symm edge
+    pairedStarPullback size L edge
+      ((q.starSubdivide te).boundaryClass (q.fan.starSubdivideInserted (q.rayOfVertex te))) =
+        (p.starSubdivide edge).boundaryClass (p.fan.starSubdivideInserted (p.rayOfVertex edge)) := by
+  dsimp only
+  rw [← PresentationShape.starSplitting_inserted_boundary,
+    ← PresentationShape.starSplitting_inserted_boundary, pairedStarPullback_apply size L, map_zero]
+
+/-- The paired extension carries every old strict boundary to its corresponding lifted ray. -/
+theorem pairedStarPullback_old_boundary
+    (boundary : ∀ i, L (q₀.boundaryClass (q₀.rayOfVertex i)) =
+      p₀.boundaryClass (p₀.rayOfVertex (finCongr size i)))
+    (edge : Fin p₀.cycle.vertices.length)
+    (i : Fin q₀.cycle.vertices.length) :
+    let p := p₀
+    let q := q₀
+    let te := finCongr size.symm edge
+    let j := finCongr size i
+    pairedStarPullback size L edge ((q.starSubdivide te).boundaryClass
+      (q.fan.starSubdivideLift (q.rayOfVertex te) (q.rayOfVertex i))) =
+      (p.starSubdivide edge).boundaryClass
+        (p.fan.starSubdivideLift (p.rayOfVertex edge) (p.rayOfVertex j)) := by
+  let p := p₀
+  let q := q₀
+  let te := finCongr size.symm edge
+  let e := finCongr size
+  have het : e te = edge := e.apply_symm_apply edge
+  have head : e (finRotate _ te) = finRotate _ edge := by
+    exact (Fin.finCongr_rotate size te).trans (congrArg (finRotate _) het)
+  have ht : (q.rayOfVertex i = q.rayOfVertex te) ↔
+      (p.rayOfVertex (e i) = p.rayOfVertex edge) := by
+    rw [← het, q.rayOfVertex.apply_eq_iff_eq, p.rayOfVertex.apply_eq_iff_eq, e.apply_eq_iff_eq]
+  have hs : (q.rayOfVertex i = finRotate _ (q.rayOfVertex te)) ↔
+      (p.rayOfVertex (e i) = finRotate _ (p.rayOfVertex edge)) := by
+    rw [← q.rayOfVertex_succ, ← p.rayOfVertex_succ,
+      q.rayOfVertex.apply_eq_iff_eq, p.rayOfVertex.apply_eq_iff_eq, ← head, e.apply_eq_iff_eq]
+  have incidence : q.fan.starEndpointCoefficient (q.rayOfVertex te) (q.rayOfVertex i) =
+      p.fan.starEndpointCoefficient (p.rayOfVertex edge) (p.rayOfVertex (e i)) := by
+    unfold Fan.starEndpointCoefficient
+    simp only [ht, hs]
+  dsimp only
+  rw [← PresentationShape.starSplitting_old_boundary, ← PresentationShape.starSplitting_old_boundary,
+    pairedStarPullback_apply size L, boundary, incidence]
+
+/-- The marked cycles remain equal in length after the paired star. -/
+theorem pairedStar_cycleSize (edge : Fin p₀.cycle.vertices.length) :
+    (q₀.starSubdivide (finCongr size.symm edge)).cycle.vertices.length =
+      (p₀.starSubdivide edge).cycle.vertices.length := by
+  simp only [PresentationShape.starSubdivide, Boundary.Cycle.length_subdivide, size]
+
+/-- After a paired star, the extended map respects the full directed boundary. -/
+theorem pairedStar_preservesBoundary
+    (boundary : ∀ i, L (q₀.boundaryClass (q₀.rayOfVertex i)) =
+      p₀.boundaryClass (p₀.rayOfVertex (finCongr size i)))
+    (edge : Fin p₀.cycle.vertices.length)
+    (i : Fin (q₀.starSubdivide (finCongr size.symm edge)).cycle.vertices.length) :
+    let p := p₀.starSubdivide edge
+    let q := q₀.starSubdivide (finCongr size.symm edge)
+    pairedStarPullback size L edge (q.boundaryClass (q.rayOfVertex i)) =
+      p.boundaryClass (p.rayOfVertex (finCongr (pairedStar_cycleSize (p₀ := p₀) (q₀ := q₀) size edge) i)) := by
+  let p := p₀
+  let q := q₀
+  let te := finCongr size.symm edge
+  let e := finCongr (pairedStar_cycleSize (p₀ := p₀) (q₀ := q₀) size edge)
+  let e₀ := finCongr size
+  let inserted := q.cycle.subdivideInserted q.history.minimal_le te
+  have hInserted : e inserted = p.cycle.subdivideInserted p.history.minimal_le edge := by
+    apply Fin.ext
+    rfl
+  have hLift (j : Fin q.cycle.vertices.length) :
+      e (q.cycle.subdivideLift q.history.minimal_le te j) =
+        p.cycle.subdivideLift p.history.minimal_le edge (e₀ j) := by
+    apply Fin.ext
+    change (te.succ.succAbove j).val = (edge.succ.succAbove (e₀ j)).val
+    rw [Fin.succAbove_succ_val, Fin.succAbove_succ_val]
+    rfl
+  change pairedStarPullback size L edge ((q.starSubdivide te).boundaryClass ((q.starSubdivide te).rayOfVertex i)) =
+    (p.starSubdivide edge).boundaryClass ((p.starSubdivide edge).rayOfVertex (e i))
+  by_cases hi : i = inserted
+  · rw [hi, hInserted]
+    change pairedStarPullback size L edge ((q.starSubdivide te).boundaryClass ((q.starSubdivide te).rayOfVertex
+      (q.cycle.subdivideInserted q.history.minimal_le te))) = _
+    rw [q.starSubdivide_rayOfInsertedVertex, p.starSubdivide_rayOfInsertedVertex]
+    exact pairedStarPullback_inserted_boundary size L edge
+  · let c := finCongr (q.cycle.length_subdivide q.history.minimal_le te)
+    have hc : c i ≠ te.succ := by
+      intro h
+      apply hi
+      apply c.injective
+      simpa only [inserted, Boundary.Cycle.subdivideInserted, show finCongr (q.cycle.length_subdivide q.history.minimal_le te).symm =
+        c.symm from rfl, Equiv.apply_symm_apply] using h
+    obtain ⟨j, hj⟩ := Fin.exists_succAbove_eq hc
+    have hj' : q.cycle.subdivideLift q.history.minimal_le te j = i := by
+      apply c.injective
+      have he : c (q.cycle.subdivideLift q.history.minimal_le te j) = te.succ.succAbove j :=
+        c.apply_symm_apply _
+      exact he.trans hj
+    rw [← hj', hLift, q.starSubdivide_rayOfVertex, p.starSubdivide_rayOfVertex]
+    exact pairedStarPullback_old_boundary size L boundary edge j
+
+end PairedStar
 
 end ClusterFactorization.PresentationShape

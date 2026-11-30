@@ -1,42 +1,22 @@
 # cluster-factorization
 
-境界付き階数 2 クラスター変換の分解器と、符号付きクラスター・モジュラー群のチャレンジの組合せ論的別解を開発する Lean 4 パッケージです。分解器の仕様は [SPEC.md](SPEC.md) にあります。
+一般の二つのコンパクト化付き seed の間で、指定された admissible な境界格子等長写像を有限操作列へ構成的に分解する Lean 4 パッケージです。主目標は修正版ロードマップ §8.3 の全射性です。入力と出力の契約は [SPEC.md](SPEC.md)、作業順は [ロードマップ](roadmap/ClusterFactorization/README.md) にあります。
 
 ## ビルド
 
 ```sh
 lake exe cache get
 lake build --iofail
-lake test
 lake exe module-system
 lake exe axioms
 find ClusterFactorization -name '*.lean' -print |
   sed -e 's/\.lean$//' -e 's|/|.|g' |
-  xargs lake exe check-imports ClusterFactorization scripts.DependencySmoke scripts.Test
+  xargs lake exe check-imports ClusterFactorization scripts.DependencySmoke
 ```
 
-Mathlib のリビジョンは TauCeti の依存関係を通じて固定しています。`scripts.DependencySmoke` は着手時に確認する供給 API の import を集めたモジュールです。上のコマンドはライブラリ内の全モジュールと実行テストの import 閉包を検査します。主題ごとの配置と依存方向は [SPEC.md の §10](SPEC.md#10-実装構成と順序) にあります。
+Mathlib のリビジョンは TauCeti の依存関係を通じて固定しています。`scripts.DependencySmoke` は着手時に確認する供給 API の import を集めたモジュールです。上のコマンドはライブラリ内の全モジュールと供給 API の import 閉包を検査します。主題ごとの配置と依存方向は [SPEC.md](SPEC.md) にあります。
 
-`RawPresentation.validateShape` で扇・ラベル・節点履歴の形を検証できます。得られた表示から、`Fan.gram` と `PresentationShape.boundaryClass` で節点を縮約する前の格子の行列と境界類を計算できます。標準基底では入力順の最初の二本を消去します。
-
-## 仕様から実装への順序
-
-現行コードで証明済みなのは、射線列・節点履歴の有限検査と、補助格子の座標が主因子関係による商を表して交点形式を保つことです。扇への比較では、各隣接対が正則錐を張り、連続する二錐の交わりが両側の共有面になることを証明しました。`validateShape` の成功で得られるのは組合せデータです。全体の扇と最小格子の条件は以下の段階で証明します。
-
-各段階は、後続コードが使う定理または計算 API を単位とします。右列の定理の仮定・結論を `SPEC.md` と照合してから、その段階を実装します。
-
-| 段階 | 必要な土台 | 完了時に使える定理・API |
-| --- | --- | --- |
-| 射線列と扇（§1.1） | `Fan.validate` | `validate` が受け取った列を保存し、隣接錐の面からなる `TauCeti.Toric.Fan` が正則かつ完備で、その原始射線が入力に一致する証明。検査で一周と判定した条件を、錐どうしの共通面と全平面の被覆の証明に使う。 |
-| 細分と格子の標準表示（§1.2、§3.2–3.4） | 射線列と扇、現行の商格子比較 | 実行可能な星細分・共通細分と TauCeti の操作との比較。平面扇との共通細分と細分時の直交直和から、補助格子のユニモジュラー性、符号数、標準類の特性と平方の式を導く。 |
-| 最小格子と入力（§1.3–1.5、§9.1） | 補助格子、節点履歴 | 各縮約から埋め込みと逆座標を計算する `coordinates`。自己ループと二重辺の交点、例外類の直交分解、原始的な平方零境界を証明し、指定された等長写像まで含めた `validate` の健全性と完全性を得る。 |
-| 基本操作と独立した再実行（§2） | 最小格子と入力 | 各操作の許容性と最小格子への整数引き戻しを返す `replay`。星細分と逆操作、変異と枠同定、向き反転を含む具体的な語で、終端表示と引き戻し行列を照合する。 |
-| 初期化・次数減少・終端（§3–9） | 最小格子、`replay` | 同期細分で残余写像を持ち上げ、§5 の非負性と §6–7 の各ブロックの合法性・減少を導く。§8 の終端で残余写像そのものを回収し、整礎再帰の `factorize` と独立 `replay` で §11.1 A の反射を照合する。 |
-| チャレンジ（§12） | 基本操作と格子作用。全射性には `factorize` も使う | 元の縮約列と格子から入力を構成し、任意の符号付きループについて `Qsf` 上の作用の等号と符号付き格子作用の等号が同値であることを証明する。単射性と構成的な全射性から元の型の群同型を得る。 |
-
-最初に仕上げるのは射線列と扇の比較です。行列式 1 の二本で各錐の正則性を示し、巡回順から錐の交わりと被覆を証明して `Fan.ofCones` に渡します。隣接行列式がすべて 1 でも二周する入力を、既存の実行テストで区別します。
-
-§5 の有限ジェットによる非負性、§7.5 の追跡中心の輸送、§12.3 の格子作用から X 有理式の等号を得る方向は、必要な定義が揃う段階で独立に検証します。§7.5 の数値不等式と操作後の中心の輸送、§12 の全射性と有理式の比較には、それぞれ別の証明が必要です。
+`RawPresentation.validate` は、正則完備扇の有限表示、階数二の電荷、指定縮約列を検証し、任意階数の境界格子の標準座標を返します。`RawInput.validateStructure` は、両端点の座標、境界の符号とシフト、指定された等長行列を有限検査します。一般の射の admissibility は、有限標識と双対整数錐から定めた正錐成分と正の数値的例外類の保存を証明して与える条件です。
 
 ## PR のレビュー
 
@@ -50,12 +30,12 @@ Mathlib のリビジョンは TauCeti の依存関係を通じて固定してい
 
 既存の TauCetiWorker、TauCetiReview、TauCetiTools と実行ホストを使います。`tauceti.toml` の `repositories.content` と `repositories.roadmap` には同じ `cluster-factorization` リポジトリを指定します。`lean.roots` は `ClusterFactorization`、`roadmap.active_dir` は `roadmap` とし、Worker は `ClusterFactorization` 領域とその作業一覧を指定して起動します。レビューでは QPainleve と同じ正しさ、再利用、差分の範囲、配置の四観点を使います。
 
-定理や受入条件を改訂するときは、仕様と該当する作業項目を同じ PR で確認します。標準の `scope` が仕様・作業一覧・CI 設定を自動マージ対象の外に置きます。通常の実装 PR で更新するテストと再利用記録は `ClusterFactorization/` 以下に置きます。
+定理や受入条件を改訂するときは、仕様と該当する作業項目を同じ PR で確認します。標準の `scope` が仕様・作業一覧・CI 設定を自動マージ対象の外に置きます。通常の実装 PR で更新する再利用記録は `ClusterFactorization/` 以下に置きます。
 
 ### 実行と完了
 
-初期導入は固定版の `tauceti-tools doctor --no-extras` で確認します。`.github/` は同じ版の TauCetiTools が生成するファイルを使います。標準 CI は `lake build` でテストモジュールを含めてビルドします。実装の検証では上記の `lake test` も実行して、実行例の結果を確認します。最初の証明 PR で、Worker の着手、標準 CI、独立レビュー、マージ、次の項目の着手を確認します。
+初期導入は固定版の `tauceti-tools doctor --no-extras` で確認します。`.github/` は同じ版の TauCetiTools が生成するファイルを使います。標準 CI は `lake build` でライブラリの定義と証明をビルドします。最初の証明 PR で、Worker の着手、標準 CI、独立レビュー、マージ、次の項目の着手を確認します。
 
 通常運用では、作者が CI やレビュー指摘を修正し、同じ head の CI と四項目の判定が揃うと既存の `auto-merge` がキューに入れます。Worker は対象ブランチのマージ記録と各項目の `needs` から次の仕事を選びます。仕様の変更が必要な問題は、欠けている補題または反例を記録して仕様改訂として扱います。
 
-完了の根拠は、`final-verification` のマージ記録、既定ブランチの標準 CI、同じコミットに対する §11.2 の検証結果です。`factorize`、独立 replay、必須実行例、import 閉包、元の型のチャレンジ定理を確認します。全項目が埋まると既存の Worker は待機します。
+実装の完了は、一般の入力に対する `factorize` の正当性、独立再実行との一致、import 閉包と公理依存で判定します。

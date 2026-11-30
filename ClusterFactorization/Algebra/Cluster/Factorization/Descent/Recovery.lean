@@ -107,7 +107,7 @@ theorem wordToTarget_realizes : Realizes input (run.wordToTarget initial start) 
       rw [marking, aligned]
       exact sameMarker _ _ sameSource
     · apply Matrix.toLin'.injective
-      rw [← out.pullback_eq, ← expected.pullback_eq, ValidInput.comp_pullbackEquiv, action]
+      rw [← out.pullbackEquiv_toLinearMap, ← expected.pullbackEquiv_toLinearMap, ValidInput.comp_pullbackEquiv, action]
   have endReplay : replayChecked out.target (Boundary.alignmentUndoWord input) = .ok a.symm := by
     rw [target]
     exact initial.alignmentUndo_replay

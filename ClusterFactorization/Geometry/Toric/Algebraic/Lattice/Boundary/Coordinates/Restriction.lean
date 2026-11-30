@@ -14,6 +14,54 @@ public section
 
 namespace ClusterFactorization.Boundary
 
+/-- Test the action of an auxiliary map on the contracted basis and return the
+matrix in the two independently computed coordinate systems. -/
+def Coordinates.restrictionMatrix {p q : PresentationShape} {d e : ℕ}
+    (s : Coordinates p d) (t : Coordinates q e)
+    (J : q.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates) : Option (Matrix (Fin d) (Fin e) ℤ) := do
+  let sourceIndex := p.fan.coordinateIndex p.labels.size
+  let targetIndex := q.fan.coordinateIndex q.labels.size
+  let columns := Vector.ofFn fun i : Fin e =>
+    let y := Vector.ofFn (t.embedding (Pi.single i (1 : ℤ)) ∘ targetIndex.symm)
+    let x := Vector.ofFn (J (y.get ∘ targetIndex) ∘ sourceIndex.symm)
+    let z := Vector.ofFn (s.projection (x.get ∘ sourceIndex))
+    (x, z)
+  if ∀ i : Fin e, s.embedding (columns.get i).2.get = (columns.get i).1.get ∘ sourceIndex then
+    some (fun i j => (columns.get j).2.get i)
+  else
+    none
+
+/-- The basis test is exact for an arbitrary integral matrix in the contracted coordinates. -/
+theorem Coordinates.restrictionMatrix_eq_some {p q : PresentationShape} {d e : ℕ}
+    (s : Coordinates p d) (t : Coordinates q e)
+    (J : q.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates) (A : Matrix (Fin d) (Fin e) ℤ) :
+    s.restrictionMatrix t J = some A ↔ ∀ x, J (t.embedding x) = s.embedding (A.toLin' x) := by
+  let M : Matrix (Fin d) (Fin e) ℤ := fun i j => s.projection (J (t.embedding (Pi.single j 1))) i
+  simp only [Coordinates.restrictionMatrix, Vector.get_ofFn_eq, Function.comp_assoc,
+    Equiv.symm_comp_self, Function.comp_id]
+  change (if _ then some M else none) = some A ↔ _
+  constructor
+  · intro checked
+    split at checked
+    · rename_i contained
+      obtain rfl := Option.some.inj checked
+      have agree : J.comp t.embedding = s.embedding.comp M.toLin' := by
+        apply (Pi.basisFun ℤ (Fin e)).ext
+        intro j
+        simp only [Pi.basisFun_apply, LinearMap.comp_apply, Matrix.toLin'_apply, Matrix.mulVec_single_one]
+        exact (contained j).symm
+      exact LinearMap.congr_fun agree
+    · cases checked
+  · intro agree
+    have columns (j : Fin e) := agree (Pi.single j 1)
+    have projected (j : Fin e) : s.projection (J (t.embedding (Pi.single j 1))) = A.col j := by
+      rw [columns, s.project_embed, Matrix.toLin'_apply, Matrix.mulVec_single_one]
+    have contained (j : Fin e) :
+        s.embedding (s.projection (J (t.embedding (Pi.single j 1)))) = J (t.embedding (Pi.single j 1)) := by
+      rw [projected, columns, Matrix.toLin'_apply, Matrix.mulVec_single_one]
+    have entries : M = A := funext fun i => funext fun j => congrFun (projected j) i
+    rw [ite_eq_left contained, entries]
+
 private def Coordinates.restrictOrthogonal {p q : PresentationShape} {d e : ℕ}
     (s : Coordinates p d) (t : Coordinates q e)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)

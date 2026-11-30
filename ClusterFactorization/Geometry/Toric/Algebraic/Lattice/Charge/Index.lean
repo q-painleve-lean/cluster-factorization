@@ -289,50 +289,59 @@ noncomputable def chargeDualTorsionEquivZMod (i : Fin p.labels.size) (positive :
 
 end PresentationShape
 
-theorem CoordinateData.chargeIndex_pos (data : CoordinateData) : 0 < data.shape.chargeIndex := by
-  obtain ⟨i, j, nonzero⟩ := data.exists_independent_charges
+theorem PresentationShape.chargeIndex_pos {p : PresentationShape} (rankTwo : p.HasRankTwoCharges) : 0 < p.chargeIndex := by
+  obtain ⟨i, j, nonzero⟩ := rankTwo
   by_contra! h
-  have zero : data.shape.chargeIndex = 0 := Nat.eq_zero_of_le_zero h
-  have divides := (data.shape.dvd_chargeIndex_iff (data.shape.chargeIndex : ℤ)).mp dvd_rfl i j
+  have zero : p.chargeIndex = 0 := Nat.eq_zero_of_le_zero h
+  have divides := (p.dvd_chargeIndex_iff (p.chargeIndex : ℤ)).mp dvd_rfl i j
   rw [zero, Nat.cast_zero, zero_dvd_iff] at divides
   exact nonzero divides
 
 /-- On a valid presentation the charge index is the finite cardinality of the quotient
 of the ray lattice by its integral charge image. -/
-theorem CoordinateData.card_chargeQuotient (data : CoordinateData) :
-    Nat.card ((ℤ × ℤ) ⧸ (chargeMap data.shape.charge).range) = data.shape.chargeIndex := by
-  obtain ⟨i, _, _⟩ := data.exists_independent_charges
-  have : NeZero data.shape.chargeIndex := ⟨data.chargeIndex_pos.ne'⟩
-  rw [Nat.card_congr (data.shape.chargeQuotientEquivZMod i).toEquiv, Nat.card_eq_fintype_card, ZMod.card]
+theorem PresentationShape.card_chargeQuotient {p : PresentationShape} (rankTwo : p.HasRankTwoCharges) :
+    Nat.card ((ℤ × ℤ) ⧸ (chargeMap p.charge).range) = p.chargeIndex := by
+  have existsLabel : Nonempty (Fin p.labels.size) := by
+    obtain ⟨i, _, _⟩ := rankTwo
+    exact ⟨i⟩
+  obtain ⟨i⟩ := existsLabel
+  have : NeZero p.chargeIndex := ⟨(PresentationShape.chargeIndex_pos rankTwo).ne'⟩
+  rw [Nat.card_congr (p.chargeQuotientEquivZMod i).toEquiv, Nat.card_eq_fintype_card, ZMod.card]
 
 /-- The torsion of the quotient by the minimal boundary is the cyclic charge quotient. -/
-noncomputable def CoordinateData.boundaryQuotientTorsionEquivZMod (data : CoordinateData)
-    (i : Fin data.shape.labels.size) :
-    Submodule.torsion ℤ ((Fin 10 → ℤ) ⧸ data.boundarySpan) ≃ₗ[ℤ] ZMod data.shape.chargeIndex := by
-  let e := data.boundaryQuotientEquivCharge
-  let source := Submodule.torsion ℤ ((Fin 10 → ℤ) ⧸ data.boundarySpan)
-  let target := Submodule.torsion ℤ ((Fin data.shape.labels.size → ℤ) ⧸ data.shape.chargeDual.range)
+noncomputable def Boundary.Coordinates.boundaryQuotientTorsionEquivZMod {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩) (rankTwo : p.HasRankTwoCharges)
+    (i : Fin p.labels.size) :
+    Submodule.torsion ℤ ((Fin d → ℤ) ⧸ data.boundarySpan) ≃ₗ[ℤ] ZMod p.chargeIndex := by
+  let e := Boundary.Coordinates.boundaryQuotientEquivCharge checked
+  let source := Submodule.torsion ℤ ((Fin d → ℤ) ⧸ data.boundarySpan)
+  let target := Submodule.torsion ℤ ((Fin p.labels.size → ℤ) ⧸ p.chargeDual.range)
   have related : source.map e.toLinearMap = target := by
     apply le_antisymm (Submodule.map_le_iff_le_comap.mpr e.toLinearMap.le_comap_torsion)
     rw [Submodule.map_equiv_eq_comap_symm]
     exact e.symm.toLinearMap.le_comap_torsion
   exact (e.ofSubmodules source target related).trans
-    (data.shape.chargeDualTorsionEquivZMod i data.chargeIndex_pos)
+    (p.chargeDualTorsionEquivZMod i (PresentationShape.chargeIndex_pos rankTwo))
 
 /-- The saturation of the minimal boundary modulo its original span is cyclic of order
 equal to the charge index. -/
-noncomputable def CoordinateData.boundarySaturationQuotientEquivZMod (data : CoordinateData)
-    (i : Fin data.shape.labels.size) :
+noncomputable def Boundary.Coordinates.boundarySaturationQuotientEquivZMod {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩) (rankTwo : p.HasRankTwoCharges)
+    (i : Fin p.labels.size) :
     (data.saturatedBoundarySpan ⧸ data.boundarySpan.comap data.saturatedBoundarySpan.subtype) ≃ₗ[ℤ]
-      ZMod data.shape.chargeIndex :=
-  data.boundarySaturationQuotientEquivTorsion.trans (data.boundaryQuotientTorsionEquivZMod i)
+      ZMod p.chargeIndex :=
+  data.boundarySaturationQuotientEquivTorsion.trans (Boundary.Coordinates.boundaryQuotientTorsionEquivZMod checked rankTwo i)
 
-theorem CoordinateData.card_boundarySaturationQuotient (data : CoordinateData) :
+theorem Boundary.Coordinates.card_boundarySaturationQuotient {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩) (rankTwo : p.HasRankTwoCharges) :
     Nat.card (data.saturatedBoundarySpan ⧸ data.boundarySpan.comap data.saturatedBoundarySpan.subtype) =
-      data.shape.chargeIndex := by
-  obtain ⟨i, _, _⟩ := data.exists_independent_charges
-  have : NeZero data.shape.chargeIndex := ⟨data.chargeIndex_pos.ne'⟩
-  rw [Nat.card_congr (data.boundarySaturationQuotientEquivZMod i).toEquiv,
+      p.chargeIndex := by
+  have existsLabel : Nonempty (Fin p.labels.size) := by
+    obtain ⟨i, _, _⟩ := rankTwo
+    exact ⟨i⟩
+  obtain ⟨i⟩ := existsLabel
+  have : NeZero p.chargeIndex := ⟨(PresentationShape.chargeIndex_pos rankTwo).ne'⟩
+  rw [Nat.card_congr (Boundary.Coordinates.boundarySaturationQuotientEquivZMod checked rankTwo i).toEquiv,
     Nat.card_eq_fintype_card, ZMod.card]
 
 end ClusterFactorization

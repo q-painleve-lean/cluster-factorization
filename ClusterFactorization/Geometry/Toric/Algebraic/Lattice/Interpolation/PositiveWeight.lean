@@ -7,7 +7,9 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Plane
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Validation
+
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Sign
 
 /-! # The positive weighted-boundary case of multiplicity nonnegativity -/
 
@@ -36,21 +38,27 @@ theorem planeDegree_weightedBoundary_pos (p : PresentationShape)
   simp only [PresentationShape.weightedBoundary, map_sum, map_smul, smul_eq_mul]
   exact hj.trans_le (Finset.single_le_sum (fun i _ => hn i) (Finset.mem_univ j))
 
-theorem BoundaryDecomposition.nonnegative_weightedBoundary (c : CoordinateData)
-    {e : c.shape.LatticeCoordinates} (h : BoundaryDecomposition c.shape e) :
+private theorem weightedBoundary_nonnegative_on_numericalMonoid (c : CoordinateData)
+    {e : c.shape.LatticeCoordinates} (h : e ∈ c.shape.numericalMonoid) :
     0 ≤ (c.shape.fan.gram c.shape.labels.size).toBilin' c.shape.weightedBoundary e := by
   let p := c.shape
   let B := (p.fan.gram p.labels.size).toBilin'
-  obtain ⟨C, b, q, rfl, pairing⟩ := h
-  have hC : 0 ≤ B p.weightedBoundary C := by
-    have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
-    rw [symm.eq]
-    simp only [PresentationShape.weightedBoundary, map_sum, map_smul, smul_eq_mul]
-    exact Finset.sum_nonneg fun j _ => mul_nonneg (Int.natCast_nonneg _) (pairing (p.rayOfVertex j))
-  simp only [map_add, map_sum, map_smul, smul_eq_mul, c.weightedBoundary_pair_boundary,
-    mul_zero, Finset.sum_const_zero, add_zero]
-  exact add_nonneg hC (Finset.sum_nonneg fun i _ =>
-    mul_nonneg (Int.natCast_nonneg _) (p.weightedBoundary_pair_exceptional i).le)
+  have bound := p.numericalMonoid_le_nonneg (B p.weightedBoundary)
+    (by
+      intro j
+      cases j with
+      | inl u => rw [p.latticeMark_boundary, c.weightedBoundary_pair_boundary]
+      | inr i => rw [p.latticeMark_exceptional]; exact (p.weightedBoundary_pair_exceptional i).le)
+    (by
+      intro x hx
+      have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
+      rw [symm.eq, PresentationShape.weightedBoundary, map_sum]
+      apply Finset.sum_nonneg
+      intro i _
+      rw [map_smul, smul_eq_mul]
+      apply mul_nonneg (Int.natCast_nonneg _)
+      simpa only [p.latticeMark_boundary] using hx (.inl (p.rayOfVertex i)))
+  exact bound h
 
 /-- An exceptional class of positive weighted intersection is on the nonnegative
 degree side in the marked plane basis. -/
@@ -64,9 +72,9 @@ theorem plane_degree_nonnegative_of_positive_weight (c : CoordinateData)
     (weight : 0 < (c.shape.fan.gram c.shape.labels.size).toBilin'
       c.shape.weightedBoundary (planePathClass c.shape path d m n)) :
     0 ≤ d := by
-  rcases numerical_exceptional_decomposition c.shape path d m n sq canonical with h | h
+  rcases planePath_numerical_side c.shape path d m n (sq.trans canonical.symm) with h | h
   · exact h.1
-  · have hn := h.2.nonnegative_weightedBoundary c
+  · have hn := weightedBoundary_nonnegative_on_numericalMonoid c h.2
     rw [map_sub, c.weightedBoundary_pair_canonical, zero_sub] at hn
     exact False.elim ((not_le_of_gt weight) (neg_nonneg.mp hn))
 

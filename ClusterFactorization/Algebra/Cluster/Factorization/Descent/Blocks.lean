@@ -122,25 +122,6 @@ private def toPlane {s : DescentState} (sync : Boundary.SynchronizedInput)
 
 end DescentStep
 
-/-- Find the marked base ray carrying a proper label by finite search. -/
-private def properLabelAxis (s : PlaneState) (i : Fin s.synchronized.sourceSide.target.shape.labels.size)
-    (proper : IsProperCenter s.synchronized.sourceSide.target.shape s.source (.inr i)) :
-    { u : Fin planeFan.rays.size // s.synchronized.sourceSide.target.shape.charge i = planeFan.rays[u] } := by
-  let p := s.synchronized.sourceSide.target.shape
-  let test (u : Fin planeFan.rays.size) := decide (p.labels[i] = s.source.rayPosition u)
-  have existsHit : ∃ u, test u = true := by
-    rcases s.source.rayPosition_or_cornerPosition p.labels[i] with ⟨u, h⟩ | ⟨j, h⟩
-    · exact ⟨u, decide_eq_true h.symm⟩
-    · exact (proper j h.symm).elim
-  cases found : (List.finRange planeFan.rays.size).find? test with
-  | none =>
-    exfalso
-    obtain ⟨u, h⟩ := existsHit
-    exact (List.find?_eq_none.mp found u (List.mem_finRange u)) h
-  | some u =>
-    have hit : p.labels[i] = s.source.rayPosition u := of_decide_eq_true (show test u = true from List.find?_some found)
-    exact ⟨u, (show OnBaseRay p s.source u (.inr i) from hit).charge_eq⟩
-
 /-- Perform the chosen plane pivot once the degree exceeds one. -/
 def PlaneState.descend (s : PlaneState) (large : 1 < s.degree) : DescentStep (.plane s) := by
   let w := s.synchronized
@@ -157,13 +138,14 @@ def PlaneState.descend (s : PlaneState) (large : 1 < s.degree) : DescentStep (.p
     have proper : IsProperCenter w.sourceSide.target.shape s.source (.inr i) := choice ▸ c.property.1
     have high : s.degree < 3 * centerMultiplicity w.sourceSide.target.shape s.source (w.goalClass s.target) (.inr i) :=
       choice ▸ c.property.2
-    let axis := properLabelAxis s i proper
-    let pivot := w.planeInteriorPivot s.source s.target axis.val i axis.property
+    let axis := properLabelBaseRay _ s.source i proper
+    have charge := axis.property.charge_eq
+    let pivot := w.planeInteriorPivot s.source s.target axis.val i charge
     let next := RuledState.ofPullback pivot.synchronized (planePivotFrame axis.val)
       pivot.sourcePath.val pivot.prepared.targetPath
     have deg := RuledState.ofPullback_degrees pivot.synchronized (planePivotFrame axis.val)
       pivot.sourcePath.val pivot.prepared.targetPath
-    have bound := w.planeInteriorPivot_decreases s.source s.target axis.val i axis.property large high
+    have bound := w.planeInteriorPivot_decreases s.source s.target axis.val i charge large high
     have out : 3 * next.coefficients.sectionCoeff < 2 * s.degree := by
       change 3 * (RuledState.ofPullback pivot.synchronized (planePivotFrame axis.val)
         pivot.sourcePath.val pivot.prepared.targetPath).coefficients.sectionCoeff < 2 * s.degree

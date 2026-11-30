@@ -51,12 +51,14 @@ theorem twice_card_jets (order : ℕ) : 2 * Fintype.card (JetIndex order) = orde
   | zero => simp [JetIndex]
   | succ d => exact twice_card_monomials d
 
+variable {K : Type*} [Field K]
+
 /-- Fewer scalar jet conditions than monomials leave a nonzero coefficient vector. -/
 theorem exists_nonzero_jet_kernel {d : ℕ} {J : Type*} [Fintype J]
-    (jets : (MonomialIndex d → ℚ) →ₗ[ℚ] (J → ℚ))
+    (jets : (MonomialIndex d → K) →ₗ[K] (J → K))
     (h : 2 * Fintype.card J < (d + 1) * (d + 2)) :
-    ∃ f : MonomialIndex d → ℚ, f ≠ 0 ∧ jets f = 0 := by
-  have hdim : Module.finrank ℚ (J → ℚ) < Module.finrank ℚ (MonomialIndex d → ℚ) := by
+    ∃ f : MonomialIndex d → K, f ≠ 0 ∧ jets f = 0 := by
+  have hdim : Module.finrank K (J → K) < Module.finrank K (MonomialIndex d → K) := by
     rw [Module.finrank_fintype_fun_eq_card, Module.finrank_fintype_fun_eq_card]
     rw [← twice_card_monomials] at h
     omega
@@ -68,11 +70,11 @@ theorem exists_nonzero_jet_kernel {d : ℕ} {J : Type*} [Fintype J]
 There are no equations for a zero-order jet. -/
 theorem exists_interpolation_solution {d : ℕ} {J : Type*} [Fintype J]
     (excluded : Finset (MonomialIndex d)) (orders : J → ℕ)
-    (jets : ∀ j, (MonomialIndex d → ℚ) →ₗ[ℚ] (JetIndex (orders j) → ℚ))
+    (jets : ∀ j, (MonomialIndex d → K) →ₗ[K] (JetIndex (orders j) → K))
     (budget : 2 * excluded.card + ∑ j, orders j * (orders j + 1) < (d + 1) * (d + 2)) :
-    ∃ c : MonomialIndex d → ℚ, c ≠ 0 ∧ (∀ i ∈ excluded, c i = 0) ∧ ∀ j, jets j c = 0 := by
+    ∃ c : MonomialIndex d → K, c ≠ 0 ∧ (∀ i ∈ excluded, c i = 0) ∧ ∀ j, jets j c = 0 := by
   let conditions : Type _ := {i // i ∈ excluded} ⊕ Σ j, JetIndex (orders j)
-  let system : (MonomialIndex d → ℚ) →ₗ[ℚ] (conditions → ℚ) :=
+  let system : (MonomialIndex d → K) →ₗ[K] (conditions → K) :=
     LinearMap.pi (fun q => match q with
       | .inl i => LinearMap.proj i.val
       | .inr ⟨j, ij⟩ => (LinearMap.proj ij).comp (jets j))

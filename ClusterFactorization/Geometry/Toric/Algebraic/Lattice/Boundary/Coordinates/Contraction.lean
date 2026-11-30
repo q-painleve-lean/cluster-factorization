@@ -9,6 +9,8 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Basic
 public import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Contraction
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Intersection
+public import Mathlib.Algebra.Group.Submonoid.Operations
+import Mathlib.Algebra.Order.Monoid.Submonoid
 
 /-!
 # Integer coordinates along a boundary history
@@ -61,10 +63,10 @@ structure Coordinates (p : PresentationShape) (d : ℕ) where
   orthogonal : ∀ entry ∈ exceptional, ∀ x,
     (p.fan.gram p.labels.size).toBilin' (embedding x) entry.2 = 0
   projection_exceptional : ∀ entry ∈ exceptional, projection entry.2 = 0
-  nonnegative_transforms : ∀ L : p.LatticeCoordinates →ₗ[ℤ] ℤ,
-    (∀ u, 0 ≤ L (p.boundaryClass u)) →
-      (∀ entry ∈ boundary, 0 ≤ L (embedding entry.2)) ∧
-      (∀ entry ∈ exceptional, 0 ≤ L entry.2)
+  transforms_mem : ∀ S : AddSubmonoid p.LatticeCoordinates,
+    (∀ u, p.boundaryClass u ∈ S) →
+      (∀ entry ∈ boundary, embedding entry.2 ∈ S) ∧
+      (∀ entry ∈ exceptional, entry.2 ∈ S)
   exceptional_squares : ∀ entry ∈ exceptional,
     (p.fan.gram p.labels.size).toBilin' entry.2 entry.2 = -1
   exceptional_pairs : exceptional.Pairwise fun a b =>
@@ -72,6 +74,13 @@ structure Coordinates (p : PresentationShape) (d : ℕ) where
   decomposition : ∀ y, embedding (projection y) = y +
     (exceptional.map fun entry =>
       (p.fan.gram p.labels.size).toBilin' y entry.2 • entry.2).sum
+
+/-- A linear functional nonnegative on the strict boundary is nonnegative on every total transform. -/
+theorem Coordinates.nonnegative_transforms {p : PresentationShape} {d : ℕ} (s : Coordinates p d)
+    (L : p.LatticeCoordinates →ₗ[ℤ] ℤ) (nonnegative : ∀ u, 0 ≤ L (p.boundaryClass u)) :
+    (∀ entry ∈ s.boundary, 0 ≤ L (s.embedding entry.2)) ∧
+      (∀ entry ∈ s.exceptional, 0 ≤ L entry.2) :=
+  s.transforms_mem ((AddSubmonoid.nonneg ℤ).comap L.toAddMonoidHom) nonnegative
 
 /-- The contracted intersection form inherits symmetry from the auxiliary lattice. -/
 theorem Coordinates.pairing_isSymm {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
@@ -161,12 +170,12 @@ private def initialCoordinates (p : PresentationShape) :
       rw [e.symm_apply_apply]
     orthogonal := by simp
     projection_exceptional := by simp
-    nonnegative_transforms := fun L hn => by
+    transforms_mem := fun S hn => by
       refine ⟨?_, by simp⟩
       intro entry hm
       obtain ⟨j, _, rfl⟩ := List.mem_map.mp hm
       simp only [Vector.get_ofFn_eq]
-      change 0 ≤ L (e.symm (e (p.boundaryClass (p.rayOfVertex j))))
+      change e.symm (e (p.boundaryClass (p.rayOfVertex j))) ∈ S
       rw [e.symm_apply_apply]
       exact hn (p.rayOfVertex j)
     exceptional_squares := by simp
@@ -308,17 +317,20 @@ private def Coordinates.contractAt {p : PresentationShape} {d : ℕ} {s : Coordi
         exact dropQ
       · change project (s.projection entry.2) = 0
         rw [s.projection_exceptional entry hm, map_zero]
-    nonnegative_transforms := fun L hL => by
-      obtain ⟨hs, hE⟩ := s.nonnegative_transforms L hL
+    transforms_mem := fun S hS => by
+      obtain ⟨hs, hE⟩ := s.transforms_mem S hS
       have hQ := hs (id, q) hchosen
       refine ⟨?_, ?_⟩
       · intro entry hm
         obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hm
         have hprev := hs v (List.mem_filter.mp hv).1
         simp only [Vector.get_ofFn_eq]
-        change 0 ≤ L (s.embedding (e ((e.symm v.2).1, 0)))
-        rw [Lattice.contractionCoordinates_project, map_add, map_smul, map_add, map_smul, smul_eq_mul]
-        exact add_nonneg hprev (mul_nonneg (hnonneg v hv) hQ)
+        change s.embedding (e ((e.symm v.2).1, 0)) ∈ S
+        rw [Lattice.contractionCoordinates_project, map_add, map_smul]
+        apply S.add_mem hprev
+        change (B v.2 q) • s.embedding q ∈ S
+        rw [← Int.toNat_of_nonneg (hnonneg v hv), natCast_zsmul]
+        exact S.nsmul_mem hQ _
       · intro entry hm
         rcases List.mem_cons.mp hm with rfl | hm
         · exact hQ
@@ -652,7 +664,7 @@ private def Coordinates.tabulateMaps {p : PresentationShape} {d : ℕ} (s : Coor
     projection_pairing := by simpa only [hembed, hproject] using s.projection_pairing
     orthogonal := by simpa only [hembed] using s.orthogonal
     projection_exceptional := by simpa only [hproject] using s.projection_exceptional
-    nonnegative_transforms := by simpa only [hembed] using s.nonnegative_transforms
+    transforms_mem := by simpa only [hembed] using s.transforms_mem
     decomposition := by simpa only [hembed, hproject] using s.decomposition }
 
 private def contractHistory {p : PresentationShape} :

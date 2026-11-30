@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pairing
+public import Mathlib.Algebra.Group.Submonoid.Operations
 
 /-! # Incidence along a marked fan refinement -/
 
@@ -471,26 +472,67 @@ theorem pairing_corner_toric_corner {f g : Fan} (path : StarPath f g) (r : ℕ)
   rw [← path.coordinates_toric_corner r i, cornerExceptional, path.coordinates_pairing]
   simp [Finset.sum_ite_eq']
 
+/-- The difference between a total transform and its final strict toric
+generator is a nonnegative combination of toric generators. -/
+theorem pullback_sub_toricBoundary_mem {f g : Fan} (path : StarPath f g) (r : ℕ)
+    (M : AddSubmonoid (g.Coordinates r)) (h : ∀ u, g.toricBoundary r u ∈ M)
+    (u : Fin f.rays.size) :
+    path.pullback r (f.toricBoundary r u) - g.toricBoundary r (path.rayPosition u) ∈ M := by
+  induction path with
+  | nil f =>
+    rw [pullback_apply, coordinates_nil]
+    change f.toricBoundary r u - f.toricBoundary r u ∈ M
+    rw [sub_self]
+    exact M.zero_mem
+  | @cons f g edge tail ih =>
+    let k := f.starSubdivideInserted edge
+    let c : ℤ := (if u = edge then 1 else 0) + (if u = finRotate f.rays.size edge then 1 else 0)
+    have hcoef : 0 ≤ c := by dsimp only [c]; split_ifs <;> decide
+    have inserted : tail.pullback r ((f.starSubdivide edge).toricBoundary r k) ∈ M := by
+      simpa only [sub_add_cancel] using M.add_mem (ih M h k) (h (tail.rayPosition k))
+    rw [pullback_cons, f.starPullback_toricBoundary, map_add, map_smul, rayPosition_cons, add_sub_right_comm]
+    apply M.add_mem (ih M h (f.starSubdivideLift edge u))
+    change c • tail.pullback r ((f.starSubdivide edge).toricBoundary r k) ∈ M
+    rw [← Int.toNat_of_nonneg hcoef, natCast_zsmul]
+    exact M.nsmul_mem inserted _
+
+/-- Total transforms belong to every additive submonoid containing the toric generators. -/
+theorem pullback_toricBoundary_mem {f g : Fan} (path : StarPath f g) (r : ℕ)
+    (M : AddSubmonoid (g.Coordinates r)) (h : ∀ u, g.toricBoundary r u ∈ M)
+    (u : Fin f.rays.size) : path.pullback r (f.toricBoundary r u) ∈ M := by
+  simpa only [sub_add_cancel] using
+    M.add_mem (path.pullback_sub_toricBoundary_mem r M h u) (h (path.rayPosition u))
+
 /-- A functional nonnegative on toric generators takes no smaller value on the
 total transform of a ray than on its strict transform. -/
 theorem toricBoundary_le_pullback {f g : Fan} (path : StarPath f g) (r : ℕ)
     (L : g.Coordinates r →ₗ[ℤ] ℤ) (h : ∀ u, 0 ≤ L (g.toricBoundary r u))
     (u : Fin f.rays.size) :
     L (g.toricBoundary r (path.rayPosition u)) ≤ L (path.pullback r (f.toricBoundary r u)) := by
+  have mem := path.pullback_sub_toricBoundary_mem r ((AddSubmonoid.nonneg ℤ).comap L.toAddMonoidHom) h u
+  change 0 ≤ L (path.pullback r (f.toricBoundary r u) - g.toricBoundary r (path.rayPosition u)) at mem
+  rw [map_sub, sub_nonneg] at mem
+  exact mem
+
+/-- Total-transform corners belong to every additive submonoid containing the toric generators. -/
+theorem cornerExceptional_mem {f g : Fan} (path : StarPath f g) (r : ℕ)
+    (M : AddSubmonoid (g.Coordinates r)) (h : ∀ u, g.toricBoundary r u ∈ M)
+    (i : Fin path.edges.length) : path.cornerExceptional r i ∈ M := by
   induction path with
-  | nil f =>
-    rw [pullback_apply]
-    simp only [rayPosition]
-    exact (congrArg L (coordinates_nil f r (f.toricBoundary r u) (0 : Fin 0 → ℤ))).symm.le
+  | nil => exact i.elim0
   | @cons f g edge tail ih =>
-    rw [pullback_cons, f.starPullback_toricBoundary, map_add, map_smul, map_add, map_smul,
-      smul_eq_mul]
-    apply (ih L h (f.starSubdivideLift edge u)).trans
-    apply le_add_of_nonneg_right
-    have hcoef : (0 : ℤ) ≤
-        (if u = edge then 1 else 0) + (if u = finRotate f.rays.size edge then 1 else 0) := by
-      split_ifs <;> decide
-    exact mul_nonneg hcoef ((h _).trans (ih L h (f.starSubdivideInserted edge)))
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rw [cornerExceptional_cons_zero]
+      exact tail.pullback_toricBoundary_mem r M h _
+    · rw [cornerExceptional_cons_succ]
+      exact ih M h j
+
+/-- Every total-transform corner is an orthogonal generator of square minus one. -/
+theorem cornerExceptional_square {f g : Fan} (path : StarPath f g)
+    (r : ℕ) (i : Fin path.edges.length) :
+    (g.gram r).toBilin' (path.cornerExceptional r i) (path.cornerExceptional r i) = -1 := by
+  simp only [cornerExceptional, coordinates_pairing, map_zero, zero_sub, ite_mul, one_mul,
+    zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
 /-- Every total-transform corner dominates its final strict toric generator under such
 a functional. -/

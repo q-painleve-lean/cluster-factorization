@@ -156,8 +156,8 @@ private theorem PresentationShape.charge_isPrimitive (p : PresentationShape) (i 
 
 private theorem CoordinateData.exists_weight_not_dvd (data : CoordinateData) {d : ℕ}
     (positive : 0 < d) (nonunit : d ≠ 1) :
-    ∃ i, ¬(d : ℤ) ∣ (data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i := by
-  let w := data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
+    ∃ i, ¬(d : ℤ) ∣ ((Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i := by
+  let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
   have primitive : TauCeti.IsPrimitive w := data.chargeKernelEquiv_symm_delta_isPrimitive
   by_contra! all
   classical
@@ -189,11 +189,11 @@ private theorem normalized_slope_dvd (data : CoordinateData)
       shear_modTwo a a' c t (by simpa only [h, Nat.cast_ofNat] using before hn)
         (by simpa only [h, Nat.cast_ofNat] using after hn) slope u bezout
   · have hn : data.shape.chargeIndex ≠ 1 := by omega
-    let w := data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
+    let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
     have min : ∀ i j, (3 : ℤ) ∣ rayDet (data.shape.charge i) (data.shape.charge j) := by
       apply (data.shape.dvd_chargeIndex_iff _).mp
       rw [h, Nat.cast_ofNat]
-    have square := data.chargeKernelEquiv_square_mod w 3 min
+    have square := Boundary.Coordinates.chargeKernelEquiv_square_mod data.contraction_eq w 3 min
     dsimp only at square
     rw [LinearEquiv.apply_symm_apply, data.delta_square, Int.modEq_iff_dvd, sub_neg_eq_add, zero_add] at square
     have zero : ∑ i, w.val i • E (data.shape.charge i) = 0 := by
@@ -280,7 +280,7 @@ theorem CoordinateData.existsUnique_chargeFrame (source target : CoordinateData)
   have normalizedGcd : Finset.univ.gcd b = (p.chargeIndex : ℤ) := by
     rw [show b = (fun l => rayDet (p.charge i) (p.charge l)) from funext bs]
     exact (p.int_chargeIndex_eq_transverse_gcd i).symm
-  have dpos : 0 < (p.chargeIndex : ℤ) := by exact_mod_cast source.chargeIndex_pos
+  have dpos : 0 < (p.chargeIndex : ℤ) := by exact_mod_cast (PresentationShape.chargeIndex_pos source.exists_independent_charges)
   obtain ⟨c, t, scaled, ⟨u, bezout⟩, slope⟩ := shear_scalar a a' b _ dpos.ne' normalizedGcd invariant
   have bzero : b i = 0 := (bs i).trans (rayDet_self _)
   have before (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a l :=

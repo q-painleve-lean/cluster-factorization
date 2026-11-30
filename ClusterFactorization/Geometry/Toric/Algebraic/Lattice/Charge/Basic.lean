@@ -7,9 +7,8 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Hom
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Mutation
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Quotient
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Unimodular
 public import Mathlib.LinearAlgebra.BilinearForm.Orthogonal
 
 /-! # Interior charges, boundary quotients, and the charge kernel -/
@@ -20,75 +19,6 @@ namespace ClusterFactorization
 
 open Matrix
 open scoped Matrix
-
-/-- Each interior label contributes one generator and each contracted boundary insertion
-removes one generator. -/
-theorem CoordinateData.labelCount_add_boundary (c : CoordinateData) :
-    c.shape.labels.size + c.shape.n = 12 := by
-  let p := c.shape
-  have rank := Boundary.coordinates_rank c.contraction_eq
-  change 10 + p.history.reverseInsertions.length = p.fan.rays.size - 2 + p.labels.size at rank
-  rw [p.history.reverseInsertions_length, p.cycle_length] at rank
-  have lower : p.n ≤ p.fan.rays.size := p.cycle_length ▸ p.history.minimal_le
-  have rays := p.fan.smoothCycle.three_le
-  change p.labels.size + p.n = 12
-  omega
-
-/-- A valid minimal boundary has a charge transverse to every ray. Otherwise pairing
-the weighted boundary with the fiber of that ray would give both zero and a positive value. -/
-theorem CoordinateData.exists_charge_transverse (data : CoordinateData) (u : Fin data.shape.fan.rays.size) :
-    ∃ i : Fin data.shape.labels.size, rayDet (data.shape.charge i) data.shape.fan.rays[u] ≠ 0 := by
-  let p := data.shape
-  let B := (p.fan.gram p.labels.size).toBilin'
-  let v := p.fan.rays[u]
-  let F := p.fan.fiber p.labels.size v
-  have boundary (j : Fin p.fan.rays.size) : B (p.boundaryClass j) F = B (p.fan.toricBoundary p.labels.size j) F := by
-    have exceptional (i : Fin p.labels.size) : B (p.exceptional i) F = 0 :=
-      p.fan.exceptional_pairing_fiber p.labels.size v i
-    unfold PresentationShape.boundaryClass
-    simp only [map_sub, map_sum, LinearMap.sum_apply, LinearMap.sub_apply, exceptional,
-      Finset.sum_const_zero, sub_zero]
-  let terms (i : Fin p.cycle.vertices.length) :=
-    (p.cycle.vertices[i].weight : ℤ) * B (p.boundaryClass (p.rayOfVertex i)) F
-  let axis := p.rayOfVertex.symm u
-  have atAxis : p.rayOfVertex axis = u := p.rayOfVertex.apply_symm_apply u
-  have pos : 0 < terms axis := by
-    dsimp only [terms]
-    rw [atAxis, boundary, p.fan.toricBoundary_pairing_fiber_axis, mul_one]
-    exact Int.natCast_pos.mpr (p.cycle.weight_pos (List.getElem_mem axis.isLt))
-  have nonneg (i : Fin p.cycle.vertices.length) : 0 ≤ terms i := by
-    dsimp only [terms]
-    rw [boundary]
-    exact mul_nonneg (Int.natCast_nonneg _) (p.fan.toricBoundary_pairing_fiber_nonneg _ _ _)
-  have weightedPos : 0 < B p.weightedBoundary F := by
-    simp only [PresentationShape.weightedBoundary, map_sum, LinearMap.sum_apply,
-      map_smul, LinearMap.smul_apply, smul_eq_mul]
-    exact pos.trans_le (Finset.single_le_sum (fun i _ => nonneg i) (Finset.mem_univ axis))
-  by_contra none
-  push Not at none
-  have weightedZero : B p.weightedBoundary F = 0 := by
-    change B p.weightedBoundary (p.fan.fiber p.labels.size v) = 0
-    rw [Fan.fiber_eq_sum, map_sum]
-    apply Finset.sum_eq_zero
-    intro j _
-    rw [map_smul, smul_eq_mul]
-    by_cases zero : rayDet p.fan.rays[j] v = 0
-    · rw [zero, posPart_eq_zero.mpr le_rfl, zero_mul]
-    · have empty : (Finset.univ.filter (fun i : Fin p.labels.size => p.labels[i] = j)) = ∅ := by
-        apply Finset.eq_empty_iff_forall_notMem.mpr
-        intro i hi
-        have label := (Finset.mem_filter.mp hi).2
-        exact zero ((congrArg (fun k : Fin p.fan.rays.size => rayDet p.fan.rays[k] v) label).symm ▸ none i)
-      rw [p.toricBoundary_eq_boundary_add_exceptional, map_add, data.weightedBoundary_pair_boundary,
-        zero_add, map_sum, empty, Finset.sum_empty, mul_zero]
-  exact (ne_of_gt weightedPos) weightedZero
-
-/-- The charges of a valid input span two independent directions even at nontrivial index. -/
-theorem CoordinateData.exists_independent_charges (data : CoordinateData) :
-    ∃ (i j : Fin data.shape.labels.size), rayDet (data.shape.charge i) (data.shape.charge j) ≠ 0 := by
-  obtain ⟨j, _⟩ := data.exists_charge_transverse data.shape.fan.first
-  obtain ⟨i, independent⟩ := data.exists_charge_transverse data.shape.labels[j]
-  exact ⟨i, j, independent⟩
 
 namespace PresentationShape
 
@@ -273,24 +203,26 @@ def boundaryQuotientEquiv :
 end PresentationShape
 
 /-- The minimal boundary quotient is the cokernel of the integral charge dual. -/
-noncomputable def CoordinateData.boundaryQuotientEquivCharge (data : CoordinateData) :
-    ((Fin 10 → ℤ) ⧸ data.boundarySpan) ≃ₗ[ℤ]
-      ((Fin data.shape.labels.size → ℤ) ⧸ data.shape.chargeDual.range) :=
-  data.boundaryQuotientEquiv.symm.trans data.shape.boundaryQuotientEquiv
+noncomputable def Boundary.Coordinates.boundaryQuotientEquivCharge {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩) :
+    ((Fin d → ℤ) ⧸ data.boundarySpan) ≃ₗ[ℤ]
+      ((Fin p.labels.size → ℤ) ⧸ p.chargeDual.range) :=
+  (Boundary.Coordinates.boundaryQuotientEquiv checked).symm.trans p.boundaryQuotientEquiv
 
-@[simp] theorem CoordinateData.boundaryQuotientEquivCharge_exceptional (data : CoordinateData)
-    (i : Fin data.shape.labels.size) :
-    data.boundaryQuotientEquivCharge (data.boundarySpan.mkQ
-      (data.contracted.projection (data.shape.exceptional i))) =
-      data.shape.chargeDual.range.mkQ (Pi.single i 1) := by
-  rw [← data.boundaryQuotientEquiv_mkQ, boundaryQuotientEquivCharge,
-    LinearEquiv.trans_apply, LinearEquiv.symm_apply_apply, data.shape.boundaryQuotientEquiv_exceptional]
+@[simp] theorem Boundary.Coordinates.boundaryQuotientEquivCharge_exceptional {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
+    (i : Fin p.labels.size) :
+    Boundary.Coordinates.boundaryQuotientEquivCharge checked (data.boundarySpan.mkQ
+      (data.projection (p.exceptional i))) =
+      p.chargeDual.range.mkQ (Pi.single i 1) := by
+  rw [← Boundary.Coordinates.boundaryQuotientEquiv_mkQ checked, boundaryQuotientEquivCharge,
+    LinearEquiv.trans_apply, LinearEquiv.symm_apply_apply, p.boundaryQuotientEquiv_exceptional]
 
-private noncomputable def CoordinateData.boundaryOrthogonalToQuotientDual (data : CoordinateData) :
-    data.contracted.gram.toBilin'.orthogonal data.boundarySpan ≃ₗ[ℤ]
-      Module.Dual ℤ ((Fin 10 → ℤ) ⧸ data.boundarySpan) := by
-  let B := data.contracted.gram.toBilin'
-  letI : B.flip.IsPerfPair := data.contracted.gram_isPerfPair.flip
+private noncomputable def Boundary.Coordinates.boundaryOrthogonalToQuotientDual {p : PresentationShape} {d : ℕ} (data : Boundary.Coordinates p d) :
+    data.gram.toBilin'.orthogonal data.boundarySpan ≃ₗ[ℤ]
+      Module.Dual ℤ ((Fin d → ℤ) ⧸ data.boundarySpan) := by
+  let B := data.gram.toBilin'
+  letI : B.flip.IsPerfPair := data.gram_isPerfPair.flip
   let ann := data.boundarySpan.dualAnnihilator
   let e := B.flip.toPerfPair
   have h : B.orthogonal data.boundarySpan = ann.comap e.toLinearMap := by
@@ -299,101 +231,44 @@ private noncomputable def CoordinateData.boundaryOrthogonalToQuotientDual (data 
     exact (Submodule.comap_dualAnnihilator_eq_orthogonalBilin B data.boundarySpan).symm
   exact (LinearEquiv.ofEq _ _ h).trans ((e.ofSubmodule' ann).trans data.boundarySpan.dualQuotEquivDualAnnihilator.symm)
 
-private theorem CoordinateData.boundaryOrthogonalToQuotientDual_mkQ (data : CoordinateData)
-    (y : data.contracted.gram.toBilin'.orthogonal data.boundarySpan) (a : Fin 10 → ℤ) :
+private theorem Boundary.Coordinates.boundaryOrthogonalToQuotientDual_mkQ {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (y : data.gram.toBilin'.orthogonal data.boundarySpan) (a : Fin d → ℤ) :
     data.boundaryOrthogonalToQuotientDual y (data.boundarySpan.mkQ a) =
-      data.contracted.gram.toBilin' a y := by
+      data.gram.toBilin' a y := by
   unfold boundaryOrthogonalToQuotientDual
   rw [LinearEquiv.trans_apply, LinearEquiv.trans_apply, Submodule.mkQ_apply,
     Submodule.dualQuotEquivDualAnnihilator_symm_apply_mk]
   exact @LinearMap.toPerfPair_apply _ _ _ _ _ _ _ _
-    data.contracted.gram.toBilin'.flip data.contracted.gram_isPerfPair.flip y a
+    data.gram.toBilin'.flip data.gram_isPerfPair.flip y a
 
 /-- The integral charge kernel is the orthogonal complement of the minimal boundary.
 The map uses the dual of the boundary quotient and the perfect intersection pairing. -/
-noncomputable def CoordinateData.chargeKernelEquiv (data : CoordinateData) :
-    (chargeMap data.shape.charge).ker ≃ₗ[ℤ] data.contracted.gram.toBilin'.orthogonal data.boundarySpan :=
-  data.shape.chargeKernelToQuotientDual.trans
-    (data.boundaryQuotientEquivCharge.dualMap.trans data.boundaryOrthogonalToQuotientDual.symm)
+noncomputable def Boundary.Coordinates.chargeKernelEquiv {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩) :
+    (chargeMap p.charge).ker ≃ₗ[ℤ] data.gram.toBilin'.orthogonal data.boundarySpan :=
+  p.chargeKernelToQuotientDual.trans
+    ((Boundary.Coordinates.boundaryQuotientEquivCharge checked).dualMap.trans data.boundaryOrthogonalToQuotientDual.symm)
 
 /-- The intersection with the interior exceptional class recovers the corresponding charge coefficient. -/
-theorem CoordinateData.chargeKernelEquiv_pair_exceptional (data : CoordinateData)
-    (x : (chargeMap data.shape.charge).ker) (i : Fin data.shape.labels.size) :
-    (data.shape.fan.gram data.shape.labels.size).toBilin'
-      (data.contracted.embedding (data.chargeKernelEquiv x).val) (data.shape.exceptional i) = x.val i := by
-  have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (data.shape.fan.gram_isSymm data.shape.labels.size)
-  rw [symm.eq, data.contracted.projection_pairing, ← data.boundaryOrthogonalToQuotientDual_mkQ]
+theorem Boundary.Coordinates.chargeKernelEquiv_pair_exceptional {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
+    (x : (chargeMap p.charge).ker) (i : Fin p.labels.size) :
+    (p.fan.gram p.labels.size).toBilin'
+      (data.embedding (Boundary.Coordinates.chargeKernelEquiv checked x).val) (p.exceptional i) = x.val i := by
+  have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
+  rw [symm.eq, data.projection_pairing, ← boundaryOrthogonalToQuotientDual_mkQ (data := data)]
   unfold chargeKernelEquiv
   rw [LinearEquiv.trans_apply, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply,
-    LinearEquiv.dualMap_apply, data.boundaryQuotientEquivCharge_exceptional,
-    data.shape.chargeKernelToQuotientDual_mkQ]
+    LinearEquiv.dualMap_apply, Boundary.Coordinates.boundaryQuotientEquivCharge_exceptional checked,
+    p.chargeKernelToQuotientDual_mkQ]
   simp [Pi.single_apply]
 
-@[simp] theorem CoordinateData.chargeKernelEquiv_symm_apply (data : CoordinateData)
-    (y : data.contracted.gram.toBilin'.orthogonal data.boundarySpan) (i : Fin data.shape.labels.size) :
-    (data.chargeKernelEquiv.symm y).val i = (data.shape.fan.gram data.shape.labels.size).toBilin'
-      (data.contracted.embedding y.val) (data.shape.exceptional i) := by
-  rw [← data.chargeKernelEquiv_pair_exceptional (data.chargeKernelEquiv.symm y),
+@[simp] theorem Boundary.Coordinates.chargeKernelEquiv_symm_apply {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
+    (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
+    (y : data.gram.toBilin'.orthogonal data.boundarySpan) (i : Fin p.labels.size) :
+    ((Boundary.Coordinates.chargeKernelEquiv checked).symm y).val i = (p.fan.gram p.labels.size).toBilin'
+      (data.embedding y.val) (p.exceptional i) := by
+  rw [← Boundary.Coordinates.chargeKernelEquiv_pair_exceptional checked ((Boundary.Coordinates.chargeKernelEquiv checked).symm y),
     LinearEquiv.apply_symm_apply]
-
-theorem CoordinateData.delta_mem_boundaryOrthogonal (data : CoordinateData) :
-    data.delta ∈ data.contracted.gram.toBilin'.orthogonal data.boundarySpan := by
-  apply LinearMap.BilinForm.mem_orthogonal_iff.mpr
-  have span : data.boundarySpan ≤ (data.contracted.gram.toBilin'.flip data.delta).ker := by
-    rw [data.boundarySpan_eq, Submodule.span_le]
-    rintro _ ⟨i, rfl⟩
-    apply LinearMap.mem_ker.mpr
-    change data.contracted.gram.toBilin' (data.boundary i) data.delta = 0
-    rw [data.contracted.pairing_isSymm.eq]
-    exact data.delta_pair_boundary i
-  exact fun x hx => LinearMap.mem_ker.mp (span hx)
-
-/-- The radical boundary class corresponds to the vector of positive label weights. -/
-theorem CoordinateData.chargeKernelEquiv_symm_delta (data : CoordinateData) (i : Fin data.shape.labels.size) :
-    (data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i =
-      (data.shape.cycle.vertices[data.shape.rayOfVertex.symm data.shape.labels[i]].weight : ℤ) := by
-  rw [data.chargeKernelEquiv_symm_apply]
-  change (data.shape.fan.gram data.shape.labels.size).toBilin'
-    (data.contracted.embedding data.delta) (data.shape.exceptional i) = _
-  rw [data.identities.1, data.shape.weightedBoundary_pair_exceptional_eq]
-
-/-- The null vector of label weights is primitive in the integral charge kernel. -/
-theorem CoordinateData.chargeKernelEquiv_symm_delta_isPrimitive (data : CoordinateData) :
-    TauCeti.IsPrimitive (data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩) := by
-  apply data.chargeKernelEquiv.symm.isPrimitive_iff.mpr
-  exact TauCeti.IsPrimitive.of_map (g := (data.contracted.gram.toBilin'.orthogonal data.boundarySpan).subtype)
-    data.delta_isPrimitive
-
-/-- Two independent charges together with the positive null vector require at least three labels. -/
-theorem CoordinateData.three_le_labelCount (data : CoordinateData) : 3 ≤ data.shape.labels.size := by
-  let p := data.shape
-  obtain ⟨i, j, det⟩ := data.exists_independent_charges
-  have different : i ≠ j := by
-    rintro rfl
-    exact det (rayDet_self _)
-  by_contra! small
-  have all : ({i, j} : Finset (Fin p.labels.size)) = Finset.univ := by
-    apply Finset.eq_of_subset_of_card_le (Finset.subset_univ _)
-    rw [Finset.card_pair different, Finset.card_univ, Fintype.card_fin]
-    exact Nat.le_of_lt_succ small
-  let x := data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
-  have zero := LinearMap.mem_ker.mp x.property
-  rw [chargeMap_apply, ← all, Finset.sum_pair different] at zero
-  have relation := congrArg (fun u => rayDet u (data.shape.charge j)) zero
-  simp only [rayDet_add_left, rayDet_smul_left, rayDet_self, mul_zero, add_zero] at relation
-  have rhs : rayDet (0 : ℤ × ℤ) (data.shape.charge j) = 0 := by simp [rayDet, Matrix.det_fin_two_of]
-  rw [rhs] at relation
-  have coeffZero : x.val i = 0 := (mul_eq_zero.mp relation).resolve_right det
-  have positive : 0 < x.val i := by
-    change 0 < (data.chargeKernelEquiv.symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i
-    rw [data.chargeKernelEquiv_symm_delta]
-    exact Int.natCast_pos.mpr (p.cycle.weight_pos (List.getElem_mem (Fin.isLt _)))
-  exact (ne_of_gt positive) coeffZero
-
-/-- A valid rank-ten presentation has at most nine minimal boundary components. -/
-theorem CoordinateData.boundaryCount_le_nine (data : CoordinateData) : data.shape.n ≤ 9 := by
-  have count := data.labelCount_add_boundary
-  have labels := data.three_le_labelCount
-  omega
 
 end ClusterFactorization

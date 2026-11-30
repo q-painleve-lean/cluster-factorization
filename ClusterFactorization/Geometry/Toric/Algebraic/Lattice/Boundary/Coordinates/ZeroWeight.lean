@@ -7,10 +7,10 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.PositiveFunctional
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Validation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
-import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Basic
 import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Signature
 import Mathlib.Algebra.Order.BigOperators.Group.List
