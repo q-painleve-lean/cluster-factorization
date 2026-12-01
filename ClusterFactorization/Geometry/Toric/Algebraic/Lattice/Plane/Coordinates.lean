@@ -24,6 +24,17 @@ namespace ClusterFactorization
   p.fan.reduce p.labels.size
     (Sum.elim (path.toricCoefficients (planeCoefficients d) corners) (fun i => -labels i))
 
+/-- Transport a plane class and both families of multiplicities to an equal endpoint presentation. -/
+theorem planePathClass_toEndpoint {a b : PresentationShape} (same : a = b)
+    (path : Fan.StarPath planeFan b.fan) (d : ℤ) (corners : Fin path.edges.length → ℤ)
+    (labels : Fin b.labels.size → ℤ) :
+    let moved := path.toEndpoint (congrArg PresentationShape.fan same).symm
+    (same.symm ▸ planePathClass b path d corners labels : a.LatticeCoordinates) =
+      planePathClass a moved.val d (fun i => corners (finCongr (congrArg List.length moved.prop) i))
+        (fun i => labels (finCongr (congrArg (fun p : PresentationShape => p.labels.size) same) i)) := by
+  subst b
+  rfl
+
 private theorem planePathClass_eq_coordinates (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (d : ℤ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ) :
     planePathClass p path d corners labels =
@@ -113,6 +124,14 @@ theorem planeDegree_eq_coefficient (p : PresentationShape) (path : Fan.StarPath 
   have he := congrArg (planeDegree p path) (planePathClass_coefficients p path e)
   rw [planeDegree_class] at he
   exact he.symm
+
+/-- The plane degree depends on the class and its refinement, independently of endpoint transport. -/
+theorem planeDegree_toEndpoint {a b : PresentationShape} (same : a = b)
+    (path : Fan.StarPath planeFan b.fan) (x : a.LatticeCoordinates) :
+    planeDegree a (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x =
+      planeDegree b path (same ▸ x) := by
+  subst b
+  rfl
 
 theorem planePathClass_exceptional (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (i : Fin p.labels.size) :

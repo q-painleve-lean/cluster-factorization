@@ -262,15 +262,31 @@ private def Coordinates.contract {p : PresentationShape} {d : ℕ} (s : Coordina
   (s.checkCenter insertion).map Coordinates.contractAt
 
 /-- The integer span of the total-transform classes contracted so far. -/
-@[expose] def Coordinates.exceptionalSpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+def Coordinates.exceptionalSpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
     Submodule ℤ p.LatticeCoordinates :=
   Submodule.span ℤ {x | x ∈ s.exceptional.map Prod.snd}
+
+theorem Coordinates.exceptionalSpan_def {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.exceptionalSpan = Submodule.span ℤ {x | x ∈ s.exceptional.map Prod.snd} := by
+  unfold Coordinates.exceptionalSpan
+  rfl
+
+theorem Coordinates.exceptionalSpan_le_iff {p : PresentationShape} {d : ℕ} (s : Coordinates p d)
+    (S : Submodule ℤ p.LatticeCoordinates) :
+    s.exceptionalSpan ≤ S ↔ ∀ a ∈ s.exceptional, a.2 ∈ S := by
+  rw [s.exceptionalSpan_def, Submodule.span_le]
+  constructor
+  · intro h a ha
+    exact h (List.mem_map_of_mem ha)
+  · intro h x hx
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+    exact h a ha
 
 /-- An exceptional entry represents an element of the contracted span. -/
 theorem Coordinates.mem_exceptionalSpan {p : PresentationShape} {d : ℕ}
     (s : Coordinates p d) {a : ℕ × p.LatticeCoordinates} (ha : a ∈ s.exceptional) :
     a.2 ∈ s.exceptionalSpan :=
-  Submodule.subset_span (List.mem_map.mpr ⟨a, ha, rfl⟩)
+  (s.exceptionalSpan_le_iff s.exceptionalSpan).mp le_rfl a ha
 
 /-- The embedding after projection differs from the original vector by a contracted class. -/
 theorem Coordinates.embed_project_sub_mem_exceptionalSpan {p : PresentationShape} {d : ℕ}
@@ -289,23 +305,51 @@ theorem Coordinates.ker_projection {p : PresentationShape} {d : ℕ} (s : Coordi
   · intro x hx
     simpa [LinearMap.mem_ker.mp hx] using s.exceptionalSpan.neg_mem
       (s.embed_project_sub_mem_exceptionalSpan x)
-  · apply Submodule.span_le.mpr
-    intro x hx
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+  · apply (s.exceptionalSpan_le_iff _).mpr
+    intro a ha
     exact LinearMap.mem_ker.mpr (s.projection_exceptional a ha)
 
 /-- The integer span of the inserted strict boundary classes in the final fan. -/
-@[expose] def _root_.ClusterFactorization.PresentationShape.insertedBoundarySpan (p : PresentationShape) :
+def _root_.ClusterFactorization.PresentationShape.insertedBoundarySpan (p : PresentationShape) :
     Submodule ℤ p.LatticeCoordinates :=
   Submodule.span ℤ {x | x ∈ (p.markedBoundaryClasses.filter (fun v => p.n ≤ v.1)).map Prod.snd}
+
+theorem _root_.ClusterFactorization.PresentationShape.insertedBoundarySpan_def (p : PresentationShape) :
+    p.insertedBoundarySpan = Submodule.span ℤ
+      {x | x ∈ (p.markedBoundaryClasses.filter (fun v => p.n ≤ v.1)).map Prod.snd} := by
+  unfold PresentationShape.insertedBoundarySpan
+  rfl
+
+theorem _root_.ClusterFactorization.PresentationShape.insertedBoundarySpan_eq_span_image (p : PresentationShape) :
+    p.insertedBoundarySpan = Submodule.span ℤ ((p.boundaryClass ∘ p.rayOfVertex) ''
+      {i : Fin p.cycle.vertices.length | p.n ≤ p.cycle.vertices[i].id}) := by
+  rw [p.insertedBoundarySpan_def]
+  congr 1
+  ext x
+  constructor
+  · intro hx
+    obtain ⟨entry, hentry, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨mem, marked⟩ := List.mem_filter.mp hentry
+    obtain ⟨j, _, rfl⟩ := List.mem_map.mp mem
+    exact ⟨j, of_decide_eq_true marked, rfl⟩
+  · rintro ⟨j, hj, rfl⟩
+    exact List.mem_map.mpr ⟨_, List.mem_filter.mpr
+      ⟨List.mem_map_of_mem (List.mem_finRange j), decide_eq_true hj⟩, rfl⟩
+
+theorem _root_.ClusterFactorization.PresentationShape.insertedBoundarySpan_le_iff (p : PresentationShape)
+    (S : Submodule ℤ p.LatticeCoordinates) : p.insertedBoundarySpan ≤ S ↔
+      ∀ j : Fin p.cycle.vertices.length, p.n ≤ p.cycle.vertices[j].id → p.boundaryClass (p.rayOfVertex j) ∈ S := by
+  rw [p.insertedBoundarySpan_eq_span_image, Submodule.span_le]
+  constructor
+  · exact fun h j hj => h ⟨j, hj, rfl⟩
+  · rintro h _ ⟨j, hj, rfl⟩
+    exact h j hj
 
 /-- Every strict inserted boundary class belongs to the full strict boundary span. -/
 theorem _root_.ClusterFactorization.PresentationShape.insertedBoundarySpan_le (p : PresentationShape) :
     p.insertedBoundarySpan ≤ p.boundarySpan := by
-  apply Submodule.span_le.mpr
-  intro x hx
-  obtain ⟨entry, hentry, rfl⟩ := List.mem_map.mp hx
-  obtain ⟨i, _, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hentry).1
+  apply (p.insertedBoundarySpan_le_iff _).mpr
+  intro i _
   exact p.boundaryClass_mem_boundarySpan (p.rayOfVertex i)
 
 private def Coordinates.insertedSpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
@@ -1048,6 +1092,7 @@ theorem coordinates_exceptionalSpan {p : PresentationShape} {d : ℕ} {s : Coord
   unfold Coordinates.insertedSpan at spanEq
   rw [empty, List.nil_append, initialCoordinates_boundaryClasses,
     show (initialCoordinates p).exceptional = [] from rfl, List.append_nil] at spanEq
+  rw [s.exceptionalSpan_def, p.insertedBoundarySpan_def]
   exact spanEq
 
 private theorem Coordinates.orderedBoundary_eq {p q : PresentationShape} {d : ℕ}

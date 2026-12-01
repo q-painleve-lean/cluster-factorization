@@ -124,17 +124,11 @@ theorem goalClass_inSourceFrame {f : Fan} (e : Fan.FrameChange f sync.source.act
   let shape := sync.inSourceFrame_source_shape e
   let target_eq := congrArg (fun step => step.val.target.shape) out.property.2
   let line := planePathClass sync.target.action.val.target.shape target 1 (fun _ => 0) (fun _ => 0)
-  have transport_line {a b : PresentationShape} (same : a = b) (path : Fan.StarPath planeFan b.fan) :
-      let moved := (path.toEndpoint (congrArg PresentationShape.fan same).symm).val
-      (same.symm ▸ planePathClass b path 1 (fun _ => 0) (fun _ => 0) : a.LatticeCoordinates) =
-        planePathClass a moved 1 (fun _ => 0) (fun _ => 0) := by
-    subst b
-    rfl
   apply (p.inFramePullback e).eq_symm_apply.mpr
   have replay := sync.inSourceFrame_pullback marking e line
   dsimp only at replay
   change p.inFramePullback e (shape ▸ out.val.pullback marking (target_eq.symm ▸ line)) = _ at replay
-  rw [transport_line target_eq target] at replay
+  rw [planePathClass_toEndpoint target_eq target 1 (fun _ => 0) (fun _ => 0)] at replay
   rw [sync.inSourceFrame_targetPath_eq e target]
   exact replay
 

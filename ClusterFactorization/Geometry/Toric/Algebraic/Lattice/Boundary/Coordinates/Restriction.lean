@@ -96,9 +96,8 @@ private theorem Coordinates.orthogonal_exceptionalSpan {p : PresentationShape} {
   let pairing := (p.fan.gram p.labels.size).toBilin' (s.embedding x)
   apply LinearMap.mem_ker.mp
   have h : s.exceptionalSpan ≤ pairing.ker := by
-    apply Submodule.span_le.mpr
-    intro z hz
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hz
+    apply (s.exceptionalSpan_le_iff _).mpr
+    intro a ha
     exact LinearMap.mem_ker.mpr (s.orthogonal a ha x)
   exact h hy
 
@@ -155,7 +154,7 @@ def Coordinates.restrictEquivalence {p q : PresentationShape} {d e : ℕ}
     (h : t.exceptional.map (Prod.map rename L) = s.exceptional) :
     { g : (Fin e → ℤ) ≃ₗ[ℤ] (Fin d → ℤ) // ∀ x, s.embedding (g x) = L (t.embedding x) } := by
   apply s.restrictEquivalenceOfSpan t L isometry
-  rw [Coordinates.exceptionalSpan, Coordinates.exceptionalSpan, Submodule.map_span, ← h, List.map_map]
+  rw [t.exceptionalSpan_def, s.exceptionalSpan_def, Submodule.map_span, ← h, List.map_map]
   congr 1
   ext y
   simp only [Set.mem_image, Set.mem_ofPred_eq, List.mem_map]

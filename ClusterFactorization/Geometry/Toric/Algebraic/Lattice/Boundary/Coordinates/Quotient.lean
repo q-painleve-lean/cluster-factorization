@@ -138,27 +138,43 @@ theorem Coordinates.boundary_projection_inserted {p : PresentationShape} {d : �
   · exact (Nat.not_lt_of_ge inserted (coordinates_boundary_id_lt checked entry)).elim
 
 /-- The integer span of the ordered boundary on the contracted lattice. -/
-@[expose] def Coordinates.boundarySpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+def Coordinates.boundarySpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
     Submodule ℤ (Fin d → ℤ) :=
   Submodule.span ℤ (Set.range s.boundaryAt)
+
+theorem Coordinates.boundarySpan_def {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.boundarySpan = Submodule.span ℤ (Set.range s.boundaryAt) := by
+  unfold Coordinates.boundarySpan
+  rfl
+
+theorem Coordinates.boundarySpan_le_iff {p : PresentationShape} {d : ℕ} (s : Coordinates p d)
+    (S : Submodule ℤ (Fin d → ℤ)) : s.boundarySpan ≤ S ↔ ∀ i, s.boundaryAt i ∈ S := by
+  rw [s.boundarySpan_def, Submodule.span_le, Set.range_subset_iff]
+  rfl
+
+theorem Coordinates.boundaryAt_mem_boundarySpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d)
+    (i : Fin p.n) : s.boundaryAt i ∈ s.boundarySpan :=
+  (s.boundarySpan_le_iff s.boundarySpan).mp le_rfl i
 
 /-- Projection maps the full strict boundary span onto the retained boundary span. -/
 theorem Coordinates.boundarySpan_map_projection {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
     (checked : coordinates p = .ok ⟨d, s⟩) :
     p.boundarySpan.map s.projection = s.boundarySpan := by
-  rw [p.boundarySpan_eq, Submodule.map_span, ← Set.range_comp, Coordinates.boundarySpan]
-  apply le_antisymm <;> apply Submodule.span_le.mpr
-  · rintro _ ⟨u, rfl⟩
+  rw [p.boundarySpan_eq, Submodule.map_span, ← Set.range_comp]
+  apply le_antisymm
+  · apply Submodule.span_le.mpr
+    rintro _ ⟨u, rfl⟩
     let j := p.rayOfVertex.symm u
     have ray : p.rayOfVertex j = u := p.rayOfVertex.apply_symm_apply u
     change s.projection (p.boundaryClass u) ∈ _
     rw [← ray]
     by_cases minimal : p.cycle.vertices[j].id < p.n
     · rw [Coordinates.boundary_projection checked j ⟨_, minimal⟩ rfl]
-      exact Submodule.subset_span (Set.mem_range_self _)
+      exact s.boundaryAt_mem_boundarySpan _
     · rw [Coordinates.boundary_projection_inserted checked j (Nat.le_of_not_gt minimal)]
       exact Submodule.zero_mem _
-  · rintro _ ⟨i, rfl⟩
+  · apply (s.boundarySpan_le_iff _).mpr
+    intro i
     have mem : (i.val, s.boundaryAt i) ∈ s.boundary := by
       rw [coordinates_boundary_eq checked]
       exact List.mem_map_of_mem (List.mem_finRange i)

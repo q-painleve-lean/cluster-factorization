@@ -280,16 +280,9 @@ theorem sectionCoeff_eq (marking : input.HasIdentityMarking) :
     (hirzebruchPathCoefficients _ 0 (planePivotFrame axis) out.sourcePath (s.goalClass marking out.targetPath)).sectionCoeff =
       (hirzebruchPathCoefficients _ 0 (planePivotFrame axis) out.pivot.sourcePath.val
         (out.pivot.certificate.equivalence.symm (out.prepared.synchronized.goalClass marking out.prepared.targetPath))).sectionCoeff := by
-  have transport {p q : PresentationShape} (same : p = q)
-      (path : Fan.StarPath (planePivotBase axis) q.fan) (x : p.LatticeCoordinates) :
-      (hirzebruchPathCoefficients p 0 (planePivotFrame axis)
-        (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x).sectionCoeff =
-      (hirzebruchPathCoefficients q 0 (planePivotFrame axis) path (same ▸ x)).sectionCoeff := by
-    subst q
-    rfl
   have goal := out.prepared.synchronized.goalClass_mutateSource marking out.pivot.mutation_eq out.prepared.targetPath
-  have eq := transport out.source_shape out.pivot.sourcePath.val
-    (out.synchronized.goalClass marking out.targetPath)
+  have eq := congrArg Prod.fst (hirzebruchPathCoefficients_toEndpoint out.source_shape
+    (planePivotFrame axis) out.pivot.sourcePath.val (out.synchronized.goalClass marking out.targetPath))
   exact eq.trans (congrArg (fun x =>
     (hirzebruchPathCoefficients _ 0 (planePivotFrame axis) out.pivot.sourcePath.val x).sectionCoeff) goal)
 

@@ -44,7 +44,7 @@ theorem RankTenBoundaryCoordinates.boundaryAt_eq (c : RankTenBoundaryCoordinates
     c.contracted.boundaryAt i = c.boundary i := rfl
 
 theorem RankTenBoundaryCoordinates.boundarySpan_eq (c : RankTenBoundaryCoordinates) :
-    c.contracted.boundarySpan = Submodule.span ℤ (Set.range c.boundary) := rfl
+    c.contracted.boundarySpan = Submodule.span ℤ (Set.range c.boundary) := c.contracted.boundarySpan_def
 
 /-- Errors encountered when computing and checking the standard minimal coordinates. -/
 inductive RankTenCoordinateError

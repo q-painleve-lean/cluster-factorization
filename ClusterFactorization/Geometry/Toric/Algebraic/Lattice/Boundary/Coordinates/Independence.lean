@@ -67,21 +67,8 @@ theorem Coordinates.boundaryAt_linearIndependent {p : PresentationShape} {d : �
     (PresentationShape.boundaryClass_linearIndependent rankTwo).comp _ p.rayOfVertex.injective
   have disjoint : Disjoint retained inserted :=
     Set.disjoint_left.mpr fun _ less ge => (Nat.not_lt_of_ge ge) less
-  have spanEq : p.insertedBoundarySpan = Submodule.span ℤ (f '' inserted) := by
-    unfold PresentationShape.insertedBoundarySpan
-    congr 1
-    ext x
-    constructor
-    · rintro hx
-      obtain ⟨entry, hentry, rfl⟩ := List.mem_map.mp hx
-      obtain ⟨mem, marked⟩ := List.mem_filter.mp hentry
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp mem
-      refine ⟨j, ?_, rfl⟩
-      change p.n ≤ p.cycle.vertices[j].id
-      simpa only [decide_eq_true_eq] using marked
-    · rintro ⟨j, hj, rfl⟩
-      exact List.mem_map.mpr ⟨(p.cycle.vertices[j].id, f j),
-        List.mem_filter.mpr ⟨List.mem_map_of_mem (List.mem_finRange j), by simpa [inserted] using hj⟩, rfl⟩
+  have spanEq : p.insertedBoundarySpan = Submodule.span ℤ (f '' inserted) :=
+    p.insertedBoundarySpan_eq_span_image
   have projected : LinearIndependent ℤ (s.projection ∘ f ∘ (Subtype.val : retained → V)) := by
     apply (independent.comp (Subtype.val : retained → V) Subtype.val_injective).map
     rw [s.ker_projection, Coordinates.exceptionalSpan_eq checked, spanEq, Set.range_comp, Subtype.range_val]

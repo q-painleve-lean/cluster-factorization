@@ -10,6 +10,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Frame
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Admissibility
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Rotation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Reflection
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Relabel
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalTransport
 import Mathlib.Logic.Equiv.Fintype
@@ -30,99 +31,6 @@ inductive EquivalenceError
   | badFan (error : Fan.InputError)
   | invalidStructure (error : StructuralInput.Error)
   deriving DecidableEq, Repr
-
-/-- Renumber the labels without changing the fan and marked boundary. -/
-@[expose] def relabelShape (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) : PresentationShape :=
-  { p with labels := Array.ofFn (fun i => p.labels[σ i]) }
-
-@[expose] def relabelIndices (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
-    Fin (p.relabelShape σ).labels.size ≃ Fin p.labels.size :=
-  (finCongr (Array.size_ofFn (f := fun i => p.labels[σ i]))).trans σ
-
-theorem relabelIndices_apply (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (i : Fin (p.relabelShape σ).labels.size) :
-    p.relabelIndices σ i = σ (finCongr Array.size_ofFn i) := rfl
-
-/-- Relabeling fixes the toric basis directions and permutes the exceptional ones. -/
-def relabelBasis (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :=
-  (Equiv.refl p.fan.RemainingRay).sumCongr (p.relabelIndices σ)
-
-/-- The induced auxiliary pullback permutes the exceptional coordinates. -/
-def relabelPullback (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
-    p.fan.Coordinates (p.relabelShape σ).labels.size ≃ₗ[ℤ] p.LatticeCoordinates :=
-  LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (p.relabelBasis σ)
-
-/-- A relabeled coordinate is read at the inverse image of the specified basis index. -/
-theorem relabelPullback_apply (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (x : p.fan.Coordinates (p.relabelShape σ).labels.size) (j : p.fan.RemainingRay ⊕ Fin p.labels.size) :
-    p.relabelPullback σ x j = x ((p.relabelBasis σ).symm j) := by rfl
-
-theorem relabel_label (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (i : Fin (p.relabelShape σ).labels.size) : (p.relabelShape σ).labels[i] = p.labels[p.relabelIndices σ i] :=
-  Array.getElem_ofFn i.isLt
-
-private theorem relabelPullback_single (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (i : p.fan.RemainingRay ⊕ Fin (p.relabelShape σ).labels.size) :
-    p.relabelPullback σ (Pi.single i 1) = Pi.single (p.relabelBasis σ i) 1 := by
-  funext j
-  simp only [relabelPullback_apply, Pi.single_apply, (p.relabelBasis σ).symm_apply_eq]
-
-theorem relabelPullback_toric (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (u : Fin p.fan.rays.size) : p.relabelPullback σ (p.fan.toricBoundary (p.relabelShape σ).labels.size u) =
-      p.fan.toricBoundary p.labels.size u := by
-  funext j
-  rw [relabelPullback_apply]
-  cases j with
-  | inl j =>
-    have index : (p.relabelBasis σ).symm (.inl j) = .inl j := rfl
-    rw [index]
-    exact p.fan.toricBoundary_rayCoordinate _ _ u j
-  | inr j =>
-    have index : (p.relabelBasis σ).symm (.inr j) = .inr ((p.relabelIndices σ).symm j) := rfl
-    rw [index]
-    simp [Fan.toricBoundary_eq_reduce, Fan.reduce_label_apply]
-
-theorem relabelPullback_exceptional (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (i : Fin (p.relabelShape σ).labels.size) :
-    p.relabelPullback σ ((p.relabelShape σ).exceptional i) = p.exceptional (p.relabelIndices σ i) :=
-  p.relabelPullback_single σ (.inr i)
-
-private theorem relabelPullback_pairing (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (x y : (p.relabelShape σ).LatticeCoordinates) :
-    (p.fan.gram p.labels.size).toBilin' (p.relabelPullback σ x) (p.relabelPullback σ y) =
-      (p.fan.gram (p.relabelShape σ).labels.size).toBilin' x y := by
-  let A : p.fan.Coordinates (p.relabelShape σ).labels.size ≃ₗ[ℤ] p.LatticeCoordinates := p.relabelPullback σ
-  have commutes : ((p.fan.gram p.labels.size).toBilin').comp A.toLinearMap A.toLinearMap =
-      (p.fan.gram (p.relabelShape σ).labels.size).toBilin' := by
-    apply LinearMap.BilinForm.ext_basis (Pi.basisFun ℤ (p.fan.RemainingRay ⊕ Fin (p.relabelShape σ).labels.size))
-    intro i j
-    simp only [Pi.basisFun_apply, LinearMap.BilinForm.comp_apply, LinearEquiv.coe_toLinearMap, A]
-    rw [relabelPullback_single, relabelPullback_single, Matrix.toBilin'_single, Matrix.toBilin'_single]
-    exact p.fan.gram_labelEquiv (p.relabelIndices σ) i j
-  exact congrArg (fun B : LinearMap.BilinForm ℤ ((p.relabelShape σ).LatticeCoordinates) => B x y) commutes
-
-private theorem relabelPullback_boundary (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (u : Fin p.fan.rays.size) : p.relabelPullback σ ((p.relabelShape σ).boundaryClass u) = p.boundaryClass u := by
-  let q := p.relabelShape σ
-  have formula : (q.boundaryClass u : p.fan.Coordinates q.labels.size) =
-      p.fan.toricBoundary q.labels.size u - ∑ i with q.labels[i] = u,
-        (Pi.single (.inr i) (1 : ℤ) : p.fan.Coordinates q.labels.size) := by
-    unfold boundaryClass exceptional
-    rfl
-  rw [formula, map_sub, map_sum, relabelPullback_toric, boundaryClass]
-  congr 1
-  apply Finset.sum_equiv (p.relabelIndices σ)
-  · intro i
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    exact Iff.of_eq (congrArg (fun j => j = u) (p.relabel_label σ i))
-  · intro i _
-    exact p.relabelPullback_exceptional σ i
-
-theorem relabel_rayOfVertex (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (i : Fin p.cycle.vertices.length) : (p.relabelShape σ).rayOfVertex i = p.rayOfVertex i := by
-  apply Fin.ext
-  have h := (p.relabelShape σ).rayOfVertex_val (show Fin (p.relabelShape σ).cycle.vertices.length from i)
-  exact h.trans (p.rayOfVertex_val i).symm
 
 private def decodeLabelPermutation (p : PresentationShape) (permutation : Array ℕ) :
     Except EquivalenceError (Equiv.Perm (Fin p.labels.size)) := do

@@ -85,27 +85,21 @@ private theorem HistoryOrder.inserted_iff {p : PresentationShape} (order : Histo
 
 private theorem HistoryOrder.insertedBoundarySpan {p : PresentationShape} (order : HistoryOrder p) :
     order.shape.insertedBoundarySpan = p.insertedBoundarySpan := by
-  unfold PresentationShape.insertedBoundarySpan
-  congr 1
-  ext x
-  simp only [Set.mem_ofPred_eq, List.mem_map, List.mem_filter, PresentationShape.markedBoundaryClasses,
-    decide_eq_true_eq, List.mem_finRange, true_and]
-  constructor
-  · rintro ⟨v, ⟨⟨j, rfl⟩, inserted⟩, rfl⟩
-    refine ⟨_, ⟨⟨finCongr order.length_eq j, rfl⟩, (order.inserted_iff j).mp inserted⟩, ?_⟩
-    change p.boundaryClass (p.rayOfVertex (finCongr order.length_eq j)) =
-      order.shape.boundaryClass (order.shape.rayOfVertex j)
+  apply le_antisymm
+  · apply (order.shape.insertedBoundarySpan_le_iff _).mpr
+    intro j inserted
+    have mem := (p.insertedBoundarySpan_le_iff _).mp le_rfl _ ((order.inserted_iff j).mp inserted)
     rw [order.rayOfVertex]
-    rfl
-  · rintro ⟨v, ⟨⟨j, rfl⟩, inserted⟩, rfl⟩
+    exact mem
+  · apply (p.insertedBoundarySpan_le_iff _).mpr
+    intro j inserted
     let i := (finCongr order.length_eq).symm j
     have back : finCongr order.length_eq i = j := (finCongr order.length_eq).apply_symm_apply j
-    refine ⟨_, ⟨⟨i, rfl⟩, (order.inserted_iff i).mpr ?_⟩, ?_⟩
-    · show p.n ≤ p.cycle.vertices[finCongr order.length_eq i].id
-      exact (congrArg (fun k : Fin p.cycle.vertices.length => p.cycle.vertices[k].id) back).symm ▸ inserted
-    · change order.shape.boundaryClass (order.shape.rayOfVertex i) = p.boundaryClass (p.rayOfVertex j)
-      rw [order.rayOfVertex, back]
-      rfl
+    have sameId := congrArg (fun k : Fin p.cycle.vertices.length => p.cycle.vertices[k].id) back
+    have isInserted : p.n ≤ order.cycle.vertices[i].id := (order.inserted_iff i).mpr (sameId.symm ▸ inserted)
+    have mem := (order.shape.insertedBoundarySpan_le_iff _).mp le_rfl i isInserted
+    rw [order.rayOfVertex, back] at mem
+    exact mem
 
 /-- Reordering insertions permutes the rays that are contracted. -/
 theorem HistoryOrder.contractionRays_perm {p : PresentationShape} (order : HistoryOrder p) :

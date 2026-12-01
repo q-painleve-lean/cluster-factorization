@@ -49,13 +49,7 @@ theorem normalizePlane_degree {input : StructuralInput} (sync : AlignedSynchroni
   have goal_eq := sync.goalClass_inSourceFrame marking r.frame target
   change (source_eq ▸ H : (p.inFrame r.frame).LatticeCoordinates) =
     (p.inFramePullback r.frame).symm (sync.goalClass marking target) at goal_eq
-  have transport_degree {a b : PresentationShape} (same : a = b) (path : Fan.StarPath planeFan b.fan)
-      (x : a.LatticeCoordinates) :
-      planeDegree a (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x =
-        planeDegree b path (same ▸ x) := by
-    subst b
-    rfl
-  have d := transport_degree source_eq r.path H
+  have d := planeDegree_toEndpoint source_eq r.path H
   rw [goal_eq] at d
   exact d.trans (PlaneRefinement.degree_inFrame p r (sync.goalClass marking target))
 
