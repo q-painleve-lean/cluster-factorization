@@ -529,4 +529,29 @@ theorem hirzebruchPathCoefficients_bounds (p : PresentationShape) (k : ℕ)
   simp only [mul_zero, zero_mul, sub_zero, add_zero] at hsq
   omega
 
+/-- The two families of ruled coefficients give the intrinsic center multiplicities. -/
+theorem hirzebruchPathCoefficients_centers (p : PresentationShape) {k : ℕ} {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan k) base) (path : Fan.StarPath base p.fan)
+    (x : p.LatticeCoordinates) :
+    let y := hirzebruchPathCoefficients p k frame path x
+    Sum.elim y.cornerMultiplicity y.labelMultiplicity = centerMultiplicity p path x := by
+  funext c
+  cases c with
+  | inl i =>
+    simpa only [Sum.elim_inl, centerMultiplicity_corner] using
+      hirzebruchPathCoefficients_corner p k frame path x i
+  | inr i =>
+    simpa only [Sum.elim_inr, centerMultiplicity_label] using
+      hirzebruchPathCoefficients_label p k frame path x i
+
+/-- Transport degrees and total multiplicity along a presentation equality. -/
+theorem hirzebruchPathCoefficients_toEndpoint {a b : PresentationShape} (same : a = b)
+    {k : ℕ} {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
+    (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) :
+    let u := hirzebruchPathCoefficients a k frame (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x
+    let v := hirzebruchPathCoefficients b k frame path (same ▸ x)
+    (u.sectionCoeff, u.fiberCoeff, u.totalMultiplicity) = (v.sectionCoeff, v.fiberCoeff, v.totalMultiplicity) := by
+  subst b
+  rfl
+
 end ClusterFactorization.Descent

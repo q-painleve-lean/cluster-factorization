@@ -66,16 +66,26 @@ def gcdPairEquiv (a b : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
     gcdPairEquiv 0 0 = LinearEquiv.refl ℤ (ℤ × ℤ) := by
   simp [gcdPairEquiv]
 
+/-- The first coordinate evaluates the primitive row, and the second uses the Bézout coefficients. -/
+theorem gcdPairEquiv_apply_of_ne_zero (a b : ℤ) (x : ℤ × ℤ) (h : ¬ (a = 0 ∧ b = 0)) :
+    a.gcdPairEquiv b x =
+      (a / (a.gcd b : ℤ) * x.1 + b / (a.gcd b : ℤ) * x.2, -a.gcdB b * x.1 + a.gcdA b * x.2) := by
+  rw [gcdPairEquiv, dite_eq_right h]
+  rfl
+
+/-- The inverse reconstructs the original coordinates from the primitive row and Bézout coordinates. -/
+theorem gcdPairEquiv_symm_apply_of_ne_zero (a b : ℤ) (x : ℤ × ℤ) (h : ¬ (a = 0 ∧ b = 0)) :
+    (a.gcdPairEquiv b).symm x =
+      (a.gcdA b * x.1 - b / (a.gcd b : ℤ) * x.2, a.gcdB b * x.1 + a / (a.gcd b : ℤ) * x.2) := by
+  rw [gcdPairEquiv, dite_eq_right h]
+  rfl
+
 /-- Multiplying the new first coordinate by the gcd recovers the original row evaluation. -/
 theorem gcd_mul_gcdPairEquiv_fst (a b : ℤ) (x : ℤ × ℤ) :
     (a.gcd b : ℤ) * (a.gcdPairEquiv b x).1 = a * x.1 + b * x.2 := by
-  unfold gcdPairEquiv
-  split
-  · rename_i h
-    simp [h.1, h.2]
-  · -- The nonzero gcd branch uses the two coefficients divided by that gcd.
-    change (a.gcd b : ℤ) * (a / (a.gcd b : ℤ) * x.1 + b / (a.gcd b : ℤ) * x.2) = _
-    rw [mul_add, ← mul_assoc, ← mul_assoc, mul_comm (a.gcd b : ℤ),
+  by_cases h : a = 0 ∧ b = 0
+  · simp [h.1, h.2]
+  · rw [gcdPairEquiv_apply_of_ne_zero a b x h, mul_add, ← mul_assoc, ← mul_assoc, mul_comm (a.gcd b : ℤ),
       Int.ediv_mul_cancel (Int.gcd_dvd_left a b), mul_comm (a.gcd b : ℤ),
       Int.ediv_mul_cancel (Int.gcd_dvd_right a b)]
 

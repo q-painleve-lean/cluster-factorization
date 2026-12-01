@@ -84,23 +84,6 @@ theorem OnBaseRay.label_proper {p : PresentationShape} {base : Fan} {path : Fan.
   intro j hj
   exact path.cornerPosition_ne_rayPosition j u (hj.symm.trans ((onBaseRay_inr p path u i).mp h))
 
-/-- Pair with either kind of total-transform exceptional class. -/
-def centerMultiplicity (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
-    (x : p.LatticeCoordinates) (c : Fin path.edges.length ⊕ Fin p.labels.size) : ℤ :=
-  (p.fan.gram p.labels.size).toBilin' x (p.centerClass path c)
-
-@[simp] theorem centerMultiplicity_corner (p : PresentationShape) {f : Fan}
-    (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (i : Fin path.edges.length) :
-    centerMultiplicity p path x (.inl i) =
-      (p.fan.gram p.labels.size).toBilin' x (path.cornerExceptional p.labels.size i) := by
-  rw [centerMultiplicity, PresentationShape.centerClass_inl]
-
-@[simp] theorem centerMultiplicity_label (p : PresentationShape) {f : Fan}
-    (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (i : Fin p.labels.size) :
-    centerMultiplicity p path x (.inr i) =
-      (p.fan.gram p.labels.size).toBilin' x (p.exceptional i) := by
-  rw [centerMultiplicity, PresentationShape.centerClass_inr]
-
 /-- Retain one copy of the multiplicity of each center on the given ray. -/
 @[expose] def centerMultiplicitiesOnRay (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
     (x : p.LatticeCoordinates) (u : Fin f.rays.size) : Multiset ℤ :=
@@ -131,6 +114,38 @@ theorem centerMultiplicitiesOnRay_eq_zero_iff (p : PresentationShape) {f : Fan}
     rw [h]
     rfl
 
+/-- Transport the multiplicity multiset on a base ray along a presentation equality. -/
+theorem centerMultiplicitiesOnRay_toEndpoint {a b : PresentationShape} (same : a = b)
+    {base : Fan} (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) (u : Fin base.rays.size) :
+    centerMultiplicitiesOnRay a (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x u =
+      centerMultiplicitiesOnRay b path (same ▸ x) u := by
+  subst b
+  rfl
+
+/-- Transport a path's center indices to its endpoint presentation `a`. -/
+def centerIndexToEndpoint {a b : PresentationShape} (same : a = b)
+    {base : Fan} (path : Fan.StarPath base b.fan) :
+    let actual := (path.toEndpoint (congrArg PresentationShape.fan same).symm).val
+    (Fin path.edges.length ⊕ Fin b.labels.size) ≃ (Fin actual.edges.length ⊕ Fin a.labels.size) :=
+  (finCongr (congrArg List.length (path.toEndpoint (congrArg PresentationShape.fan same).symm).property).symm).sumCongr
+    (finCongr (congrArg (fun p : PresentationShape => p.labels.size) same).symm)
+
+/-- The transported center has the same proximity, incidence, and multiplicity. -/
+theorem centerData_toEndpoint {a b : PresentationShape} (same : a = b)
+    {base : Fan} (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) (u : Fin base.rays.size)
+    (c : Fin path.edges.length ⊕ Fin b.labels.size) :
+    let actual := (path.toEndpoint (congrArg PresentationShape.fan same).symm).val
+    let d := centerIndexToEndpoint same path c
+    (IsProperCenter a actual d ↔ IsProperCenter b path c) ∧
+      (OnBaseRay a actual u d ↔ OnBaseRay b path u c) ∧
+      centerMultiplicity a actual x d = centerMultiplicity b path (same ▸ x) c := by
+  subst b
+  have index : centerIndexToEndpoint (rfl : a = a) path c = c := by
+    cases c <;> rfl
+  dsimp only
+  rw [index]
+  exact ⟨Iff.rfl, Iff.rfl, rfl⟩
+
 /-- Reframing a presentation leaves corner indices fixed and transports the label indices. -/
 @[expose] def inFrameCenterIndex (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
     (path : Fan.StarPath base f) :
@@ -145,13 +160,17 @@ theorem centerMultiplicitiesOnRay_eq_zero_iff (p : PresentationShape) {f : Fan}
     (e : Fan.FrameChange f p.fan) (path : Fan.StarPath base f) (j : Fin (p.inFrame e).labels.size) :
     inFrameCenterIndex p e path (.inr j) = .inr (finCongr (p.inFrame_labelCount e) j) := (rfl)
 
+/-- A center in the original frame lies over the indicated ray of the base fan. -/
+@[expose] def OnFramedBaseRay (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (u : Fin base.rays.size) : Fin path.edges.length ⊕ Fin p.labels.size → Prop :=
+  Sum.elim (fun i => path.rayIncidence u i ≠ 0) (fun j => p.labels[j] = e.rays (path.rayPosition u))
+
 /-- In a framed path incidence of a label is tested at the image of the strict ray. -/
 theorem onBaseRay_inFrame (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
     (path : Fan.StarPath base f) (u : Fin base.rays.size)
     (c : Fin path.edges.length ⊕ Fin (p.inFrame e).labels.size) :
     OnBaseRay (p.inFrame e) path u c ↔
-      Sum.elim (fun i => path.rayIncidence u i ≠ 0) (fun j => p.labels[j] = e.rays (path.rayPosition u))
-        (inFrameCenterIndex p e path c) := by
+      OnFramedBaseRay p e path u (inFrameCenterIndex p e path c) := by
   cases c with
   | inl i =>
     exact (onBaseRay_inl (p.inFrame e) path u i).trans (by
@@ -159,18 +178,23 @@ theorem onBaseRay_inFrame (p : PresentationShape) {f base : Fan} (e : Fan.FrameC
       rfl)
   | inr j =>
     refine (onBaseRay_inr (p.inFrame e) path u j).trans ?_
-    simp only [inFrameCenterIndex_label, Sum.elim_inr]
+    simp only [OnFramedBaseRay, inFrameCenterIndex_label, Sum.elim_inr]
     rw [← p.inFrame_label e j]
     exact e.rays.injective.eq_iff.symm
+
+/-- Pair the class with the framed corner or label class in the original presentation. -/
+@[expose] def framedCenterMultiplicity (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (x : p.LatticeCoordinates) : Fin path.edges.length ⊕ Fin p.labels.size → ℤ :=
+  let pair := (p.fan.gram p.labels.size).toBilin' x
+  Sum.elim (fun i => pair (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
+    (fun j => pair (p.exceptional j))
 
 /-- Multiplicity in the normalized presentation is the pairing after applying the frame map. -/
 theorem centerMultiplicity_inFrame (p : PresentationShape) {f base : Fan}
     (e : Fan.FrameChange f p.fan) (path : Fan.StarPath base f) (x : p.LatticeCoordinates)
     (c : Fin path.edges.length ⊕ Fin (p.inFrame e).labels.size) :
-    let B := (p.fan.gram p.labels.size).toBilin' x
     centerMultiplicity (p.inFrame e) path ((p.inFramePullback e).symm x) c =
-      Sum.elim (fun i => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
-        (fun j => B (Pi.single (.inr j) 1)) (inFrameCenterIndex p e path c) := by
+      framedCenterMultiplicity p e path x (inFrameCenterIndex p e path c) := by
   let q := p.inFrame e
   let normalizedPath : Fan.StarPath base q.fan := path
   let A := p.inFramePullback e
@@ -199,7 +223,7 @@ theorem centerMultiplicity_inFrame_corner (p : PresentationShape) {f base : Fan}
     centerMultiplicity (p.inFrame e) path ((p.inFramePullback e).symm x) (.inl i) =
       (p.fan.gram p.labels.size).toBilin' x (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)) := by
   have eq := centerMultiplicity_inFrame p e path x (.inl i)
-  simp only [inFrameCenterIndex_corner, Sum.elim_inl] at eq
+  simp only [framedCenterMultiplicity, inFrameCenterIndex_corner, Sum.elim_inl] at eq
   exact eq
 
 /-- A label in the new frame is read via the label index in the old frame. -/
@@ -209,8 +233,37 @@ theorem centerMultiplicity_inFrame_label (p : PresentationShape) {f base : Fan}
     centerMultiplicity (p.inFrame e) path ((p.inFramePullback e).symm x) (.inr j) =
       (p.fan.gram p.labels.size).toBilin' x (p.exceptional (finCongr (p.inFrame_labelCount e) j)) := by
   have eq := centerMultiplicity_inFrame p e path x (.inr j)
-  simp only [inFrameCenterIndex_label, Sum.elim_inr] at eq
+  simp only [framedCenterMultiplicity, inFrameCenterIndex_label, Sum.elim_inr] at eq
   exact eq
+
+open Classical in
+/-- Read the incident center multiplicities on any base ray in the original frame. -/
+theorem centerMultiplicitiesOnRay_inFrame (p : PresentationShape) {f base : Fan}
+    (e : Fan.FrameChange f p.fan) (path : Fan.StarPath base f) (x : p.LatticeCoordinates)
+    (u : Fin base.rays.size) :
+    centerMultiplicitiesOnRay (p.inFrame e) path ((p.inFramePullback e).symm x) u =
+      (Finset.univ.filter (OnFramedBaseRay p e path u)).val.map (framedCenterMultiplicity p e path x) := by
+  -- Use the path at the normalized endpoint for both the index type and the incidence test.
+  let q := p.inFrame e
+  let normalizedPath : Fan.StarPath base q.fan := path
+  let indices : (Fin normalizedPath.edges.length ⊕ Fin q.labels.size) ≃
+      (Fin path.edges.length ⊕ Fin p.labels.size) := inFrameCenterIndex p e path
+  let incident := OnBaseRay q normalizedPath u
+  let centers := Finset.univ.filter incident
+  have mapped : centers.map indices.toEmbedding = Finset.univ.filter (OnFramedBaseRay p e path u) := by
+    dsimp only [centers]
+    rw [Finset.map_filter, Finset.map_univ_equiv]
+    apply Finset.filter_congr
+    intro c _
+    obtain ⟨c, rfl⟩ := indices.surjective c
+    rw [Function.comp_apply, Equiv.symm_apply_apply]
+    exact onBaseRay_inFrame p e path u c
+  have values : centerMultiplicitiesOnRay (p.inFrame e) path ((p.inFramePullback e).symm x) u =
+      centers.val.map (centerMultiplicity q normalizedPath ((p.inFramePullback e).symm x)) := rfl
+  rw [values, ← mapped, Finset.map_val indices.toEmbedding centers, Multiset.map_map]
+  apply Multiset.map_congr rfl
+  intro c _
+  exact centerMultiplicity_inFrame p e path x c
 
 /-- The strict base ray leaves zero or one unit after subtracting the incident multiplicities. -/
 theorem onBaseRay_multiplicity_bounds (p : PresentationShape)

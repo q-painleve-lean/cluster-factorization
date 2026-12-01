@@ -249,12 +249,8 @@ private theorem HistoryOrder.structuralStep (source : ValidatedPresentation) (or
   unfold reorderHistoryStructural decodeHistoryOrder
   dsimp only
   rw [order.history.validate_edgeIndices]
-  simp only [Except.mapError, bind, Except.bind, dite_eq_left order.leaves, pure, Except.pure]
-  change ((StructuralInput.validateAuxiliaryMove source order.shape rfl marking LinearMap.id).mapError
-    HistoryOrderError.invalidStructure).bind _ = _
-  rw [show (LinearMap.id : source.shape.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates) =
-    (LinearEquiv.refl ℤ _).toLinearMap from rfl, seen]
-  rfl
+  simp only [LinearEquiv.refl_toLinearMap, marking] at seen
+  simp only [seen, Except.mapError, bind, Except.bind, dite_eq_left order.leaves, pure, Except.pure]
 
 private theorem transportHistoryRecord {n m : ℕ} (size : n = m)
     (h : Σ c : Cycle n, History n c) :

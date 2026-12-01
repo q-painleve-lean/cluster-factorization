@@ -15,21 +15,6 @@ public section
 
 namespace ClusterFactorization.Descent
 
-/-- The two families of ruled coefficients give the intrinsic center multiplicities. -/
-theorem hirzebruchPathCoefficients_centers (p : PresentationShape) {k : ℕ} {base : Fan}
-    (frame : Fan.FrameChange (hirzebruchFan k) base) (path : Fan.StarPath base p.fan)
-    (x : p.LatticeCoordinates) :
-    let y := hirzebruchPathCoefficients p k frame path x
-    Sum.elim y.cornerMultiplicity y.labelMultiplicity = centerMultiplicity p path x := by
-  funext c
-  cases c with
-  | inl i =>
-    simpa only [Sum.elim_inl, centerMultiplicity_corner] using
-      hirzebruchPathCoefficients_corner p k frame path x i
-  | inr i =>
-    simpa only [Sum.elim_inr, centerMultiplicity_label] using
-      hirzebruchPathCoefficients_label p k frame path x i
-
 /-- If no center exceeds half the section coefficient, only the two ruled exits are possible. -/
 theorem hirzebruchPathCoefficients_no_high (p : PresentationShape) {k : ℕ} {base : Fan}
     (frame : Fan.FrameChange (hirzebruchFan k) base) (path : Fan.StarPath base p.fan)

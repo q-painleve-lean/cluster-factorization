@@ -701,3 +701,24 @@ theorem pairing_boundary_at_base_ray (p : PresentationShape) {f : Fan} (path : F
   exact congrArg (· - _) ht
 
 end ClusterFactorization.PresentationShape
+
+namespace ClusterFactorization
+
+/-- Pair with either kind of total-transform exceptional class. -/
+def centerMultiplicity (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
+    (x : p.LatticeCoordinates) (c : Fin path.edges.length ⊕ Fin p.labels.size) : ℤ :=
+  (p.fan.gram p.labels.size).toBilin' x (p.centerClass path c)
+
+@[simp] theorem centerMultiplicity_corner (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (i : Fin path.edges.length) :
+    centerMultiplicity p path x (.inl i) =
+      (p.fan.gram p.labels.size).toBilin' x (path.cornerExceptional p.labels.size i) := by
+  rw [centerMultiplicity, PresentationShape.centerClass_inl]
+
+@[simp] theorem centerMultiplicity_label (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (i : Fin p.labels.size) :
+    centerMultiplicity p path x (.inr i) =
+      (p.fan.gram p.labels.size).toBilin' x (p.exceptional i) := by
+  rw [centerMultiplicity, PresentationShape.centerClass_inr]
+
+end ClusterFactorization

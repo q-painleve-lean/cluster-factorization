@@ -74,83 +74,6 @@ theorem coefficients_bounds (marked : input.HasIdentityMarking) (valid : input.A
 
 end RuledPreparation
 
-/-- Compute the total of all center multiplicities on the actual presentation. -/
-def RuledRefinement.totalMultiplicity {k : ℕ} {p : PresentationShape}
-    (next : RuledRefinement k p.fan) (x : p.LatticeCoordinates) : ℤ :=
-  let L := (p.fan.gram p.labels.size).toBilin' x
-  (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
-    (next.view.path.cornerExceptional p.labels.size j))) +
-    ∑ i : Fin p.labels.size, L (p.exceptional i)
-
-theorem RuledRefinement.totalMultiplicity_def {k : ℕ} {p : PresentationShape}
-    (next : RuledRefinement k p.fan) (x : p.LatticeCoordinates) :
-    let L := (p.fan.gram p.labels.size).toBilin' x
-    next.totalMultiplicity x =
-      (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
-        (next.view.path.cornerExceptional p.labels.size j))) +
-        ∑ i : Fin p.labels.size, L (p.exceptional i) := by rfl
-
-/-- The normalized degrees and total multiplicity read the same classes on the original presentation. -/
-theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}
-    (refinement : RuledRefinement k p.fan) (H : p.LatticeCoordinates) :
-    let e := refinement.view.frame
-    let q := p.inFrame e
-    let path := refinement.view.path
-    let y := hirzebruchPathCoefficients q k refinement.marking path ((p.inFramePullback e).symm H)
-    let L := (p.fan.gram p.labels.size).toBilin' H
-    let R (j : Fin (hirzebruchFan k).rays.size) :=
-      L (e.coordinates p.labels.size (path.pullback p.labels.size
-        (refinement.base.toricBoundary p.labels.size (refinement.marking.rays j))))
-    (y.sectionCoeff, y.fiberCoeff, y.totalMultiplicity) =
-      (R (hirzebruchFiberRay k), R (hirzebruchPositiveSectionRay k), refinement.totalMultiplicity H) := by
-  let e := refinement.view.frame
-  let q := p.inFrame e
-  let path : Fan.StarPath refinement.base q.fan := refinement.view.path
-  let A := p.inFramePullback e
-  let H' := A.symm H
-  have pair (j : Fin (hirzebruchFan k).rays.size) :
-      let x (r : ℕ) :=
-        refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
-      (q.fan.gram q.labels.size).toBilin' (A.symm H) (x _) =
-        (p.fan.gram p.labels.size).toBilin' H (e.coordinates p.labels.size (x _)) := by
-    let x (r : ℕ) :=
-      refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
-    have h := (p.inFramePullback_pairing e (A.symm H) (x q.labels.size)).symm
-    change _ = (p.fan.gram p.labels.size).toBilin' (A (A.symm H)) (A (x q.labels.size)) at h
-    rw [A.apply_symm_apply] at h
-    exact h.trans (congrArg ((p.fan.gram p.labels.size).toBilin' H) (p.inFramePullback_family e x))
-  have b := (hirzebruchPathCoefficients_pairings q k refinement.marking refinement.view.path (A.symm H)).1
-  have a := hirzebruchPathCoefficients_positive_pairing q k refinement.marking refinement.view.path (A.symm H)
-  dsimp only
-  apply Prod.ext (b.symm.trans (pair _))
-  apply Prod.ext (a.symm.trans (pair _))
-  let B := (p.fan.gram p.labels.size).toBilin' H
-  let M := Sum.elim (fun i => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
-    (fun j => B (Pi.single (.inr j) 1))
-  let indices := inFrameCenterIndex p e path
-  change (hirzebruchPathCoefficients q k refinement.marking path H').totalMultiplicity = _
-  rw [HirzebruchCoordinates.totalMultiplicity_def]
-  rw [hirzebruchPathCoefficients_centers q refinement.marking path H']
-  have eq (c : Fin path.edges.length ⊕ Fin q.labels.size) :
-      centerMultiplicity q path H' c = M (indices c) :=
-    centerMultiplicity_inFrame p e path H c
-  calc
-    _ = ∑ c, M (indices c) := Finset.sum_congr rfl (fun c _ => eq c)
-    _ = ∑ c, M c := Equiv.sum_comp indices M
-    _ = refinement.totalMultiplicity H := by
-      rw [RuledRefinement.totalMultiplicity_def]
-      exact Fintype.sum_sum_type M
-
-/-- Transport degrees and total multiplicity along a presentation equality. -/
-theorem hirzebruchPathCoefficients_toEndpoint {a b : PresentationShape} (same : a = b)
-    {k : ℕ} {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
-    (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) :
-    let u := hirzebruchPathCoefficients a k frame (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x
-    let v := hirzebruchPathCoefficients b k frame path (same ▸ x)
-    (u.sectionCoeff, u.fiberCoeff, u.totalMultiplicity) = (v.sectionCoeff, v.fiberCoeff, v.totalMultiplicity) := by
-  subst b
-  rfl
-
 /-- Replay the source frame changes of a ruled refinement. -/
 def normalizeRuled {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
     (r : RuledRefinement k sync.source.action.val.target.shape.fan)
@@ -184,61 +107,6 @@ theorem normalizeRuled_coefficients {input : StructuralInput} {k : ℕ} (sync : 
   rw [goal] at between
   exact between.trans (r.coefficients_inFrame (sync.goalClass marking target))
 
-/-- Transport the multiplicity multiset on a base ray along a presentation equality. -/
-theorem centerMultiplicitiesOnRay_toEndpoint {a b : PresentationShape} (same : a = b)
-    {base : Fan} (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) (u : Fin base.rays.size) :
-    centerMultiplicitiesOnRay a (path.toEndpoint (congrArg PresentationShape.fan same).symm).val x u =
-      centerMultiplicitiesOnRay b path (same ▸ x) u := by
-  subst b
-  rfl
-
-open Classical in
-/-- Read the continued section in the actual fan before normalizing its frame. -/
-theorem RuledRefinement.sectionMultiplicities_inFrame {p : PresentationShape} {k : ℕ}
-    (refinement : RuledRefinement k p.fan) (H : p.LatticeCoordinates) :
-    let e := refinement.view.frame
-    let path := refinement.view.path
-    let v := refinement.marking.rays (hirzebruchPositiveSectionRay k)
-    let Q (c : Fin path.edges.length ⊕ Fin p.labels.size) :=
-      Sum.elim (fun j => path.rayIncidence v j ≠ 0)
-        (fun j => p.labels[j] = e.rays (path.rayPosition v)) c
-    let B := (p.fan.gram p.labels.size).toBilin' H
-    let M := Sum.elim (fun j => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size j)))
-      (fun j => B (Pi.single (.inr j) 1))
-    centerMultiplicitiesOnRay (p.inFrame e) path ((p.inFramePullback e).symm H) v =
-      (Finset.univ.filter Q).val.map M := by
-  dsimp only
-  let e := refinement.view.frame
-  let q := p.inFrame e
-  let path : Fan.StarPath refinement.base q.fan := refinement.view.path
-  let v := refinement.marking.rays (hirzebruchPositiveSectionRay k)
-  let A := p.inFramePullback e
-  let B := (p.fan.gram p.labels.size).toBilin' H
-  let labelIndex := finCongr (p.inFrame_labelCount e)
-  let E := (Equiv.refl (Fin path.edges.length)).sumCongr labelIndex
-  let Q (c : Fin path.edges.length ⊕ Fin p.labels.size) :=
-    Sum.elim (fun j => path.rayIncidence v j ≠ 0)
-      (fun j => p.labels[j] = e.rays (path.rayPosition v)) c
-  let M := Sum.elim (fun j => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size j)))
-    (fun j => B (Pi.single (.inr j) 1))
-  let P := OnBaseRay q path v
-  let J := Finset.univ.filter P
-  have mapped : J.map E.toEmbedding = Finset.univ.filter Q := by
-    change (Finset.univ.filter P).map E.toEmbedding = _
-    rw [Finset.map_filter, Finset.map_univ_equiv]
-    apply Finset.filter_congr
-    intro c _
-    obtain ⟨c, rfl⟩ := E.surjective c
-    rw [Function.comp_apply, Equiv.symm_apply_apply]
-    exact onBaseRay_inFrame p e refinement.view.path v c
-  change centerMultiplicitiesOnRay q path (A.symm H) v = (Finset.univ.filter Q).val.map M
-  unfold centerMultiplicitiesOnRay
-  change J.val.map (centerMultiplicity q path (A.symm H)) = _
-  rw [← mapped, Finset.map_val E.toEmbedding J, Multiset.map_map]
-  apply Multiset.map_congr rfl
-  intro c _
-  exact centerMultiplicity_inFrame p e refinement.view.path H c
-
 open Classical in
 theorem normalizeRuled_sectionMultiplicities {input : StructuralInput} {k : ℕ}
     (sync : Boundary.AlignedSynchronization input)
@@ -248,13 +116,9 @@ theorem normalizeRuled_sectionMultiplicities {input : StructuralInput} {k : ℕ}
     let e := refinement.view.frame
     let path := refinement.view.path
     let v := refinement.marking.rays (hirzebruchPositiveSectionRay k)
-    let Q (c : Fin path.edges.length ⊕ Fin p.labels.size) :=
-      Sum.elim (fun j => path.rayIncidence v j ≠ 0)
-        (fun j => p.labels[j] = e.rays (path.rayPosition v)) c
-    let B := (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target)
-    let M := Sum.elim (fun j => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size j)))
-      (fun j => B (Pi.single (.inr j) 1))
-    (normalizeRuled sync refinement target).positiveSectionMultiplicities marking = (Finset.univ.filter Q).val.map M := by
+    (normalizeRuled sync refinement target).positiveSectionMultiplicities marking =
+      (Finset.univ.filter (OnFramedBaseRay p e path v)).val.map
+        (framedCenterMultiplicity p e path (sync.goalClass marking target)) := by
   let out := normalizeRuled sync refinement target
   let shape := sync.inSourceFrame_source_shape refinement.view.frame
   let H := out.synchronized.goalClass marking out.target
@@ -264,31 +128,8 @@ theorem normalizeRuled_sectionMultiplicities {input : StructuralInput} {k : ℕ}
   have same := centerMultiplicitiesOnRay_toEndpoint shape refinement.view.path H
     (refinement.marking.rays (hirzebruchPositiveSectionRay k))
   rw [moved] at same
-  exact same.trans (refinement.sectionMultiplicities_inFrame (sync.goalClass marking target))
-
-/-- Centers keep their indices when a path's endpoint is transported along a presentation equality. -/
-def centerIndexToEndpoint {a b : PresentationShape} (same : a = b)
-    {base : Fan} (path : Fan.StarPath base b.fan) :
-    let actual := (path.toEndpoint (congrArg PresentationShape.fan same).symm).val
-    (Fin actual.edges.length ⊕ Fin a.labels.size) ≃ (Fin path.edges.length ⊕ Fin b.labels.size) :=
-  (finCongr (congrArg List.length (path.toEndpoint (congrArg PresentationShape.fan same).symm).property)).sumCongr
-    (finCongr (congrArg (fun p : PresentationShape => p.labels.size) same))
-
-/-- The transported center has the same proximity, incidence, and multiplicity. -/
-theorem centerData_toEndpoint {a b : PresentationShape} (same : a = b)
-    {base : Fan} (path : Fan.StarPath base b.fan) (x : a.LatticeCoordinates) (u : Fin base.rays.size)
-    (c : Fin path.edges.length ⊕ Fin b.labels.size) :
-    let actual := (path.toEndpoint (congrArg PresentationShape.fan same).symm).val
-    let d := (centerIndexToEndpoint same path).symm c
-    (IsProperCenter a actual d ↔ IsProperCenter b path c) ∧
-      (OnBaseRay a actual u d ↔ OnBaseRay b path u c) ∧
-      centerMultiplicity a actual x d = centerMultiplicity b path (same ▸ x) c := by
-  subst b
-  have index : (centerIndexToEndpoint (rfl : a = a) path).symm c = c := by
-    cases c <;> rfl
-  dsimp only
-  rw [index]
-  exact ⟨Iff.rfl, Iff.rfl, rfl⟩
+  exact same.trans (centerMultiplicitiesOnRay_inFrame _ refinement.view.frame refinement.view.path
+    (sync.goalClass marking target) (refinement.marking.rays (hirzebruchPositiveSectionRay k)))
 
 /-- Identify a center in the reframed basis with the center in the actual replayed presentation. -/
 def normalizeRuled_centerIndex {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
@@ -300,7 +141,7 @@ def normalizeRuled_centerIndex {input : StructuralInput} {k : ℕ} (sync : Bound
       (Fin out.source.edges.length ⊕ Fin out.synchronized.source.action.val.target.shape.labels.size) :=
   let p := sync.source.action.val.target.shape
   (inFrameCenterIndex p r.view.frame r.view.path).symm.trans
-    (centerIndexToEndpoint (sync.inSourceFrame_source_shape r.view.frame) r.view.path).symm
+    (centerIndexToEndpoint (sync.inSourceFrame_source_shape r.view.frame) r.view.path)
 
 /-- Normalization transports the specified proper center with its marked ray and multiplicity. -/
 theorem normalizeRuled_centerData {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
@@ -308,21 +149,16 @@ theorem normalizeRuled_centerData {input : StructuralInput} {k : ℕ} (sync : Bo
     (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) (marking : input.HasIdentityMarking) (u : Fin 4)
     (c : Fin r.view.path.edges.length ⊕ Fin sync.source.action.val.target.shape.labels.size)
     (proper : Sum.elim (fun i => ∀ j, r.view.path.cornerIncidence j i = 0) (fun _ => True) c)
-    (incident : let p := sync.source.action.val.target.shape
-      let ray := r.marking.rays u
-      Sum.elim (fun j => r.view.path.rayIncidence ray j ≠ 0)
-        (fun j => p.labels[j] = r.view.frame.rays (r.view.path.rayPosition ray)) c) :
+    (incident : OnFramedBaseRay _ r.view.frame r.view.path (r.marking.rays u) c) :
     let p := sync.source.action.val.target.shape
     let e := r.view.frame
     let path := r.view.path
     let out := normalizeRuled sync r target
     let d := normalizeRuled_centerIndex sync r target c
     let q := out.synchronized.source.action.val.target.shape
-    let B := (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target)
     IsProperCenter q out.source d ∧ OnBaseRay q out.source (out.frame.rays u) d ∧
       centerMultiplicity q out.source (out.synchronized.goalClass marking out.target) d =
-        Sum.elim (fun i => B (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
-          (fun j => B (p.exceptional j)) c := by
+        framedCenterMultiplicity p e path (sync.goalClass marking target) c := by
   let p := sync.source.action.val.target.shape
   let e := r.view.frame
   let path := r.view.path
@@ -331,11 +167,10 @@ theorem normalizeRuled_centerData {input : StructuralInput} {k : ℕ} (sync : Bo
   let H := out.synchronized.goalClass marking out.target
   let E := inFrameCenterIndex p e path
   let z := E.symm c
-  have origin : E z = c := E.apply_symm_apply c
+  have origin : inFrameCenterIndex p e path z = c := E.apply_symm_apply c
   have hit : OnBaseRay (p.inFrame e) path (r.marking.rays u) z := by
     refine (onBaseRay_inFrame p e path (r.marking.rays u) z).2 ?_
-    change Sum.elim _ _ (E z)
-    rwa [origin]
+    simpa only [origin] using incident
   have good : IsProperCenter (p.inFrame e) path z := by
     have h : Sum.elim (fun i => ∀ j, path.cornerIncidence j i = 0) (fun _ => True) (E z) := by
       rwa [origin]
@@ -353,7 +188,6 @@ theorem normalizeRuled_centerData {input : StructuralInput} {k : ℕ} (sync : Bo
   change (shape ▸ H : (p.inFrame e).LatticeCoordinates) = (p.inFramePullback e).symm (sync.goalClass marking target) at moved
   rw [moved]
   have eq := centerMultiplicity_inFrame p e path (sync.goalClass marking target) z
-  change _ = Sum.elim _ _ (E z) at eq
-  rwa [origin] at eq
+  simpa only [origin] using eq
 
 end ClusterFactorization.Descent

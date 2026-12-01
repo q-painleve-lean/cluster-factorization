@@ -551,7 +551,7 @@ def replay_retainedCenterIndex {input : StructuralInput} {k : ℕ} (s : RuledPre
     let out := pivot.replay s
     Fin out.source.edges.length ⊕ Fin out.synchronized.source.action.val.target.shape.labels.size :=
   let out := pivot.replay s
-  (centerIndexToEndpoint out.synchronized.source.shape (pivot.sourcePath s.source).val).symm
+  centerIndexToEndpoint out.synchronized.source.shape (pivot.sourcePath s.source).val
     (pivot.retainedCenterIndex s.source c)
 
 /-- Every distinct retained center keeps its proximity, marked incidence, and exact multiplicity after replay. -/

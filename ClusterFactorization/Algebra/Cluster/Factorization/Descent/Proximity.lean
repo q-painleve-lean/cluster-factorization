@@ -25,40 +25,6 @@ namespace ClusterFactorization.Descent
     (c : Fin corners ⊕ Fin labels) : Lex (ℤ × ℕᵒᵈ) :=
   toLex (m c, OrderDual.toDual (finSumFinEquiv c).val)
 
-/-- The coordinates of a plane class give exactly the intersection
-multiplicities of its total-transform centers. -/
-private theorem planePathCoefficients_multiplicities (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (x : p.LatticeCoordinates) :
-    let y := planePathCoefficients p path x
-    centerMultiplicity p path x = Sum.elim y.2.1 y.2.2 := by
-  funext c
-  cases c with
-  | inl j =>
-    rw [centerMultiplicity_corner, path.pairing_cornerExceptional]
-    exact (planePathCoefficients_corner p path x j).symm
-  | inr j =>
-    rw [centerMultiplicity_label, PresentationShape.exceptional, path.pairing_label]
-    exact (planePathCoefficients_label p path x j).symm
-
-/-- Every center of a positive-degree square-one plane class has strictly smaller multiplicity. -/
-theorem planeCenterMultiplicity_lt_degree (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (x : p.LatticeCoordinates) (c : Fin path.edges.length ⊕ Fin p.labels.size)
-    (degree : 0 < planeDegree p path x) (square : (p.fan.gram p.labels.size).toBilin' x x = 1) :
-    centerMultiplicity p path x c < planeDegree p path x := by
-  let y := planePathCoefficients p path x
-  let m := centerMultiplicity p path x
-  have hdeg : planeDegree p path x = y.1 := planeDegree_eq_coefficient p path x
-  have hmult : m = Sum.elim y.2.1 y.2.2 := planePathCoefficients_multiplicities p path x
-  have hx : planePathClass p path y.1 y.2.1 y.2.2 = x := planePathClass_coefficients p path x
-  rw [← hx, planePathClass_pairing, ← hmult] at square
-  have bound : m c * m c ≤ ∑ i, m i * m i :=
-    Finset.single_le_sum (fun i _ => mul_self_nonneg (m i)) (Finset.mem_univ c)
-  rw [hdeg] at degree ⊢
-  change m c < y.1
-  by_contra! hm
-  have hsq := mul_le_mul hm hm degree.le (degree.le.trans hm)
-  omega
-
 /-- Maximize multiplicity on one base ray. Ties give priority to the earliest corner
 and then to the original order of the interior labels. -/
 def findMaxCenterOnRay (p : PresentationShape)

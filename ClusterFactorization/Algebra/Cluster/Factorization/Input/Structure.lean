@@ -1019,12 +1019,12 @@ theorem RawInput.validateStructure_serializes {raw : RawInput} {input : Structur
             cases verified : BoundaryPullback.validate s.contracted.gram tc.gram
                 (fun j => s.contracted.boundaryAt (marking.vertices (finCongr n j))) tc.boundaryAt A with
             | error err =>
-              change ((BoundaryPullback.validate _ _ _ _ _).mapError _).bind _ = _ at checked
-              rw [verified] at checked
+              dsimp only [tc] at verified
+              simp only [verified] at checked
               cases checked
             | ok cert =>
-              change ((BoundaryPullback.validate _ _ _ _ _).mapError _).bind _ = _ at checked
-              rw [verified] at checked
+              dsimp only [tc] at verified
+              simp only [verified] at checked
               cases checked
               obtain ⟨matrix, direction, shift⟩ := RawInput.decodePullback_serializes decoded
               cases raw
