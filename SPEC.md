@@ -45,6 +45,6 @@ $$
 
 - 一般の分解器は `StructuralInput` とその `Admissible` の証明から、操作列と実現証明を返す。
 - Mathlib と Tau Ceti を固定版で使用する。主部の推移的依存は有限整数データ、格子、扇、有限次元線形代数、有限支持多項式とジェットに基づく。
-- 提出用の `BoundaryFactorization.lean` は一枚で型検査でき、Mathlib と Tau Ceti だけを import する。独立再実行を備えた `BoundaryFactorizationChallenge.factorize` の解答を完了させる。
+- 提出用の [`BoundaryFactorization.lean`](challenges/boundary-factorization/BoundaryFactorization.lean) は Mathlib のみを import する単一ファイルである。`BoundaryFactorizationChallenge.exists_word_realizing` は独立再実行による全射性を述べる。[解答](challenges/boundary-factorization/Solution/BoundaryFactorization.lean)はライブラリの構成的な分解器を使い、Lean Comparator で出題と照合する。
 - 主分解の公開性、Lean のビルド、公理依存、import 閉包を確認する。未証明の公理や実装の穴によって全域性を済ませない。
 - 実装と証明は数学的な責務に応じて配置する。既存の供給 API と再利用の対応は [REUSE.md](ClusterFactorization/REUSE.md) に記録する。

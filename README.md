@@ -20,6 +20,20 @@ Mathlib のリビジョンは TauCeti の依存関係を通じて固定してい
 
 射線ベクトルで指定縮約を受け取る場合は `RawPresentation.validateContractionShape rays labels order origin` で `PresentationShape` を構成し、`shape.validate` で格子を検査します。`validateContractionShape_serializes` と `validateContractionShape_ofPresentation` で、射線・ラベル・縮約順・起点を双方向に照合できます。自由生成元上の写像から始める場合は `StructuralInput.validateGeneratorPullback` が指定格子への制限を検査し、元の全作用と境界標識を回収します。再実行は `replayStructural` を呼び、返された `StructuralInput` の `generatorPullback` と `marking` から自由生成元上の全作用と境界の符号・シフトを読み取ります。
 
+## チャレンジと計算例
+
+[出題](challenges/boundary-factorization/BoundaryFactorization.lean)は、任意の admissible な符号付き境界格子等長写像に対し、独立再生が終点・境界標識・整数格子作用を回収する操作列の存在を問います。[解答](challenges/boundary-factorization/Solution/BoundaryFactorization.lean)は出題の座標をライブラリの標準座標に移し、`ClusterFactorization.factorize` の語が出題側の再生規則でも同じ作用を持つことを示します。
+
+Linux で `bwrap` (bubblewrap) を利用できる環境から、リポジトリのルートで次を実行します。
+
+```sh
+./challenges/boundary-factorization/verify.sh
+```
+
+スクリプトは出題と解答を別々に同じモジュール名でコンパイルし、一時ディレクトリにエクスポートします。Lean Comparator が定理文と依存する定義の一致、許可公理、カーネル検証を確認し、結果を JSON で出力します。[Comparator の設定](challenges/boundary-factorization/comparator.json)を参照してください。
+
+VS Code でこのリポジトリを開き、[計算例](Demo/BoundaryFactorization.lean)の `#html` 行にカーソルを置くと、Lean InfoView に扇の図、分解語、引き戻し行列が表示されます。
+
 ## PR のレビュー
 
 各 PR に対応する仕様の節、公開する定理または API、供給 API、再現コマンドを添えます。レビューでは正しさ、再利用、差分の範囲、配置を確認します。特に、汎用の証明義務は具体例の成功とは別に確認し、現在の差分から導ける結論の範囲を記録します。実際に使った供給 API と比較結果は [REUSE.md](ClusterFactorization/REUSE.md) に追記します。

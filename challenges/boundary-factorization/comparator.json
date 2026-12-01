@@ -1,0 +1,12 @@
+{
+  "challenge_module": "BoundaryFactorization",
+  "solution_module": "BoundaryFactorization",
+  "theorem_names": [
+    "BoundaryFactorizationChallenge.exists_word_realizing"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}
