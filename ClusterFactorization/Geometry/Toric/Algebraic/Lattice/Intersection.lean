@@ -250,9 +250,39 @@ theorem castCoordinates_pairing (f : Fan) {m n : ℕ} (h : m = n) (x y : f.Coord
   subst n
   rfl
 
-theorem castCoordinates_toric (f : Fan) {m n : ℕ} (h : m = n) (j : Fin f.rays.size) :
-    LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h (f.toricBoundary m j) = f.toricBoundary n j := by
-  subst n
+theorem fullGram_mulVec_toric (f : Fan) (r : ℕ) (u : Fin f.rays.size)
+    (a : Fin f.rays.size → ℤ) (e : Fin r → ℤ) :
+    (f.fullGram r *ᵥ Sum.elim a e) (.inl u) =
+      a ((finRotate f.rays.size).symm u) + a (finRotate f.rays.size u) -
+        f.wallCoefficient u * a u := by
+  simp [Matrix.mulVec, dotProduct, Fintype.sum_sum_type, Fan.fullGram, add_mul, sub_mul,
+    ite_mul, Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_ite_eq']
+
+theorem fullGram_mulVec_exceptional (f : Fan) (r : ℕ) (i : Fin r)
+    (a : Fin f.rays.size → ℤ) (e : Fin r → ℤ) :
+    (f.fullGram r *ᵥ Sum.elim a e) (.inr i) = -e i := by
+  simp [Matrix.mulVec, dotProduct, Fintype.sum_sum_type, Fan.fullGram, ite_mul, Finset.sum_ite_eq]
+
+theorem castCoordinates_symm_pairing (f : Fan) {r s : ℕ} (h : r = s)
+    (x y : f.Coordinates s) :
+    (f.gram r).toBilin' ((LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm x) ((LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm y) =
+      (f.gram s).toBilin' x y := by
+  rw [← f.castCoordinates_pairing h, LinearEquiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
+
+/-- Pairing with an interior exceptional generator is the negative of its coordinate. -/
+theorem gram_pairing_label (f : Fan) (r : ℕ) (x : f.Coordinates r) (i : Fin r) :
+    (f.gram r).toBilin' x (Pi.single (.inr i) 1) = -x (.inr i) := by
+  have hsym := Matrix.isSymm_toBilin'_iff_isSymm.mpr (f.gram_isSymm r)
+  let a (j : Fin f.rays.size) := (f.expand r x) (.inl j)
+  let e (j : Fin r) := x (.inr j)
+  have hx : f.expand r x = Sum.elim a e := by
+    funext j
+    cases j <;> rfl
+  conv_lhs => rw [hsym.eq, ← f.reduce_exceptional_unit r i, ← f.reduce_expand r x, ← f.fullGram_toBilin'_reduce]
+  rw [Matrix.toBilin'_apply', hx]
+  simp only [dotProduct, Pi.single_apply, ite_mul, one_mul, zero_mul,
+    Finset.sum_ite_eq', Finset.mem_univ, ite_true,
+    Fan.fullGram_mulVec_exceptional]
   rfl
 
 end ClusterFactorization.Fan

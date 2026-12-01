@@ -70,16 +70,6 @@ theorem inFramePullback_numericalMonoid {f : Fan} (e : Fan.FrameChange f p.fan) 
     refine ⟨L.symm y, (preserved _).mpr ?_, L.apply_symm_apply y⟩
     rwa [L.apply_symm_apply]
 
-private theorem star_projection_pairing (i : Fin p.cycle.vertices.length)
-    (x : (p.starSubdivide i).LatticeCoordinates) (y : p.LatticeCoordinates) :
-    let q := p.starSubdivide i
-    (q.fan.gram q.labels.size).toBilin' x (p.starInclusion i y) =
-      (p.fan.gram p.labels.size).toBilin' (p.starProjection i x) y := by
-  dsimp only
-  obtain ⟨⟨z, a⟩, rfl⟩ := (p.starSplitting i).surjective x
-  rw [p.starInclusion_apply, p.starSplitting_pairing, p.starProjection_starSplitting]
-  simp
-
 private theorem starInclusion_mark_mem_closure (i : Fin p.cycle.vertices.length)
     (x : p.LatticeCoordinates) (hx : x ∈ Set.range p.latticeMark) :
     p.starInclusion i x ∈ AddSubmonoid.closure (Set.range (p.starSubdivide i).latticeMark) := by
@@ -146,7 +136,7 @@ theorem starInclusion_numericalMonoid_le (i : Fin p.cycle.vertices.length) :
   have symm_C : C.IsSymm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (q.fan.gram_isSymm _)
   rw [p.numericalMonoid_def, (p.starSubdivide i).numericalMonoid_def]
   exact LinearMap.BilinForm.numericalMonoid_map_le B C _ _ (p.starInclusion i) (p.starProjection i)
-    (fun x y => by rw [symm_C.eq, star_projection_pairing, symm_B.eq])
+    (fun x y => by rw [symm_C.eq, starProjection_pairing, symm_B.eq])
     (p.starInclusion_mark_mem_closure i) (p.starProjection_mark_mem_closure i)
 
 /-- The numerical monoid projects onto the original one after a star subdivision. -/
@@ -158,7 +148,7 @@ theorem starProjection_numericalMonoid (i : Fin p.cycle.vertices.length) :
   · rw [(p.starSubdivide i).numericalMonoid_def, p.numericalMonoid_def]
     exact LinearMap.BilinForm.numericalMonoid_map_le (q.fan.gram q.labels.size).toBilin' (p.fan.gram p.labels.size).toBilin'
       _ _ (p.starProjection i) (p.starInclusion i)
-      (fun x y => (p.star_projection_pairing i x y).symm)
+      (fun x y => (p.starProjection_pairing i x y).symm)
       (p.starProjection_mark_mem_closure i) (p.starInclusion_mark_mem_closure i)
   · intro x hx
     refine ⟨p.starInclusion i x, p.starInclusion_numericalMonoid_le i ⟨x, hx, rfl⟩, ?_⟩

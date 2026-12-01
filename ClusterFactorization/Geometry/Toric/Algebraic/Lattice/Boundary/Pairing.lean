@@ -18,19 +18,6 @@ namespace ClusterFactorization.PresentationShape
 
 open Matrix
 
-theorem gram_toric_row (f : Fan) (r : ℕ) (u : Fin f.rays.size)
-    (a : Fin f.rays.size → ℤ) (e : Fin r → ℤ) :
-    (f.fullGram r *ᵥ Sum.elim a e) (.inl u) =
-      a ((finRotate f.rays.size).symm u) + a (finRotate f.rays.size u) -
-        f.wallCoefficient u * a u := by
-  simp [Matrix.mulVec, dotProduct, Fintype.sum_sum_type, Fan.fullGram, add_mul, sub_mul,
-    ite_mul, Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_ite_eq']
-
-theorem gram_exceptional_row (f : Fan) (r : ℕ) (i : Fin r)
-    (a : Fin f.rays.size → ℤ) (e : Fin r → ℤ) :
-    (f.fullGram r *ᵥ Sum.elim a e) (.inr i) = -e i := by
-  simp [Matrix.mulVec, dotProduct, Fintype.sum_sum_type, Fan.fullGram, ite_mul, Finset.sum_ite_eq]
-
 /-- The strict boundary intersection of a class given in free coefficient coordinates. -/
 theorem boundaryClass_pairing_reduce (p : PresentationShape) (u : Fin p.fan.rays.size)
     (a : Fin p.fan.rays.size → ℤ) (e : Fin p.labels.size → ℤ) :
@@ -40,7 +27,7 @@ theorem boundaryClass_pairing_reduce (p : PresentationShape) (u : Fin p.fan.rays
         p.fan.wallCoefficient u * a u + ∑ i with p.labels[i] = u, e i := by
   rw [p.boundaryClass_eq_reduce, ← p.fan.fullGram_toBilin'_reduce, Matrix.toBilin'_apply']
   simp only [dotProduct, Fintype.sum_sum_type, p.boundaryCoefficients_inl, p.boundaryCoefficients_inr,
-    gram_toric_row, gram_exceptional_row, Pi.single_apply, ite_mul, one_mul, zero_mul,
+    Fan.fullGram_mulVec_toric, Fan.fullGram_mulVec_exceptional, Pi.single_apply, ite_mul, one_mul, zero_mul,
     neg_mul_neg, Finset.sum_ite_eq', Finset.mem_univ, ite_true, Finset.sum_filter]
 
 /-- Distinct strict boundary classes meet in the number of edges between their rays. -/
@@ -134,34 +121,6 @@ theorem weightedBoundary_pair_exceptional (p : PresentationShape)
   rw [p.weightedBoundary_pair_exceptional_eq]
   exact Int.natCast_pos.mpr (p.cycle.weight_pos (List.getElem_mem (Fin.isLt _)))
 
-end ClusterFactorization.PresentationShape
-
-namespace ClusterFactorization.Fan
-
-open Matrix
-
-/-- Pairing with an interior exceptional generator is the negative of its coordinate. -/
-theorem gram_pairing_label (f : Fan) (r : ℕ) (x : f.Coordinates r) (i : Fin r) :
-    (f.gram r).toBilin' x (Pi.single (.inr i) 1) = -x (.inr i) := by
-  have hsym := Matrix.isSymm_toBilin'_iff_isSymm.mpr (f.gram_isSymm r)
-  let a (j : Fin f.rays.size) := (f.expand r x) (.inl j)
-  let e (j : Fin r) := x (.inr j)
-  have hx : f.expand r x = Sum.elim a e := by
-    funext j
-    cases j <;> rfl
-  conv_lhs => rw [hsym.eq, ← f.reduce_exceptional_unit r i, ← f.reduce_expand r x, ← f.fullGram_toBilin'_reduce]
-  rw [Matrix.toBilin'_apply', hx]
-  simp only [dotProduct, Pi.single_apply, ite_mul, one_mul, zero_mul,
-    Finset.sum_ite_eq', Finset.mem_univ, ite_true,
-    PresentationShape.gram_exceptional_row]
-  rfl
-
-end ClusterFactorization.Fan
-
-namespace ClusterFactorization.PresentationShape
-
-open Matrix
-
 /-- The canonical class is characteristic for the auxiliary integral Gram form. -/
 theorem canonicalClass_isCharacteristic (p : PresentationShape) :
     (p.fan.gram p.labels.size).toBilin'.IsCharacteristic p.canonicalClass := by
@@ -194,13 +153,13 @@ theorem canonicalClass_isCharacteristic (p : PresentationShape) :
   | inl j =>
     change (2 : ℤ) ∣ (f.fullGram r *ᵥ Sum.elim (fun _ => -1) (fun _ => 1)) (.inl j.val) -
       B (Pi.single (.inl j) 1) (Pi.single (.inl j) 1)
-    rw [gram_toric_row, ← f.toricBoundary_remaining r j, f.toricBoundary_square]
+    rw [Fan.fullGram_mulVec_toric, ← f.toricBoundary_remaining r j, f.toricBoundary_square]
     refine ⟨f.wallCoefficient j.val - 1, ?_⟩
     ring
   | inr i =>
     change (2 : ℤ) ∣ (f.fullGram r *ᵥ Sum.elim (fun _ => -1) (fun _ => 1)) (.inr i) -
       (f.gram r).toBilin' (Pi.single (.inr i) 1) (Pi.single (.inr i) 1)
-    rw [gram_exceptional_row, f.gram_pairing_label]
+    rw [Fan.fullGram_mulVec_exceptional, f.gram_pairing_label]
     simp
 
 end ClusterFactorization.PresentationShape

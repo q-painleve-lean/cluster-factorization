@@ -396,6 +396,32 @@ private theorem pairedStar_pairing (marking : input.HasIdentityMarking)
   have comparison := s.pairedStar_pullback marking edge y
   exact (cast_pair shape (next.pullback marking y) x).trans (congrArg pairWith comparison)
 
+/-- Pair against a target class included by the appended star, using the original component of the source splitting. -/
+private theorem pairedStar_pairing_of_starSplitting (marking : input.HasIdentityMarking) {targetBase : Fan}
+    (edge : Fin s.source.action.val.target.shape.cycle.vertices.length)
+    (target : Fan.StarPath targetBase s.target.action.val.target.shape.fan)
+    (y : ∀ r, targetBase.Coordinates r) (z : s.source.action.val.target.shape.LatticeCoordinates) (a : ℤ) :
+    let p := s.source.action.val.target.shape
+    let q := s.target.action.val.target.shape
+    let other := s.correspondingEdge edge
+    let qq := q.starSubdivide other
+    let next := s.pairedStar edge
+    let pp' := next.source.action.val.target.shape
+    let qq' := next.target.action.val.target.shape
+    let star : Fan.StarPath q.fan qq.fan := .cons (q.rayOfVertex other) (.nil _)
+    let right := ((target.append star).toEndpoint (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val
+    ∀ x : pp'.LatticeCoordinates,
+      (s.pairedStar_source_shape edge ▸ x : (p.starSubdivide edge).LatticeCoordinates) = p.starSplitting edge (z, a) →
+      (pp'.fan.gram pp'.labels.size).toBilin' (next.pullback marking (right.pullback qq'.labels.size (y _))) x =
+        (p.fan.gram p.labels.size).toBilin' (s.pullback marking (target.pullback q.labels.size (y _))) z := by
+  intro p q other qq next pp' qq' star right x source
+  have targetIncluded := (target.append star).pullback_cast_presentation (s.pairedStar_target_shape edge) rfl y
+  have targetAdded : ((target.append star).toEndpoint (rfl : qq.fan = qq.fan)).val.pullback qq.labels.size (y _) =
+      q.starInclusion other (target.pullback q.labels.size (y _)) :=
+    q.pullback_append_starSubdivide target other y
+  rw [s.pairedStar_pairing marking edge, source, targetIncluded, targetAdded,
+    q.starInclusion_apply, PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing, zero_mul, sub_zero]
+
 /-- Root preparation preserves pairing with a target base class, including orthogonality of an inserted root. -/
 theorem prepareRoot_pairing_coordinates (marking : input.HasIdentityMarking) {sourceBase targetBase : Fan}
     (source : Fan.StarPath sourceBase s.source.action.val.target.shape.fan)
@@ -423,7 +449,6 @@ theorem prepareRoot_pairing_coordinates (marking : input.HasIdentityMarking) {so
       (out.synchronized.pullback marking (out.targetPath.pullback b (y b)))
       (out.sourcePath.pullback a
       (sourceBase.starCoordinatesEquiv root a (x a, if out.insertedEdge.isSome then newCornerCoeff else 0)))
-  change pairing (s.prepareRootAt target (source.front root)) = _
   suffices h : ∀ front : source.Front root, (∀ r, front.PreservesCoordinates r (x r) newCornerCoeff) →
       pairing (s.prepareRootAt target front) = _ from
     h _ (fun r => source.front_coordinates root r (x r) newCornerCoeff)
@@ -441,32 +466,14 @@ theorem prepareRoot_pairing_coordinates (marking : input.HasIdentityMarking) {so
     dsimp only [pairing, prepareRootAt]
     simp only [Fan.StarPath.Front.intact_preservesCoordinates] at hfront
     let edge := p.rayOfVertex.symm pos
-    let other := s.correspondingEdge edge
     let pp := p.starSubdivide edge
-    let qq := q.starSubdivide other
-    let after := s.pairedStar edge
     have hp : p.fan.starSubdivide pos = pp.fan :=
       congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply pos).symm
-    let star : Fan.StarPath q.fan qq.fan := .cons (q.rayOfVertex other) (.nil _)
     let z (r : ℕ) := sourceBase.starCoordinatesEquiv root r (x r, newCornerCoeff)
     have hx := PresentationShape.pullback_eq_starSplitting_of_commutes root source pos rest x newCornerCoeff hfront
     simp only [Option.isSome_some, ↓reduceIte]
-    let left := (rest.toEndpoint (hp.trans (congrArg PresentationShape.fan (s.pairedStar_source_shape edge)).symm)).val
-    let right := ((target.append star).toEndpoint (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val
-    have targetAdded :
-        ((target.append star).toEndpoint (rfl : qq.fan = qq.fan)).val.pullback qq.labels.size (y _) =
-          q.starInclusion other (target.pullback q.labels.size (y _)) :=
-      q.pullback_append_starSubdivide target other y
-    change (after.source.action.val.target.shape.fan.gram after.source.action.val.target.shape.labels.size).toBilin'
-      (after.pullback marking (right.pullback after.target.action.val.target.shape.labels.size (y _)))
-      (left.pullback after.source.action.val.target.shape.labels.size (z _)) = _
-    rw [s.pairedStar_pairing marking edge,
-      rest.pullback_cast_presentation (s.pairedStar_source_shape edge) hp z,
-      (target.append star).pullback_cast_presentation (s.pairedStar_target_shape edge) rfl y, hx,
-      targetAdded, q.starInclusion_apply,
-      PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
-    simp only [zero_mul, sub_zero]
-    rfl
+    have moved := rest.pullback_cast_presentation (s.pairedStar_source_shape edge) hp z
+    exact s.pairedStar_pairing_of_starSplitting marking edge target y _ newCornerCoeff _ (moved.trans hx)
 
 /-- Preparing the root preserves the intersection with any pullback from the target base. -/
 theorem prepareRoot_pairing (marking : input.HasIdentityMarking) {sourceBase targetBase : Fan}
@@ -517,15 +524,10 @@ theorem prepareRoot_retainedCorners (marking : input.HasIdentityMarking) {source
     obtain ⟨len, _, classes⟩ := retain
     obtain ⟨len', cornerInc, rayInc⟩ := incidence
     let p := s.source.action.val.target.shape
-    let q := s.target.action.val.target.shape
     let edge := p.rayOfVertex.symm pos
-    let te := s.correspondingEdge edge
     let pp := p.starSubdivide edge
-    let qq := q.starSubdivide te
-    let w := s.pairedStar edge
     have ray_eq : pos = p.rayOfVertex edge := (p.rayOfVertex.apply_symm_apply pos).symm
     have hp : p.fan.starSubdivide pos = pp.fan := congrArg p.fan.starSubdivide ray_eq
-    let star : Fan.StarPath q.fan qq.fan := .cons (q.rayOfVertex te) (.nil qq.fan)
     let actual := hp.trans (congrArg PresentationShape.fan (s.pairedStar_source_shape edge)).symm
     let e := finCongr len.symm
     let f := finCongr (congrArg List.length (rest.toEndpoint actual).property.symm)
@@ -541,16 +543,9 @@ theorem prepareRoot_retainedCorners (marking : input.HasIdentityMarking) {source
         rw [rest.cornerExceptional_toEndpoint, classes, p.starInclusion_apply,
           p.starSplitting_family edge (fun r => source.cornerExceptional r i), ← Fan.starPullback_apply]
         exact p.fan.starPullback_cast_edge ray_eq pp.labels.size (source.cornerExceptional pp.labels.size i)
-      change (w.source.action.val.target.shape.fan.gram
-          w.source.action.val.target.shape.labels.size).toBilin'
-        (w.pullback marking (((target.append star).toEndpoint
-          (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val.pullback _ (y _)))
-        ((rest.toEndpoint actual).val.cornerExceptional _ (f (e i))) = _
-      rw [s.pairedStar_pairing marking edge, rest.cornerExceptional_cast_presentation (s.pairedStar_source_shape edge) hp, hx,
-        (target.append star).pullback_cast_presentation (s.pairedStar_target_shape edge) rfl y, q.pullback_append_starSubdivide target te y,
-        q.starInclusion_apply, p.starInclusion_apply, PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
-      simp only [zero_mul, sub_zero]
-      rfl
+      have moved := rest.cornerExceptional_cast_presentation (s.pairedStar_source_shape edge) hp (e i)
+      have preserved := moved.trans (hx.trans (p.starInclusion_apply edge _))
+      exact s.pairedStar_pairing_of_starSplitting marking edge target y _ 0 _ preserved
 
 end AlignedSynchronization
 

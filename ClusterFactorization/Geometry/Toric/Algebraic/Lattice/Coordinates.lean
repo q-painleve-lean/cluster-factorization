@@ -319,6 +319,24 @@ theorem castCoordinates_label (f : Fan) {m n : ℕ} (h : m = n) (i : Fin m) :
   subst n
   rfl
 
+theorem castCoordinates_toric (f : Fan) {m n : ℕ} (h : m = n) (j : Fin f.rays.size) :
+    LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h (f.toricBoundary m j) = f.toricBoundary n j := by
+  subst n
+  rfl
+
+theorem castCoordinates_symm_toric (f : Fan) {r s : ℕ} (h : r = s) (u : Fin f.rays.size) :
+    (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (f.toricBoundary s u) = f.toricBoundary r u :=
+  (LinearEquiv.symm_apply_eq _).mpr (f.castCoordinates_toric h u).symm
+
+theorem castCoordinates_symm_reduce (f : Fan) {r s : ℕ} (h : r = s)
+    (a : Fin f.rays.size → ℤ) (b : Fin s → ℤ) :
+    (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (f.reduce s (Sum.elim a b)) =
+      f.reduce r (Sum.elim a (b ∘ finCongr h)) := by
+  subst s
+  have unchanged : b ∘ finCongr (rfl : r = r) = b := by funext i; rfl
+  rw [unchanged]
+  exact rfl
+
 end Fan
 
 end ClusterFactorization

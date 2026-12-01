@@ -145,11 +145,6 @@ theorem History.addresses_of_heq {n m : ℕ} {c : Cycle n} {d : Cycle m}
   cases eq_of_heq histories
   exact ⟨rfl, rfl⟩
 
-theorem History.addressed_leaves_of_heq {n m : ℕ} {c : Cycle n} {d : Cycle m}
-    {h : History n c} {k : History m d} (base : n = m) (cycles : HEq c d) (histories : HEq h k) :
-    h.addressed.leaves = k.addressed.leaves :=
-  (History.addresses_of_heq base cycles histories).1
-
 /-- The ordered leaf addresses determine the positions and the IDs of the minimal vertices. -/
 theorem History.addressed_minimalIds {n : ℕ} {c : Cycle n} (history : History n c) :
     history.addressed.leaves.map Address.minimalTail = c.vertices.map (Vertex.minimalId n) := by

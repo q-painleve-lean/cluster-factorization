@@ -97,7 +97,7 @@ theorem planeClass_pairing (r : ℕ) (d e : ℤ) (m n : Fin r → ℤ) :
       d * e - ∑ i, m i * n i := by
   simp only [planeClass, ← planeFan.fullGram_toBilin'_reduce, Matrix.toBilin'_apply']
   simp only [dotProduct, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr,
-    PresentationShape.gram_toric_row, PresentationShape.gram_exceptional_row, neg_neg,
+    Fan.fullGram_mulVec_toric, Fan.fullGram_mulVec_exceptional, neg_neg,
     neg_mul, Finset.sum_neg_distrib, sub_eq_add_neg]
   congr 1
   change (∑ k : Fin 3, planeCoefficients d k *

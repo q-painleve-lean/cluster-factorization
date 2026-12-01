@@ -15,25 +15,6 @@ public section
 
 namespace ClusterFactorization.PresentationShape
 
-private theorem reindexLabels_symm_pairing (f : Fan) {r s : ℕ} (h : r = s)
-    (x y : f.Coordinates s) :
-    (f.gram r).toBilin' ((LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm x) ((LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm y) =
-      (f.gram s).toBilin' x y := by
-  rw [← f.castCoordinates_pairing h, LinearEquiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
-
-private theorem reindexLabels_symm_toric (f : Fan) {r s : ℕ} (h : r = s) (u : Fin f.rays.size) :
-    (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (f.toricBoundary s u) = f.toricBoundary r u :=
-  (LinearEquiv.symm_apply_eq _).mpr (f.castCoordinates_toric h u).symm
-
-private theorem reindexLabels_symm_reduce (f : Fan) {r s : ℕ} (h : r = s)
-    (a : Fin f.rays.size → ℤ) (b : Fin s → ℤ) :
-    (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (f.reduce s (Sum.elim a b)) =
-      f.reduce r (Sum.elim a (b ∘ finCongr h)) := by
-  subst s
-  have unchanged : b ∘ finCongr (rfl : r = r) = b := by funext i; rfl
-  rw [unchanged]
-  exact rfl
-
 /-- The lattice after an actual decorated star splits into the old lattice and the new corner. -/
 def starSplitting (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     (p.LatticeCoordinates × ℤ) ≃ₗ[ℤ] (p.starSubdivide edge).LatticeCoordinates :=
@@ -56,7 +37,7 @@ theorem starSplitting_coefficients (p : PresentationShape) (edge : Fin p.cycle.v
     p.starSplitting edge (p.fan.reduce p.labels.size (Sum.elim a b), -m) =
       q.fan.reduce q.labels.size (Sum.elim (p.fan.starCoefficients (p.rayOfVertex edge) a m)
         (b ∘ finCongr (p.starSubdivide_labelCount edge))) := by
-  rw [starSplitting_apply, p.fan.starCoordinatesEquiv_coefficients, reindexLabels_symm_reduce]
+  rw [starSplitting_apply, p.fan.starCoordinatesEquiv_coefficients, Fan.castCoordinates_symm_reduce]
   rfl
 
 /-- An interior exceptional generator moves to its reindexed label. -/
@@ -86,7 +67,7 @@ theorem starSplitting_pairing (p : PresentationShape) (edge : Fin p.cycle.vertic
   let f := p.fan.starSubdivide j
   let A := p.fan.starCoordinatesEquiv j p.labels.size
   rw [starSplitting_apply, starSplitting_apply]
-  exact (reindexLabels_symm_pairing f (p.starSubdivide_labelCount edge) (A x) (A y)).trans
+  exact (Fan.castCoordinates_symm_pairing f (p.starSubdivide_labelCount edge) (A x) (A y)).trans
     (p.fan.starCoordinatesEquiv_pairing j p.labels.size x y)
 
 private theorem starSplitting_toricInserted (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
@@ -94,7 +75,7 @@ private theorem starSplitting_toricInserted (p : PresentationShape) (edge : Fin 
     p.starSplitting edge (0, 1) =
       q.fan.toricBoundary q.labels.size (p.fan.starSubdivideInserted (p.rayOfVertex edge)) := by
   dsimp only
-  rw [starSplitting_apply, Fan.starCoordinatesEquiv_exceptional, reindexLabels_symm_toric]
+  rw [starSplitting_apply, Fan.starCoordinatesEquiv_exceptional, Fan.castCoordinates_symm_toric]
   rfl
 
 private theorem starSplitting_toricLift (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
@@ -104,7 +85,7 @@ private theorem starSplitting_toricLift (p : PresentationShape) (edge : Fin p.cy
     p.starSplitting edge (p.fan.toricBoundary p.labels.size u, -p.fan.starEndpointCoefficient j u) =
       q.fan.toricBoundary q.labels.size (p.fan.starSubdivideLift j u) := by
   dsimp only
-  rw [starSplitting_apply, Fan.starCoordinatesEquiv_strictToricBoundary, reindexLabels_symm_toric]
+  rw [starSplitting_apply, Fan.starCoordinatesEquiv_strictToricBoundary, Fan.castCoordinates_symm_toric]
   rfl
 
 /-- The new strict boundary at the inserted ray is the new corner direction. -/
@@ -256,6 +237,17 @@ def starProjection (p : PresentationShape) (edge : Fin p.cycle.vertices.length) 
     p.starProjection edge (p.starSplitting edge (x, a)) = x := by
   simp only [starProjection, LinearMap.comp_apply, LinearEquiv.coe_coe, LinearEquiv.symm_apply_apply]
   rfl
+
+/-- The star projection is adjoint to the star inclusion for the lattice pairing. -/
+theorem starProjection_pairing (p : PresentationShape) (i : Fin p.cycle.vertices.length)
+    (x : (p.starSubdivide i).LatticeCoordinates) (y : p.LatticeCoordinates) :
+    let q := p.starSubdivide i
+    (q.fan.gram q.labels.size).toBilin' x (p.starInclusion i y) =
+      (p.fan.gram p.labels.size).toBilin' (p.starProjection i x) y := by
+  dsimp only
+  obtain ⟨⟨z, a⟩, rfl⟩ := (p.starSplitting i).surjective x
+  rw [p.starInclusion_apply, p.starSplitting_pairing, p.starProjection_starSplitting]
+  simp
 
 @[simp] theorem starProjection_starInclusion (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (x : p.LatticeCoordinates) : p.starProjection edge (p.starInclusion edge x) = x := by

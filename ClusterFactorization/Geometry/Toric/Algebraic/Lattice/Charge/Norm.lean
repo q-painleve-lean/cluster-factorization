@@ -56,7 +56,7 @@ private theorem beta_square (f : Fan) (r : ℕ) (a : Fin f.rays.size → ℤ)
   dsimp only
   rw [← f.fullGram_toBilin'_reduce, Matrix.toBilin'_apply']
   simp only [dotProduct, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr,
-    PresentationShape.gram_toric_row, PresentationShape.gram_exceptional_row,
+    Fan.fullGram_mulVec_toric, Fan.fullGram_mulVec_exceptional,
     beta_wall f a balanced, neg_neg, neg_mul, Finset.sum_neg_distrib, sub_eq_add_neg, pow_two]
   congr 1
   apply Finset.sum_congr rfl
@@ -115,7 +115,7 @@ private theorem PresentationShape.orthogonalChargeRepresentative_pair_exceptiona
     ← p.fan.fullGram_toBilin'_reduce, Matrix.toBilin'_apply']
   change Pi.single (Sum.inr i) 1 ⬝ᵥ (p.fan.fullGram p.labels.size *ᵥ
     Sum.elim (p.fan.beta (p.coefficientsAtRay x)) (fun i => -x i)) = _
-  rw [single_dotProduct, one_mul, PresentationShape.gram_exceptional_row, neg_neg]
+  rw [single_dotProduct, one_mul, Fan.fullGram_mulVec_exceptional, neg_neg]
 
 private theorem PresentationShape.boundarySpan_pair_chargeRepresentative (p : PresentationShape)
     (x : (chargeMap p.charge).ker) (y : p.LatticeCoordinates) (hy : y ∈ p.boundarySpan) :
