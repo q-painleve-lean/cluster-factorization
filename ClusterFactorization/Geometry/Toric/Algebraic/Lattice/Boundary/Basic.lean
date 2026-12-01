@@ -116,4 +116,10 @@ theorem toricBoundary_eq_boundary_add_exceptional (p : PresentationShape) (u : F
   ∑ j : Fin p.cycle.vertices.length, (p.cycle.vertices[j].weight : ℤ) •
     p.boundaryClass (p.rayOfVertex j)
 
+/-- The marked boundary in cyclic order with its classes in the auxiliary lattice. -/
+@[expose] def markedBoundaryClasses (p : PresentationShape) :
+    List (ℕ × p.LatticeCoordinates) :=
+  (List.finRange p.cycle.vertices.length).map
+    (fun i => (p.cycle.vertices[i].id, p.boundaryClass (p.rayOfVertex i)))
+
 end ClusterFactorization.PresentationShape
