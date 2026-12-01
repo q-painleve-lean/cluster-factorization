@@ -131,7 +131,7 @@ private theorem boundary_slice_intersection_le {K : Type*} [Field K]
     dsimp only [t, P]
     rw [i.property]
     omega
-  have roots := sum_boundary_rootMultiplicity_le P (fun i : J => point i.val)
+  have roots := Polynomial.sum_rootMultiplicity_nonzero_le P (fun i : J => point i.val)
     (fun i j eq => Subtype.ext (distinct eq)) (fun i => point_ne i.val)
   have sum_le := (Finset.sum_le_sum (fun i (_ : i ∈ Finset.univ) => order i)).trans roots
   have low : (b prev : ℤ) ≤ (P.natTrailingDegree : ℤ) :=

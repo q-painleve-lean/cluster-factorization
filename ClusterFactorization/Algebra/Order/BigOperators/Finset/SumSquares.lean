@@ -8,7 +8,7 @@ module
 
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
-public import Mathlib.Algebra.Order.Ring.Defs
+public import ClusterFactorization.Algebra.Order.Ring.Threshold
 
 import Mathlib.Algebra.Order.Ring.Int
 import Mathlib.Tactic.Linarith
@@ -32,13 +32,6 @@ theorem mul_sum_sq_le_mul_sum {I R : Type*} [Fintype I] [CommSemiring R] [Partia
   have bound := mul_le_mul_of_nonneg_right (h i) (nonneg i)
   simpa only [pow_two, mul_assoc] using bound
 
-/-- An upper bound for the product of a multiplicity and its excess over a threshold. -/
-theorem mul_sub_le_of_le_of_le_two_mul {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
-    (b m : R) (hhigh : b ≤ 2 * m) (hfiber : m ≤ b) :
-    m * (2 * m - b) ≤ 2 * b * m - b ^ 2 := by
-  have h := mul_nonneg (sub_nonneg.mpr hfiber) (sub_nonneg.mpr hhigh)
-  nlinarith
-
 /-- Bound a square sum with upper and lower threshold terms on two disjoint index sets. -/
 theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [DecidableEq I]
     [CommRing R] [LinearOrder R] [IsStrictOrderedRing R] (J A : Finset I) (m : I → R) (b : R) (apart : Disjoint J A)
@@ -52,7 +45,7 @@ theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [Decidab
     by_cases hi : i ∈ A
     · have hj : i ∉ J := fun h => Finset.disjoint_left.mp apart h hi
       rw [ite_eq_left hi, ite_eq_right hj, sub_zero]
-      have h := Finset.mul_sub_le_of_le_of_le_two_mul b (m i) (high i hi).1 (high i hi).2
+      have h := mul_sub_le_of_le_of_le_two_mul b (m i) (high i hi).1 (high i hi).2
       nlinarith only [h]
     · rw [ite_eq_right hi, add_zero]
       by_cases hj : i ∈ J
@@ -80,21 +73,6 @@ theorem exists_single_of_sum_eq_one_of_sum_sq_le_one {I : Type*} [Fintype I] (x 
     · rw [basis, Pi.single_eq_same]
     · rw [basis, Pi.single_eq_of_ne hj]
   · simp [basis, Pi.single_apply] at hs
-
-/-- Below the cut, the uncorrected product is a lower bound. -/
-theorem mul_cut_le_mul_self_of_le_cut {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
-    (b t m : R) (hm : 0 ≤ m) (hcut : m ≤ t) :
-    (b - 2 * t) * m ≤ m * (b - 2 * m) := by
-  have h := mul_nonneg hm (sub_nonneg.mpr hcut)
-  nlinarith
-
-/-- Above the cut, subtract the excess correction before comparing the two products. -/
-theorem mul_cut_sub_excess_le_mul_self {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
-    (b t m : R) (hm : 0 ≤ m) (hcut : t ≤ m) (hlow : 2 * m ≤ b) :
-    (b - 2 * t) * m - 2 * b * (m - t) ≤ m * (b - 2 * m) := by
-  have hm_le_b : m ≤ b := (le_add_of_nonneg_right hm).trans (by simpa only [two_mul] using hlow)
-  have h := mul_nonneg (sub_nonneg.mpr hcut) (sub_nonneg.mpr hm_le_b)
-  nlinarith
 
 /-- Sum the product bounds over a finite set with a cut separating selected values. -/
 theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]

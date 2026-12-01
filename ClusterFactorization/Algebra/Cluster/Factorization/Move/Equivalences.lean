@@ -72,13 +72,19 @@ theorem reframeRankTen_eq (source : RankTenBoundaryCoordinates) (f : Fan) (A : M
     Fin (p.relabelShape σ).labels.size ≃ Fin p.labels.size :=
   (finCongr (Array.size_ofFn (f := fun i => p.labels[σ i]))).trans σ
 
-private def relabelBasis (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :=
+/-- Relabeling fixes the toric basis directions and permutes the exceptional ones. -/
+def relabelBasis (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :=
   (Equiv.refl p.fan.RemainingRay).sumCongr (p.relabelIndices σ)
 
 /-- The induced auxiliary pullback permutes the exceptional coordinates. -/
 def relabelPullback (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
     p.fan.Coordinates (p.relabelShape σ).labels.size ≃ₗ[ℤ] p.LatticeCoordinates :=
   LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (p.relabelBasis σ)
+
+/-- A relabeled coordinate is read at the inverse image of the specified basis index. -/
+theorem relabelPullback_apply (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
+    (x : p.fan.Coordinates (p.relabelShape σ).labels.size) (j : p.fan.RemainingRay ⊕ Fin p.labels.size) :
+    p.relabelPullback σ x j = x ((p.relabelBasis σ).symm j) := by rfl
 
 theorem relabel_label (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
     (i : Fin (p.relabelShape σ).labels.size) : (p.relabelShape σ).labels[i] = p.labels[p.relabelIndices σ i] :=
@@ -88,20 +94,21 @@ private theorem relabelPullback_single (p : PresentationShape) (σ : Equiv.Perm 
     (i : p.fan.RemainingRay ⊕ Fin (p.relabelShape σ).labels.size) :
     p.relabelPullback σ (Pi.single i 1) = Pi.single (p.relabelBasis σ i) 1 := by
   funext j
-  change (Pi.single i 1 : (p.fan.RemainingRay ⊕ Fin (p.relabelShape σ).labels.size) → ℤ) ((p.relabelBasis σ).symm j) = _
-  simp only [Pi.single_apply, (p.relabelBasis σ).symm_apply_eq]
+  simp only [relabelPullback_apply, Pi.single_apply, (p.relabelBasis σ).symm_apply_eq]
 
 theorem relabelPullback_toric (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
     (u : Fin p.fan.rays.size) : p.relabelPullback σ (p.fan.toricBoundary (p.relabelShape σ).labels.size u) =
       p.fan.toricBoundary p.labels.size u := by
   funext j
+  rw [relabelPullback_apply]
   cases j with
   | inl j =>
-    change p.fan.toricBoundary (p.relabelShape σ).labels.size u (.inl j) = _
+    have index : (p.relabelBasis σ).symm (.inl j) = .inl j := rfl
+    rw [index]
     exact p.fan.toricBoundary_rayCoordinate _ _ u j
   | inr j =>
-    change p.fan.toricBoundary (p.relabelShape σ).labels.size u (.inr ((p.relabelIndices σ).symm j)) =
-      p.fan.toricBoundary p.labels.size u (.inr j)
+    have index : (p.relabelBasis σ).symm (.inr j) = .inr ((p.relabelIndices σ).symm j) := rfl
+    rw [index]
     simp [Fan.toricBoundary_eq_reduce, Fan.reduce_label_apply]
 
 theorem relabelPullback_exceptional (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
@@ -118,10 +125,7 @@ private theorem relabelPullback_pairing (p : PresentationShape) (σ : Equiv.Perm
       (p.fan.gram (p.relabelShape σ).labels.size).toBilin' := by
     apply LinearMap.BilinForm.ext_basis (Pi.basisFun ℤ (p.fan.RemainingRay ⊕ Fin (p.relabelShape σ).labels.size))
     intro i j
-    rw [Pi.basisFun_apply, Pi.basisFun_apply, LinearMap.BilinForm.comp_apply]
-    change (p.fan.gram p.labels.size).toBilin' (A (Pi.single i 1)) (A (Pi.single j 1)) =
-      (p.fan.gram (p.relabelShape σ).labels.size).toBilin' (Pi.single i 1) (Pi.single j 1)
-    dsimp only [A]
+    simp only [Pi.basisFun_apply, LinearMap.BilinForm.comp_apply, LinearEquiv.coe_toLinearMap, A]
     rw [relabelPullback_single, relabelPullback_single, Matrix.toBilin'_single, Matrix.toBilin'_single]
     exact p.fan.gram_labelEquiv (p.relabelIndices σ) i j
   exact congrArg (fun B : LinearMap.BilinForm ℤ ((p.relabelShape σ).LatticeCoordinates) => B x y) commutes
@@ -134,13 +138,11 @@ private theorem relabelPullback_boundary (p : PresentationShape) (σ : Equiv.Per
         (Pi.single (.inr i) (1 : ℤ) : p.fan.Coordinates q.labels.size) := by
     unfold boundaryClass exceptional
     rfl
-  change p.relabelPullback σ (q.boundaryClass u) = p.boundaryClass u
   rw [formula, map_sub, map_sum, relabelPullback_toric, boundaryClass]
   congr 1
   apply Finset.sum_equiv (p.relabelIndices σ)
   · intro i
     simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    change (p.relabelShape σ).labels[i] = u ↔ _
     exact Iff.of_eq (congrArg (fun j => j = u) (p.relabel_label σ i))
   · intro i _
     exact p.relabelPullback_exceptional σ i

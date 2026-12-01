@@ -402,26 +402,40 @@ private def projectBoundaryEntry (p : PresentationShape) (node : p.LatticeCoordi
     (v : ℕ × p.LatticeCoordinates) : ℕ × p.LatticeCoordinates :=
   (v.1, v.2 + (p.fan.gram p.labels.size).toBilin' v.2 node • node)
 
+private theorem Coordinates.contractAt_boundary {p : PresentationShape} {d : ℕ}
+    {s : Coordinates p (d + 1)} {ins : Insertion} (c : ContractionCenter s ins) :
+    (Coordinates.contractAt c).boundary = (s.survivors ins).map (fun v =>
+      (v.1, ((Lattice.contractionCoordinates s.gram c.node.2 c.square).symm v.2).1)) := by
+  let e := Lattice.contractionCoordinates s.gram c.node.2 c.square
+  let project := (LinearMap.fst ℤ (Fin d → ℤ) ℤ).comp e.symm.toLinearMap
+  -- Evaluate the boundary field to remove the vector table used for execution.
+  change ((s.survivors ins).map (fun v => (v.1, (Vector.ofFn (project v.2)).get))) = _
+  simp only [Vector.get_ofFn_eq, project, LinearMap.comp_apply, LinearMap.fst_apply, LinearEquiv.coe_toLinearMap, e]
+
+private theorem Coordinates.contractAt_embedding_apply {p : PresentationShape} {d : ℕ}
+    {s : Coordinates p (d + 1)} {ins : Insertion} (c : ContractionCenter s ins) (x : Fin d → ℤ) :
+    (Coordinates.contractAt c).embedding x = s.embedding
+      (Lattice.contractionCoordinates s.gram c.node.2 c.square (x, 0)) := by rfl
+
+private theorem Coordinates.survivors_boundaryClasses {p : PresentationShape} {d : ℕ}
+    (s : Coordinates p d) (ins : Insertion) :
+    (s.survivors ins).map (Prod.map id s.embedding) =
+      s.boundaryClasses.filter (fun v => v.1 != ins.insertedId) := by
+  rw [Coordinates.boundaryClasses, List.filter_map]
+  rfl
+
 private theorem Coordinates.contractAt_boundaryClasses {p : PresentationShape} {d : ℕ}
     {s : Coordinates p (d + 1)} {ins : Insertion} (c : ContractionCenter s ins) :
     (Coordinates.contractAt c).boundaryClasses =
       (s.boundaryClasses.filter (fun v => v.1 != ins.insertedId)).map
         (projectBoundaryEntry p (s.embedding c.node.2)) := by
-  let e := Lattice.contractionCoordinates s.gram c.node.2 c.square
-  let project := (LinearMap.fst ℤ (Fin d → ℤ) ℤ).comp e.symm.toLinearMap
-  change ((s.survivors ins).map (fun v => (v.1, (Vector.ofFn (project v.2)).get))).map
-    (fun v => (v.1, s.embedding (e (v.2, 0)))) = _
-  rw [Coordinates.boundaryClasses, List.filter_map]
-  change _ = ((s.survivors ins).map (Prod.map id s.embedding)).map
-    (projectBoundaryEntry p (s.embedding c.node.2))
+  rw [Coordinates.boundaryClasses, Coordinates.contractAt_boundary, ← s.survivors_boundaryClasses ins]
   simp only [List.map_map]
   apply List.map_congr_left
   intro v _
   apply Prod.ext
   · rfl
-  · simp only [Function.comp_apply, Vector.get_ofFn_eq]
-    change s.embedding (e ((e.symm v.2).1, 0)) = s.embedding v.2 +
-      (p.fan.gram p.labels.size).toBilin' (s.embedding v.2) (s.embedding c.node.2) • s.embedding c.node.2
+  · simp only [Function.comp_apply, Prod.map_snd, Coordinates.contractAt_embedding_apply, projectBoundaryEntry]
     rw [Lattice.contractionCoordinates_project, map_add, map_smul, s.pairing]
 
 private theorem Coordinates.mem_insertedSpan {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
@@ -691,17 +705,22 @@ private theorem contractHistory_class_pairing {p : PresentationShape} (records :
         · obtain ⟨r, hr, id, formula⟩ := new
           exact .inr ⟨r, List.mem_cons_of_mem _ hr, id, formula⟩
 
-private theorem Coordinates.tabulateMaps_boundaryClasses {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
-    s.tabulateMaps.boundaryClasses = s.boundaryClasses := by
+private theorem Coordinates.tabulateMaps_boundary {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.tabulateMaps.boundary = s.boundary := by rfl
+
+private theorem Coordinates.tabulateMaps_embedding {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.tabulateMaps.embedding = s.embedding := by
   let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (p.fan.coordinateIndex p.labels.size)
   let f := LinearMap.cache (e.toLinearMap.comp s.embedding)
-  change s.boundary.map (Prod.map id (e.symm.toLinearMap.comp f)) = _
-  apply List.map_congr_left
-  intro v _
-  apply Prod.ext
-  · rfl
-  · change e.symm (f v.2) = s.embedding v.2
-    simp [f]
+  apply LinearMap.ext
+  intro x
+  -- Evaluate the cached map in the finite basis and cancel the two reindexings.
+  change e.symm (f x) = s.embedding x
+  simp [f]
+
+private theorem Coordinates.tabulateMaps_boundaryClasses {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.tabulateMaps.boundaryClasses = s.boundaryClasses := by
+  simp only [Coordinates.boundaryClasses, s.tabulateMaps_boundary, s.tabulateMaps_embedding]
 
 private theorem contractHistory_insertedSpan {p : PresentationShape} (records : List Insertion)
     (inserted : ∀ r ∈ records, p.n ≤ r.insertedId) {d e : ℕ} {s : Coordinates p d} {t : Coordinates p e}

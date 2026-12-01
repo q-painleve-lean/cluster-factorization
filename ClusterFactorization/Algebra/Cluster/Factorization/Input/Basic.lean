@@ -473,16 +473,8 @@ theorem RankTenInput.symm_marking (input : RankTenInput) {n : ℕ} (size : input
 
 /-- Reversing an identity marking preserves the directed boundary numbering. -/
 theorem RankTenInput.symm_marking_of_preserving_zero (input : RankTenInput)
-    (marking : input.HasIdentityMarking) : input.symm.HasIdentityMarking := by
-  unfold HasIdentityMarking at marking
-  change input.marking.symm.transport input.boundary_size.symm =
-    (⟨.preserving, ⟨0, input.target.shape.history.base_pos⟩⟩ : BoundaryMarking input.target.shape.n)
-  rw [marking]
-  apply congrArg (BoundaryMarking.mk .preserving)
-  apply Fin.ext
-  have := (⟨0, input.source.shape.history.base_pos⟩ : Fin input.source.shape.n).neZero
-  change (-((⟨0, input.source.shape.history.base_pos⟩ : Fin input.source.shape.n))).val = 0
-  exact congrArg Fin.val (neg_zero : -(0 : Fin input.source.shape.n) = 0)
+    (marking : input.HasIdentityMarking) : input.symm.HasIdentityMarking :=
+  input.toStructuralInput.symm_hasIdentityMarking marking
 
 /-- Compose adjacent pullbacks in source-to-target order. -/
 def RankTenInput.comp (first second : RankTenInput) (agrees : second.source = first.target) : RankTenInput :=
@@ -513,31 +505,17 @@ def RankTenInput.comp (first second : RankTenInput) (agrees : second.source = fi
 /-- Retaining the directed numbering is closed under concatenation. -/
 theorem RankTenInput.comp_hasIdentityMarking {first second : RankTenInput} (h : second.source = first.target)
     (left : first.HasIdentityMarking) (right : second.HasIdentityMarking) :
-    (first.comp second h).HasIdentityMarking := by
-  let mid := (congrArg (fun data : RankTenBoundaryCoordinates => data.shape.n) h).trans first.boundary_size
-  change first.marking.comp (second.marking.transport mid) =
-    ⟨.preserving, ⟨0, first.source.shape.history.base_pos⟩⟩
-  unfold HasIdentityMarking at left right
-  rw [left, right]
-  simp only [BoundaryMarking.transport, BoundaryMarking.comp, ite_true, BoundaryMarking.vertices_preserving_zero]
-  congr
+    (first.comp second h).HasIdentityMarking :=
+  StructuralInput.comp_hasIdentityMarking (first := first.toStructuralInput) (second := second.toStructuralInput)
+    (congrArg RankTenBoundaryCoordinates.toValidatedPresentation h) left right
 
 /-- Read the marking of a composite in any common boundary numbering size. -/
 theorem RankTenInput.comp_marking {first second : RankTenInput} (h : second.source = first.target)
     {n : ℕ} (hn : first.source.shape.n = n) {left right : BoundaryMarking n}
     (hl : HEq first.marking left) (hr : HEq second.marking right) :
-    HEq (first.comp second h).marking (left.comp right) := by
-  let mid := (congrArg (fun data : RankTenBoundaryCoordinates => data.shape.n) h).trans first.boundary_size
-  let m := first.marking.comp (second.marking.transport mid)
-  have hl' : first.marking.transport hn = left :=
-    eq_of_heq ((first.marking.transport_heq hn).symm.trans hl)
-  have hr' : second.marking.transport (mid.trans hn) = right :=
-    eq_of_heq ((second.marking.transport_heq (mid.trans hn)).symm.trans hr)
-  have together : m.transport hn = left.comp right := by
-    unfold m
-    rw [BoundaryMarking.transport_comp, BoundaryMarking.transport_transport, hl', hr']
-  change HEq m (left.comp right)
-  exact (m.transport_heq hn).trans (heq_of_eq together)
+    HEq (first.comp second h).marking (left.comp right) :=
+  StructuralInput.comp_marking (first := first.toStructuralInput) (second := second.toStructuralInput)
+    (congrArg RankTenBoundaryCoordinates.toValidatedPresentation h) hn hl hr
 
 /-- Compose certified auxiliary actions while retaining their checked minimal action. -/
 def RankTenInput.AuxiliaryStep.comp {p q r : PresentationShape} {source : { c : RankTenBoundaryCoordinates // c.shape = p }}
