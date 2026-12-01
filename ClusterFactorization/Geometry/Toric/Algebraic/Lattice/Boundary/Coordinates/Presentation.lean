@@ -94,6 +94,11 @@ theorem ValidatedPresentation.validate_toRaw (p : ValidatedPresentation) :
   simp only [p.shape.validateShape_toRaw, Except.mapError, bind, Except.bind,
     p.shape_validate, pure, Except.pure]
 
+/-- The marked shape determines its validated lattice coordinates. -/
+@[ext] theorem ValidatedPresentation.ext {p q : ValidatedPresentation} (same : p.shape = q.shape) : p = q := by
+  have validation := congrArg (fun s : PresentationShape => s.toRaw.validate) same
+  exact Except.ok.inj (p.validate_toRaw.symm.trans (validation.trans q.validate_toRaw))
+
 /-- Successful validation retains the exact fan, labels, history and boundary origin. -/
 theorem _root_.ClusterFactorization.RawPresentation.validate_serializes {raw : RawPresentation}
     {p : ValidatedPresentation} (checked : raw.validate = .ok p) : p.shape.toRaw = raw := by

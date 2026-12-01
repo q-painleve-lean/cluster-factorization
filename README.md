@@ -18,7 +18,7 @@ Mathlib のリビジョンは TauCeti の依存関係を通じて固定してい
 
 `RawPresentation.validate` は、正則完備扇の有限表示、階数二の電荷、指定縮約列を検証し、任意階数の境界格子の標準座標を返します。`RawInput.validateStructure` は、両端点の座標、境界の符号とシフト、指定された等長行列を有限検査します。一般の射の admissibility は、有限標識と双対整数錐から定めた正錐成分と正の数値的例外類の保存を証明して与える条件です。`ClusterFactorization.factorize input admissible` は操作列と、独立再実行が指定入力そのものを返す証明を計算します。
 
-射線ベクトルで指定縮約を受け取る場合は `RawPresentation.validateContractionShape rays labels order origin` で `PresentationShape` を構成し、`shape.validate` で格子を検査します。`validateContractionShape_serializes` で入力の射線・ラベル・縮約順・起点をすべて回収できます。再実行は `replayStructural` を呼び、返された `StructuralInput` の `generatorPullback` と `marking` から自由生成元上の全作用と境界の符号・シフトを読み取ります。
+射線ベクトルで指定縮約を受け取る場合は `RawPresentation.validateContractionShape rays labels order origin` で `PresentationShape` を構成し、`shape.validate` で格子を検査します。`validateContractionShape_serializes` と `validateContractionShape_ofPresentation` で、射線・ラベル・縮約順・起点を双方向に照合できます。自由生成元上の写像から始める場合は `StructuralInput.validateGeneratorPullback` が指定格子への制限を検査し、元の全作用と境界標識を回収します。再実行は `replayStructural` を呼び、返された `StructuralInput` の `generatorPullback` と `marking` から自由生成元上の全作用と境界の符号・シフトを読み取ります。
 
 ## PR のレビュー
 

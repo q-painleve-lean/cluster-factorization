@@ -217,6 +217,9 @@ inductive UnstarError
 def rayIndexBeforeErase (q i : ℕ) : ℕ :=
   if i < q then i else i + 1
 
+theorem rayIndexBeforeErase_def (q i : ℕ) : rayIndexBeforeErase q i = if i < q then i else i + 1 :=
+  (rfl)
+
 /-- A decorated inverse star result preserves the ray of each surviving boundary vertex. -/
 structure UnstarResult (p : PresentationShape) (q : Fin p.fan.rays.size) where
   shape : PresentationShape
@@ -266,6 +269,25 @@ def unstarSubdivide (p : PresentationShape) (q : Fin p.fan.rays.size) :
         throw .inconsistentAlignment
   else
     throw .labeledRay
+
+/-- Successful inverse subdivision returns the actual history erasure and its remaining history. -/
+theorem unstarSubdivide_erasure {p : PresentationShape} {q : Fin p.fan.rays.size}
+    {r : UnstarResult p q} (checked : p.unstarSubdivide q = .ok r) :
+    p.history.erase (p.rayOfVertex.symm q) = .ok r.erasure ∧ HEq r.shape.history r.erasure.history := by
+  unfold unstarSubdivide at checked
+  split at checked
+  · rename_i labelsAvoid
+    cases erased : p.history.erase (p.rayOfVertex.symm q) with
+    | error err => simp only [erased, Except.mapError, bind, Except.bind] at checked; cases checked
+    | ok erasure =>
+      simp only [erased, Except.mapError, bind, Except.bind] at checked
+      split at checked
+      · cases checked
+      · split at checked
+        · cases checked
+          exact ⟨rfl, HEq.rfl⟩
+        · cases checked
+  · cases checked
 
 private theorem rayIndexBeforeErase_lift (f : Fan) (edge i : Fin f.rays.size) :
     rayIndexBeforeErase (f.starSubdivideInserted edge).val i.val = (f.starSubdivideLift edge i).val := by

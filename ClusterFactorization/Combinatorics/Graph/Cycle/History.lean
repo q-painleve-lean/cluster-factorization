@@ -433,6 +433,20 @@ theorem base_pos {n : ℕ} {c : Cycle n} (h : History n c) : 0 < n := by
   | initial hn => exact hn
   | insert _ _ _ ih => exact ih
 
+/-- The vertex at position zero is the original boundary origin. -/
+theorem first_vertex_id {n : ℕ} {c : Cycle n} (h : History n c) :
+    (c.vertices[0]'c.positive_length).id = 0 := by
+  induction h with
+  | initial hn => simp [Cycle.initial]
+  | @insert old prev lower edge ih =>
+    let vertices := old.vertices.insertIdx (edge.val + 1) (old.insertedVertex edge)
+    have bound : 0 < vertices.length := by
+      rw [show vertices = _ from rfl, List.length_insertIdx_of_le_length edge.isLt]
+      omega
+    change (vertices[0]'bound).id = 0
+    exact (congrArg Vertex.id (List.getElem_insertIdx_of_lt
+      (l := old.vertices) (x := old.insertedVertex edge) (Nat.zero_lt_succ edge.val) bound)).trans ih
+
 /-- On minimal IDs, reflection is negation modulo the length of the minimal cycle. -/
 def reflectId (n : ℕ) : Equiv.Perm ℕ :=
   (Equiv.neg (Fin n)).extendDomain Fin.equivSubtype
@@ -670,6 +684,10 @@ inductive EraseError
 def idAfterErase (removed id : ℕ) : ℕ :=
   if removed < id then id - 1 else id
 
+theorem idAfterErase_def (removed id : ℕ) :
+    idAfterErase removed id = if removed < id then id - 1 else id :=
+  (rfl)
+
 /-- A surviving vertex keeps its weight when its chronological ID is compacted. -/
 def vertexAfterErase (removed : ℕ) (v : Vertex) : Vertex :=
   { v with id := idAfterErase removed v.id }
@@ -694,6 +712,57 @@ def Erasure.oldPosition {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
     have hq := q.isLt
     omega)
   lift.symm ((lift q).succAbove i)
+/-- Skipping the removed position gives the original cyclic index. -/
+theorem Erasure.oldPosition_val {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
+    (e : Erasure c q) (i : Fin e.cycle.vertices.length) :
+    (e.oldPosition i).val = if i.val < q.val then i.val else i.val + 1 := by
+  simp [oldPosition, Fin.succAbove, Fin.lt_def]
+  split <;> rfl
+
+/-- The survivor map is injective. -/
+theorem Erasure.oldPosition_injective {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
+    (e : Erasure c q) : Function.Injective e.oldPosition := by
+  intro i j same
+  exact Fin.succAbove_right_injective (Equiv.injective (finCongr _).symm same)
+
+/-- A surviving position never maps to the erased vertex. -/
+theorem Erasure.oldPosition_ne {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
+    (e : Erasure c q) (i : Fin e.cycle.vertices.length) : e.oldPosition i ≠ q := by
+  intro eq
+  have vals := congrArg Fin.val eq
+  rw [e.oldPosition_val] at vals
+  split at vals <;> omega
+
+/-- Every old position except the erased vertex is a surviving position. -/
+theorem Erasure.exists_oldPosition {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
+    (e : Erasure c q) {j : Fin c.vertices.length} (survives : j ≠ q) : ∃ i, e.oldPosition i = j := by
+  let shift := finCongr (show c.vertices.length = e.cycle.vertices.length + 1 from by
+    have hs := e.length_eq
+    have hq := q.isLt
+    omega)
+  obtain ⟨i, hi⟩ := Fin.exists_succAbove_eq (fun eq : shift j = shift q => survives (shift.injective eq))
+  exact ⟨i, (congrArg shift.symm hi).trans (shift.symm_apply_apply j)⟩
+
+/-- The new ID is obtained from the surviving old ID by closing the one gap. -/
+theorem Erasure.vertex_id {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
+    (e : Erasure c q) (i : Fin e.cycle.vertices.length) :
+    e.cycle.vertices[i].id = idAfterErase c.vertices[q].id c.vertices[e.oldPosition i].id := by
+  simp only [Fin.getElem_fin]
+  rw [getElem_congr e.vertices_eq rfl i.isLt, List.getElem_map]
+  have survivors : i.val < (c.vertices.eraseIdx q.val).length := by
+    rw [List.length_eraseIdx_of_lt q.isLt, ← e.length_eq]
+    exact i.isLt
+  change idAfterErase c.vertices[q].id ((c.vertices.eraseIdx q.val)[i.val]'survivors).id = _
+  apply congrArg (idAfterErase c.vertices[q].id)
+  apply congrArg Vertex.id
+  have index := e.oldPosition_val i
+  by_cases before : i.val < q.val
+  · rw [ite_eq_left before] at index
+    rw [List.getElem_eraseIdx_of_lt _ before]
+    exact getElem_congr rfl index.symm _
+  · rw [ite_eq_right before] at index
+    rw [List.getElem_eraseIdx_of_ge _ (Nat.le_of_not_gt before)]
+    exact getElem_congr rfl index.symm _
 
 private def insertAtEndpoints {n : ℕ} (state : Σ c : Cycle n, History n c) (ends : ℕ × ℕ) :
     Option (Σ c : Cycle n, History n c) :=
@@ -845,6 +914,33 @@ def erase {n : ℕ} {c : Cycle n} (h : History n c) (q : Fin c.vertices.length) 
     else
       exact eraseRecorded (.insert prior lower edge) q
 
+private theorem eraseRecorded_inserted_id {n : ℕ} {c : Cycle n} (h : History n c)
+    {q : Fin c.vertices.length} {e : Erasure c q} (checked : h.eraseRecorded q = .ok e) :
+    n ≤ c.vertices[q].id := by
+  apply Nat.le_of_not_gt
+  intro minimal
+  unfold eraseRecorded at checked
+  dsimp only at checked
+  rw [ite_eq_left minimal] at checked
+  cases checked
+
+/-- A successful erasure removes a recorded inserted vertex. -/
+theorem erase_inserted_id {n : ℕ} {c : Cycle n} (h : History n c)
+    {q : Fin c.vertices.length} {e : Erasure c q} (checked : h.erase q = .ok e) :
+    n ≤ c.vertices[q].id := by
+  cases h with
+  | initial positive => exact (History.initial positive).eraseRecorded_inserted_id checked
+  | @insert old prior lower edge =>
+    by_cases newest : q = old.subdivideInserted lower edge
+    · subst q
+      rw [old.subdivide_inserted_id]
+      exact lower
+    · change (if equal : q = old.subdivideInserted lower edge then
+          .ok (equal.symm ▸ prior.eraseNewest lower edge)
+        else (prior.insert lower edge).eraseRecorded q) = .ok e at checked
+      rw [dite_eq_right newest] at checked
+      exact (prior.insert lower edge).eraseRecorded_inserted_id checked
+
 /-- The inverse of an appended history step restores the original cycle and history. -/
 theorem erase_inserted {n : ℕ} {c : Cycle n} (h : History n c) (lower : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) :
@@ -898,19 +994,6 @@ private theorem rotateId_zero {n : ℕ} (shift : Fin n) :
   rw [rotateId_lt shift (Nat.zero_lt_of_lt shift.isLt)]
   change ((0 : Fin n) - shift).val = (-shift).val
   rw [zero_sub]
-
-private theorem first_id {n : ℕ} {c : Cycle n} (h : History n c) :
-    (c.vertices[0]'c.positive_length).id = 0 := by
-  induction h with
-  | initial hn => simp [Cycle.initial]
-  | @insert old prev lower edge ih =>
-    let vertices := old.vertices.insertIdx (edge.val + 1) (old.insertedVertex edge)
-    have bound : 0 < vertices.length := by
-      rw [show vertices = _ from rfl, List.length_insertIdx_of_le_length edge.isLt]
-      omega
-    change (vertices[0]'bound).id = 0
-    exact (congrArg Vertex.id (List.getElem_insertIdx_of_lt
-      (l := old.vertices) (x := old.insertedVertex edge) (Nat.zero_lt_succ edge.val) bound)).trans ih
 
 /-- A rotation carries the indexed history and the cyclic list of weighted vertices. -/
 structure Rotation {n : ℕ} {c : Cycle n} (h : History n c) (shift : Fin n) where
@@ -1152,7 +1235,7 @@ theorem Rotation.rotate_neg {n : ℕ} {c : Cycle n} {h : History n c} {shift : F
       rw [List.getElem_rotate]
       exact getElem_congr rfl ((congrArg (fun x : ℕ => x % c.vertices.length)
         (Nat.add_comm j.val r.origin.val)).trans closed) _
-    rw [getElem_congr r.vertices_eq rfl j.isLt, List.getElem_map, atOrigin, h.first_id, rotateId_zero]
+    rw [getElem_congr r.vertices_eq rfl j.isLt, List.getElem_map, atOrigin, h.first_vertex_id, rotateId_zero]
   have records : r.history.insertionEndpoints.map (Prod.map (rotateId other) (rotateId other)) =
       h.insertionEndpoints := by
     rw [r.endpoints_eq, List.map_map]

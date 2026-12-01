@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Contraction
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Contraction
 
 /-! # Transport of a decorated presentation between marked fan frames -/
 
@@ -50,12 +51,22 @@ retaining the marked cycle and all the label identities. -/
   rw [p.rayOfVertex_val]
   exact congrArg Fin.val heq
 
+/-- Reframing transports the ordered contraction rays by the inverse frame equivalence. -/
+theorem inFrame_contractionRays (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan) :
+    (p.inFrame e).contractionRays = p.contractionRays.map e.rayEquiv.symm := by
+  apply contractionRays_map_of_history (p := p) (q := p.inFrame e) rfl rfl HEq.rfl e.rayEquiv.symm
+  intro i
+  apply e.rayEquiv.injective
+  exact ((e.rayEquiv_ray ((p.inFrame e).rayOfVertex i)).trans
+    (congrArg (fun j : Fin p.fan.rays.size => p.fan.rays[j]) (p.inFrame_rayOfVertex e i))).trans
+    (e.rayEquiv.apply_symm_apply _).symm
+
 @[simp] theorem inFrame_labelCount (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan) :
     (p.inFrame e).labels.size = p.labels.size := Array.size_map
 
 @[simp] theorem inFrame_label (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (i : Fin (p.inFrame e).labels.size) :
-    e.rays (p.inFrame e).labels[i] = p.labels[finCongr (p.inFrame_labelCount e) i] := by
+    e.rays ((p.inFrame e).labels[i.val]'i.isLt) = p.labels[finCongr (p.inFrame_labelCount e) i] := by
   change e.rays ((p.labels.map e.rays.symm)[i.val]'i.isLt) =
     p.labels[i.val]'(p.inFrame_labelCount e ▸ i.isLt)
   have h := Array.getElem_map e.rays.symm (xs := p.labels) (i := i.val) i.isLt

@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Shear
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Contraction
 
 /-!
 # Mutation of a decorated fan
@@ -85,6 +85,15 @@ theorem MutationResult.rayOfVertex_eq {p : PresentationShape} {k : Fin p.labels.
   apply Fin.ext
   have hs : r.shape.fan.rays.size = p.fan.rays.size := by rw [r.rays_eq, Array.size_map]
   simp only [PresentationShape.rayOfVertex_val, finCongr_apply, Fin.val_cast, r.offset_eq, hs]
+
+/-- Mutation shears the contraction rays in their original order. -/
+theorem MutationResult.contractionRays_eq {p : PresentationShape} {k : Fin p.labels.size}
+    (r : MutationResult p k) :
+    r.shape.contractionRays = p.contractionRays.map (shearRay (p.charge k)) := by
+  apply contractionRays_map_of_history r.n_eq r.vertices_eq r.history_eq
+  intro i
+  have atRay := congrArg (fun j : Fin r.shape.fan.rays.size => r.shape.fan.rays[j]) (r.rayOfVertex_eq i)
+  exact atRay.trans (p.fan.shear_ray_at r.shape.fan (p.charge k) r.rays_eq (p.rayOfVertex i))
 
 /-- Execute the integer fan mutation and transport the label on the chosen ray. -/
 def mutate (p : PresentationShape) (k : Fin p.labels.size) :

@@ -7,6 +7,9 @@
 | `RawPresentation.validate` | 組合せ検査は `RawPresentation.validateShape`、指定縮約の整数基底と交点は既存の `Boundary.coordinates` に委ねる。電荷階数二は同じ `rayDet` の非零小行列式で判定する。 |
 | `RawPresentation.validateContractionShape`、`PresentationShape.ofContractions` | `Fan.validate` で扇を検査し、`List.idxOf` と `List.pmap` で射線名を位置に直す。`History.ofTailErasures` で起点を保った細分履歴を復元し、`History.ofTailErasures_labels` で指定縮約順と照合する。 |
 | `Coordinates.projectGenerators`、`Coordinates.embedGenerators`、`StructuralInput.generatorPullback` | `Fan.reduce`・`Fan.expand` と既存の縮約射影・埋め込みを `LinearMap.comp` で合成する。往復は `Fan.reduce_expand` と `Coordinates.project_embed`、作用の合成は `StructuralInput.comp_pullbackEquiv` を使う。 |
+| `PresentationShape.eq_of_contractionData`、`validateContractionShape_ofPresentation` | `Cycle.vertexIdEquiv` と `History.ofTailErasures` で、射線名をもつ縮約列から元の有向履歴を回収する。`List.map_erase` と頂点 ID の降順から、一般の逆星細分で残りの縮約順が保たれることを導く。 |
+| `coordinates_trace`、`Coordinates.embedding_projection_eq_foldl` | 既存の座標検証から `ContractionTrace` を読み出す。`Coordinates.decomposition` と全変換例外類の直交性を使い、縮約順に射影を合成した作用と比較する。 |
+| `StructuralInput.validateGeneratorPullback` | 文字関係の商への写像を既存の `validateAuxiliaryMove` で検証する。`LinearMap.toMatrix'` で正規座標の自由生成元上の作用を全成分照合する。 |
 | `RawInput.validateStructure`、`BoundaryPullback.validate` | `Lattice.unimodularCoordinates` で整数逆行列を計算し、Gram 行列と境界像を照合する。`BoundaryMarking` で向きと起点を保持する。数学的 admissibility は別に与える。 |
 | `PresentationShape.boundaryClass_linearIndependent`、`Coordinates.boundaryAt_linearIndependent` | `Fan.ker_reduce` で厳密境界間の関係を文字関係へ戻す。Mathlib の `LinearIndependent.disjoint_span_image` と `LinearIndependent.map` で、縮約する添字を除いた族を射影する。 |
 | `Coordinates.boundaryQuotientEquiv`、`Coordinates.boundarySaturationQuotientEquivTorsion` | `Submodule.mapQ` と既存の縮約射影を使う。飽和の商は Tau Ceti の `LinearMap.comapSubquotientEquivOfSurjective` を商写像に適用して torsion 部分と照合する。 |

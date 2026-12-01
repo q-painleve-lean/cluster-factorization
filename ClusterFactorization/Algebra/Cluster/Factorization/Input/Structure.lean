@@ -673,6 +673,7 @@ inductive StructuralInput.Error
   | differentBoundarySizes
   | differentRanks
   | auxiliaryDoesNotRestrict
+  | generatorPullbackMismatch
   | badOrientation
   | shiftOutOfRange
   | wrongMatrixSize
@@ -721,6 +722,59 @@ def StructuralInput.validateAuxiliaryMove (source : Boundary.ValidatedPresentati
   else
     throw .differentRanks
 
+private theorem reindex_embedding {p : PresentationShape} {d e : ℕ} (same : d = e)
+    (C : Boundary.Coordinates p d) (x : Fin d → ℤ) :
+    (same ▸ C : Boundary.Coordinates p e).embedding
+      ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr same)) x) = C.embedding x := by
+  subst e
+  rfl
+
+/-- Successful checking recovers the prescribed marking and the restriction of the auxiliary map. -/
+theorem StructuralInput.validateAuxiliaryMove_sound {source : Boundary.ValidatedPresentation}
+    {q : PresentationShape} {size : q.n = source.shape.n} {marking : BoundaryMarking source.shape.n}
+    {L : q.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates}
+    {out : {a : StructuralInput // a.source = source ∧ a.target.shape = q}}
+    (checked : StructuralInput.validateAuxiliaryMove source q size marking L = .ok out) :
+    HEq out.val.marking marking ∧ ∀ x : Fin out.val.target.rank → ℤ,
+      L ((Eq.mp (congrArg (fun p : PresentationShape => Boundary.Coordinates p out.val.target.rank) out.property.2)
+        out.val.target.contracted).embedding x) =
+        source.contracted.embedding
+          (Eq.mp (congrArg (fun p : Boundary.ValidatedPresentation => Fin p.rank → ℤ) out.property.1)
+            (out.val.pullbackEquiv x)) := by
+  unfold StructuralInput.validateAuxiliaryMove at checked
+  cases decoded : q.validate with
+  | error err => simp only [decoded, Except.mapError, bind, Except.bind] at checked; cases checked
+  | ok result =>
+    obtain ⟨target, same⟩ := result
+    subst q
+    simp only [decoded, Except.mapError, bind, Except.bind] at checked
+    split at checked
+    · rename_i rank
+      let t : Boundary.Coordinates target.shape source.rank := rank ▸ target.contracted
+      cases rows : source.contracted.restrictionMatrix t L with
+      | none => rw [rows] at checked; cases checked
+      | some A =>
+        rw [rows] at checked
+        let boundary (j : Fin target.shape.n) :=
+          source.contracted.boundaryAt (marking.vertices (finCongr size j))
+        change (show Except StructuralInput.Error
+          {a : StructuralInput // a.source = source ∧ a.target.shape = target.shape} from do
+          let certificate ← (BoundaryPullback.validate source.contracted.gram t.gram boundary
+            t.boundaryAt A).mapError .pullback
+          return ⟨⟨source, target, rank, size, marking, A, certificate⟩, rfl, rfl⟩) = _ at checked
+        cases certificate : BoundaryPullback.validate source.contracted.gram t.gram boundary t.boundaryAt A with
+        | error err => simp only [certificate, Except.mapError, bind, Except.bind] at checked; cases checked
+        | ok valid =>
+          simp only [certificate, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
+          cases Except.ok.inj checked
+          refine ⟨HEq.rfl, fun x => ?_⟩
+          let E := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr rank)
+          have evaluation := (source.contracted.restrictionMatrix_eq_some t L A).mp rows (E x)
+          rw [reindex_embedding rank target.contracted x] at evaluation
+          exact evaluation.trans (congrArg source.contracted.embedding
+            ((LinearMap.congr_fun valid.equiv_eq (E x)).symm))
+    · cases checked
+
 /-- If the supplied auxiliary action restricts to a structural certificate,
 independent verification recovers that certificate and its exact matrix. -/
 theorem StructuralInput.validateAuxiliaryMove_eq_ok (input : StructuralInput)
@@ -735,18 +789,12 @@ theorem StructuralInput.validateAuxiliaryMove_eq_ok (input : StructuralInput)
   let source := input.source
   let target := input.target
   let t : Boundary.Coordinates target.shape source.rank := input.sameRank ▸ target.contracted
-  have reindex {p : PresentationShape} {d e : ℕ} (same : d = e) (C : Boundary.Coordinates p d)
-      (x : Fin d → ℤ) :
-      (same ▸ C : Boundary.Coordinates p e).embedding
-        ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr same)) x) = C.embedding x := by
-    subst e
-    rfl
   have contained : source.contracted.restrictionMatrix t L = some input.matrix := by
     apply (source.contracted.restrictionMatrix_eq_some t L input.matrix).mpr
     let C := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr input.sameRank)
     intro x
     obtain ⟨y, rfl⟩ := C.surjective x
-    rw [reindex input.sameRank target.contracted y]
+    rw [reindex_embedding input.sameRank target.contracted y]
     have matrix := LinearMap.congr_fun input.pullback.equiv_eq (C y)
     exact (embedded y).trans (congrArg source.contracted.embedding matrix)
   unfold StructuralInput.validateAuxiliaryMove

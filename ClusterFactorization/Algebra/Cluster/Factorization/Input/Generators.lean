@@ -113,4 +113,58 @@ theorem ext_generatorPullback {a b : StructuralInput}
       exact Function.LeftInverse.injective s.contracted.projectGenerators_embedGenerators
         (left.symm.trans (equal.trans right))
 
+/-- Check a candidate action on the free toric and exceptional coefficients. The map must
+act as a signed isometry on the contracted lattices and return the normalized source
+representative on every input. The result retains both endpoints, the marking and the full map. -/
+def validateGeneratorPullback (source target : Boundary.ValidatedPresentation)
+    (size : target.shape.n = source.shape.n) (marking : BoundaryMarking source.shape.n)
+    (G : target.shape.fan.Generators target.shape.labels.size →ₗ[ℤ]
+      source.shape.fan.Generators source.shape.labels.size) :
+    Except Error {a : StructuralInput // a.source = source ∧ a.target = target ∧
+      HEq a.marking marking ∧ HEq a.generatorPullback G} :=
+  let L := (source.shape.fan.reduce source.shape.labels.size).comp
+    (G.comp (target.shape.fan.expand target.shape.labels.size))
+  match checked : validateAuxiliaryMove source target.shape size marking L with
+  | .error err => .error err
+  | .ok out =>
+    let targetEq := Boundary.ValidatedPresentation.ext out.property.2
+    let types := congrArg₂ (fun (t s : Boundary.ValidatedPresentation) =>
+      t.shape.fan.Generators t.shape.labels.size →ₗ[ℤ] s.shape.fan.Generators s.shape.labels.size)
+      targetEq out.property.1
+    let recovered := cast types out.val.generatorPullback
+    if same : LinearMap.toMatrix' recovered = LinearMap.toMatrix' G then
+      .ok ⟨out.val, out.property.1, targetEq, (validateAuxiliaryMove_sound checked).1,
+        (cast_heq types out.val.generatorPullback).symm.trans
+          (heq_of_eq (LinearMap.toMatrix'.injective same))⟩
+    else
+      .error .generatorPullbackMismatch
+
+/-- The generator coordinates of a structural certificate are accepted and recover that
+certificate exactly. Together with the result type this characterizes successful checking. -/
+@[simp] theorem validateGeneratorPullback_generatorPullback (a : StructuralInput) :
+    validateGeneratorPullback a.source a.target a.sameBoundarySize a.marking a.generatorPullback =
+      .ok ⟨a, rfl, rfl, HEq.rfl, HEq.rfl⟩ := by
+  let r := a.source.shape.fan.reduce a.source.shape.labels.size
+  let e := a.target.shape.fan.expand a.target.shape.labels.size
+  let L := r.comp (a.generatorPullback.comp e)
+  have exactRestriction (x : Fin a.target.rank → ℤ) :
+      L (a.target.contracted.embedding x) = a.source.contracted.embedding (a.pullbackEquiv x) := by
+    change r (a.generatorPullback (e (a.target.contracted.embedding x))) = _
+    rw [← a.target.contracted.embedGenerators_apply, a.generatorPullback_embedGenerators]
+    exact a.source.contracted.reduce_embedGenerators _
+  have verified := a.validateAuxiliaryMove_eq_ok rfl a.sameBoundarySize L exactRestriction
+  unfold validateGeneratorPullback
+  dsimp only
+  split
+  · rename_i err rejected
+    change validateAuxiliaryMove a.source a.target.shape a.sameBoundarySize a.marking L = .error err at rejected
+    rw [verified] at rejected
+    cases rejected
+  · rename_i out checked
+    change validateAuxiliaryMove a.source a.target.shape a.sameBoundarySize a.marking L = .ok out at checked
+    have same := Except.ok.inj (checked.symm.trans verified)
+    subst out
+    change (if h : LinearMap.toMatrix' a.generatorPullback = LinearMap.toMatrix' a.generatorPullback then _ else _) = _
+    rw [dite_eq_left rfl]
+
 end ClusterFactorization.StructuralInput

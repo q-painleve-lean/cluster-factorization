@@ -1025,6 +1025,75 @@ theorem coordinates_of_trace {p : PresentationShape} {final contracted}
     trace.run (initialCoordinates p) (initialCoordinates_boundaryClasses p)
   exact ⟨d, s, checked, boundary, exceptional.trans (List.append_nil _)⟩
 
+private theorem contractHistory_trace {p : PresentationShape} (records : List Insertion)
+    {d e : ℕ} {s : Coordinates p d} {t : Coordinates p e}
+    (checked : contractHistory records d s = .ok ⟨e, t⟩) :
+    ∃ removed, ContractionTrace p records s.boundaryClasses t.boundaryClasses removed ∧
+      t.exceptional = removed.reverse ++ s.exceptional := by
+  induction records generalizing d with
+  | nil =>
+    cases Except.ok.inj checked
+    exact ⟨[], .nil _, (List.nil_append _).symm⟩
+  | cons first rest ih =>
+    cases d with
+    | zero => cases checked
+    | succ d =>
+      rw [contractHistory, Coordinates.contract] at checked
+      cases found : s.checkCenter first with
+      | error err => rw [found] at checked; cases checked
+      | ok center =>
+        rw [found] at checked
+        let next := (Coordinates.contractAt center).tabulateMaps
+        let q := s.embedding center.node.2
+        obtain ⟨removed, trace, exceptions⟩ := ih (s := next) checked
+        have vertex := List.mem_of_find?_eq_some center.found
+        have test : (center.node.1 == first.insertedId) = true :=
+          List.find?_some (p := fun v : ℕ × (Fin (d + 1) → ℤ) => v.1 == first.insertedId) center.found
+        have id : center.node.1 = first.insertedId := beq_iff_eq.mp test
+        have mem : (first.insertedId, q) ∈ s.boundaryClasses :=
+          List.mem_map.mpr ⟨center.node, vertex, Prod.ext id rfl⟩
+        have square : (p.fan.gram p.labels.size).toBilin' q q = -1 :=
+          (s.pairing _ _).trans center.square
+        have incidence (v) (mem : v ∈ s.boundaryClasses) (different : v.1 ≠ first.insertedId) :
+            (p.fan.gram p.labels.size).toBilin' v.2 q = first.expectedIntersection v.1 := by
+          obtain ⟨w, hw, rfl⟩ := List.mem_map.mp mem
+          exact (s.pairing _ _).trans (center.incidence w (List.mem_filter.mpr ⟨hw, bne_iff_ne.mpr different⟩))
+        have nextBoundary :
+            next.boundaryClasses = (s.boundaryClasses.filter (fun v => v.1 != first.insertedId)).map
+              (fun v => (v.1, v.2 + (p.fan.gram p.labels.size).toBilin' v.2 q • q)) := by
+          rw [Coordinates.tabulateMaps_boundaryClasses, Coordinates.contractAt_boundaryClasses]
+          rfl
+        rw [nextBoundary] at trace
+        refine ⟨(first.insertedId, q) :: removed, .cons q mem square incidence trace, ?_⟩
+        have nextExceptional : next.exceptional = (first.insertedId, q) :: s.exceptional := rfl
+        rw [exceptions, nextExceptional, List.reverse_cons, List.append_assoc, List.singleton_append]
+
+/-- Successful coordinate computation certifies the contraction sequence in the auxiliary lattice. -/
+theorem coordinates_trace {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
+    (checked : coordinates p = .ok ⟨d, s⟩) :
+    ∃ removed, ContractionTrace p p.history.reverseInsertions p.markedBoundaryClasses s.boundaryClasses removed ∧
+      s.exceptional = removed.reverse := by
+  obtain ⟨removed, trace, exceptions⟩ := contractHistory_trace p.history.reverseInsertions checked
+  rw [initialCoordinates_boundaryClasses] at trace
+  exact ⟨removed, trace, exceptions.trans (List.append_nil _)⟩
+
+/-- The embedding after projection is the composite of the elementary integer projections,
+read in contraction order. -/
+theorem Coordinates.embedding_projection_eq_foldl {p : PresentationShape} {d : ℕ}
+    (s : Coordinates p d) (x : p.LatticeCoordinates) :
+    s.embedding (s.projection x) =
+      s.exceptional.reverse.foldl (fun y a => y + (p.fan.gram p.labels.size).toBilin' y a.2 • a.2) x := by
+  have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
+  have reversed : s.exceptional.reverse.Pairwise
+      (fun a b => (p.fan.gram p.labels.size).toBilin' a.2 b.2 = 0) := by
+    apply List.pairwise_reverse.mpr
+    exact s.exceptional_pairs.imp (fun {a b} orth => (symm.eq b.2 a.2).trans orth)
+  have folded := Lattice.foldl_add_pairing_smul (p.fan.gram p.labels.size).toBilin'
+    (s.exceptional.reverse.map Prod.snd) (List.pairwise_map.mpr reversed) x
+  simp only [List.foldl_map, List.map_map] at folded
+  rw [folded, List.map_reverse, List.sum_reverse]
+  exact s.decomposition x
+
 /-- Successful contraction lowers the auxiliary rank by the number of insertion records. -/
 theorem coordinates_rank {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
     (checked : coordinates p = .ok ⟨d, s⟩) :

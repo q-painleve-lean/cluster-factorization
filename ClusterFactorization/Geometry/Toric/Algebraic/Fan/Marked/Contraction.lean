@@ -18,10 +18,7 @@ namespace ClusterFactorization.PresentationShape
 
 /-- The rays removed by the specified history, in contraction order. -/
 def contractionRays (p : PresentationShape) : List (ℤ × ℤ) :=
-  let position := p.cycle.vertexIdEquiv.symm
-  p.history.reverseInsertions.attach.map fun step =>
-    let vertex := position ⟨step.val.insertedId, p.history.reverseInsertions_id_lt step.property⟩
-    p.fan.rays[p.rayOfVertex vertex]
+  p.history.erasurePositions.map fun position => p.fan.rays[p.rayOfVertex position]
 
 @[simp] theorem length_contractionRays (p : PresentationShape) :
     p.contractionRays.length = p.history.reverseInsertions.length := by
@@ -32,8 +29,27 @@ theorem contractionRays_getElem? (p : PresentationShape) (k : ℕ) (bound : k < 
     let id : Fin p.cycle.vertices.length :=
       ⟨p.history.reverseInsertions[k].insertedId, p.history.reverseInsertions_id_lt (List.getElem_mem bound)⟩
     p.contractionRays[k]? = some p.fan.rays[p.rayOfVertex (p.cycle.vertexIdEquiv.symm id)] := by
-  unfold contractionRays
-  rw [List.getElem?_eq_getElem (by simpa using bound), List.getElem_map, List.getElem_attach]
+  rw [contractionRays, List.getElem?_map, p.history.erasurePositions_getElem? k bound, Option.map_some]
+
+/-- A star subdivision puts the new ray first in the specified contraction order. -/
+@[simp] theorem starSubdivide_contractionRays (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    (p.starSubdivide edge).contractionRays =
+      (p.fan.rays[p.rayOfVertex edge] + p.fan.rays[p.rayOfVertex (finRotate _ edge)]) :: p.contractionRays := by
+  let q := p.starSubdivide edge
+  let ord := p.history
+  let lower := ord.minimal_le
+  let ray := p.rayOfVertex edge
+  let named (i : Fin (p.cycle.subdivide lower edge).vertices.length) := q.fan.rays[q.rayOfVertex i]
+  change (ord.insert lower edge).erasurePositions.map named = _
+  rw [Boundary.History.erasurePositions_insert, List.map_cons, List.map_map]
+  congr 1
+  · have atRay := congrArg (fun i : Fin q.fan.rays.size => q.fan.rays[i]) (p.starSubdivide_rayOfInsertedVertex edge)
+    exact atRay.trans ((p.fan.starSubdivide_get_inserted ray).trans
+      (congrArg (fun v => p.fan.rays[ray] + p.fan.rays[v]) (p.rayOfVertex_succ edge).symm))
+  · apply List.map_congr_left
+    intro i _
+    have atRay := congrArg (fun j : Fin q.fan.rays.size => q.fan.rays[j]) (p.starSubdivide_rayOfVertex edge i)
+    exact atRay.trans (p.fan.starSubdivide_get_lift ray (p.rayOfVertex i))
 
 private def cyclicRayIndices (f : Fan) (origin : Fin f.rays.size) : List (Fin f.rays.size) :=
   List.ofFn (Fin.cycleIndices rfl origin)
@@ -148,6 +164,158 @@ private theorem ofContractions_reverseInsertions :
   · have beyond : p.contractionRays.length ≤ k := by
       simpa only [length_contractionRays, steps] using Nat.le_of_not_gt bound
     rw [List.getElem?_eq_none beyond, List.getElem?_eq_none (by simpa using Nat.le_of_not_gt bound)]
+
+private def cycleRayNames (p : PresentationShape) : Fin p.cycle.vertices.length ↪ (ℤ × ℤ) :=
+  ⟨fun i => p.fan.rays[p.rayOfVertex i], fun _ _ eq =>
+    p.rayOfVertex.injective (p.fan.ray_index_injective eq)⟩
+
+/-- If the directed history is kept, a pointwise map on the rays of its vertices induces
+the same map on the ordered names of the contractions. -/
+theorem contractionRays_map_of_history {p q : PresentationShape} (size : q.n = p.n)
+    (vertices : q.cycle.vertices = p.cycle.vertices) (history : HEq q.history p.history)
+    (f : (ℤ × ℤ) → ℤ × ℤ)
+    (rays : ∀ i : Fin p.cycle.vertices.length,
+      q.fan.rays[q.rayOfVertex (finCongr (congrArg List.length vertices).symm i)] = f p.fan.rays[p.rayOfVertex i]) :
+    q.contractionRays = p.contractionRays.map f := by
+  unfold contractionRays
+  rw [Boundary.History.erasurePositions_eq_map_of_heq size vertices history, List.map_map, List.map_map]
+  exact List.map_congr_left (fun i _ => rays i)
+
+/-- A successful inverse subdivision removes just the selected ray from the named contraction
+order. The surviving contractions keep their relative order, including for a non-newest leaf. -/
+theorem unstarSubdivide_contractionRays {p : PresentationShape} {q : Fin p.fan.rays.size}
+    {r : UnstarResult p q} (checked : p.unstarSubdivide q = .ok r) :
+    r.shape.contractionRays = p.contractionRays.erase p.fan.rays[q] := by
+  obtain ⟨erased, remaining⟩ := unstarSubdivide_erasure checked
+  have inserted := p.history.erase_inserted_id erased
+  have exactRays := (Fan.unstarSubdivide_sound r.fan_ok).1
+  have surviving (i : Fin r.erasure.cycle.vertices.length) :
+      r.shape.cycleRayNames (finCongr (congrArg List.length r.cycle_eq).symm i) =
+        p.cycleRayNames (r.erasure.oldPosition i) := by
+    let j := r.shape.rayOfVertex (finCongr (congrArg List.length r.cycle_eq).symm i)
+    let old := p.rayOfVertex (r.erasure.oldPosition i)
+    have aligned : old.val = rayIndexBeforeErase q.val j.val := r.alignment i
+    rw [rayIndexBeforeErase_def] at aligned
+    have bound : j.val < (p.fan.rays.eraseIdx q.val).size := exactRays ▸ j.isLt
+    change r.shape.fan.rays[j] = p.fan.rays[old]
+    refine (getElem_congr exactRays rfl j.isLt).trans ?_
+    change (p.fan.rays.eraseIdx q.val)[j.val]'bound = p.fan.rays[old.val]'old.isLt
+    rw [Array.getElem_eraseIdx q.isLt bound]
+    split
+    · rename_i earlier
+      rw [ite_eq_left earlier] at aligned
+      exact getElem_congr rfl aligned.symm _
+    · rename_i later
+      rw [ite_eq_right later] at aligned
+      exact getElem_congr rfl aligned.symm _
+  change r.shape.history.erasurePositions.map r.shape.cycleRayNames =
+    (p.history.erasurePositions.map p.cycleRayNames).erase p.fan.rays[q]
+  rw [Boundary.History.erasurePositions_eq_map_of_heq r.n_eq r.cycle_eq remaining, List.map_map]
+  calc
+    _ = (r.erasure.history.erasurePositions.map r.erasure.oldPosition).map p.cycleRayNames := by
+      rw [List.map_map]
+      exact List.map_congr_left (fun i _ => surviving i)
+    _ = _ := by
+      rw [r.erasure.erasurePositions_map p.history inserted, List.map_erase p.cycleRayNames.injective]
+      apply congrArg ((p.history.erasurePositions.map p.cycleRayNames).erase)
+      change p.fan.rays[p.rayOfVertex (p.rayOfVertex.symm q)] = p.fan.rays[q]
+      exact congrArg (fun i : Fin p.fan.rays.size => p.fan.rays[i]) (p.rayOfVertex.apply_symm_apply q)
+
+private theorem cycleRayNames_eq (p : PresentationShape) :
+    List.ofFn p.cycleRayNames = (cyclicRayIndices p.fan p.offset).map (fun i => p.fan.rays[i]) := by
+  apply List.ext_getElem (by simpa only [cyclicRayIndices, List.length_ofFn, List.length_map] using p.cycle_length)
+  intro j hj hk
+  rw [List.getElem_ofFn, List.getElem_map]
+  have kj : j < (List.ofFn (Fin.cycleIndices rfl p.offset)).length := by
+    simpa only [List.length_map, cyclicRayIndices] using hk
+  change p.fan.rays[p.rayOfVertex ⟨j, by simpa only [List.length_ofFn] using hj⟩] =
+    p.fan.rays[(List.ofFn (Fin.cycleIndices rfl p.offset))[j]'kj]
+  have atRay : (List.ofFn (Fin.cycleIndices rfl p.offset))[j]'kj =
+      p.rayOfVertex ⟨j, by simpa only [List.length_ofFn] using hj⟩ := by
+    rw [List.getElem_ofFn]
+    apply Fin.ext
+    rfl
+  exact congrArg (fun i : Fin p.fan.rays.size => p.fan.rays[i]) atRay.symm
+
+private theorem contractionRays_subset (p : PresentationShape) : p.contractionRays ⊆ p.fan.rays.toList := by
+  intro u mem
+  obtain ⟨j, _, rfl⟩ := List.mem_map.mp mem
+  exact Array.getElem_mem_toList (p.rayOfVertex j).isLt
+
+private theorem contractionRays_nodup (p : PresentationShape) : p.contractionRays.Nodup :=
+  p.history.erasurePositions_nodup.map p.cycleRayNames.injective
+
+private theorem origin_not_mem_contractionRays (p : PresentationShape) : p.fan.rays[p.offset] ∉ p.contractionRays := by
+  intro mem
+  obtain ⟨j, erased, atOrigin⟩ := List.mem_map.mp mem
+  let first : Fin p.cycle.vertices.length := ⟨0, p.cycle.positive_length⟩
+  have atFirst : p.rayOfVertex first = p.offset := Fin.cycleIndices_first p.cycle_length p.offset first rfl
+  have same := p.rayOfVertex.injective ((p.fan.ray_index_injective atOrigin).trans atFirst.symm)
+  have erasedFirst : first ∈ p.history.erasurePositions := same ▸ erased
+  have id := p.history.mem_erasurePositions_iff.mp erasedFirst
+  change p.n ≤ (p.cycle.vertices[0]'p.cycle.positive_length).id at id
+  rw [p.history.first_vertex_id] at id
+  exact (Nat.not_le_of_lt p.history.base_pos) id
+
+private theorem contractionRays_subset_namedTail (p : PresentationShape) :
+    p.contractionRays ⊆ (List.ofFn p.cycleRayNames).tail := by
+  intro ray mem
+  obtain ⟨i, _, rfl⟩ := List.mem_map.mp mem
+  have named : p.cycleRayNames i ∈ List.ofFn p.cycleRayNames := List.mem_ofFn.mpr ⟨i, rfl⟩
+  have anchor : p.fan.rays[p.offset] :: (List.ofFn p.cycleRayNames).tail = List.ofFn p.cycleRayNames := by
+    rw [p.cycleRayNames_eq, ← cyclicRayIndices_cons p.fan p.offset, List.map_cons, List.tail_cons]
+  rw [← anchor] at named
+  refine (List.mem_cons.mp named).resolve_left ?_
+  intro equal
+  apply p.origin_not_mem_contractionRays
+  exact equal ▸ mem
+
+private theorem cycleRayNames_tail_count (p : PresentationShape) :
+    (List.ofFn p.cycleRayNames).tail.length + 1 = p.n + p.contractionRays.length := by
+  rw [List.length_tail, List.length_ofFn, length_contractionRays, p.history.reverseInsertions_length]
+  have := p.cycle.positive_length
+  have := p.history.minimal_le
+  omega
+
+/-- The fan, labels in order, named contractions in order, and boundary origin determine
+all of the directed history and the marked presentation. -/
+theorem eq_of_contractionData {p q : PresentationShape}
+    (rays : p.fan.rays = q.fan.rays)
+    (labels : p.labels.toList.map (fun i => p.fan.rays[i]) = q.labels.toList.map (fun i => q.fan.rays[i]))
+    (order : p.contractionRays = q.contractionRays)
+    (origin : p.fan.rays[p.offset] = q.fan.rays[q.offset]) : p = q := by
+  have count := congrArg List.length order
+  rw [length_contractionRays, length_contractionRays, p.history.reverseInsertions_length,
+    q.history.reverseInsertions_length, p.cycle_length, q.cycle_length] at count
+  have pBounds := p.history.minimal_le.trans_eq p.cycle_length
+  have qBounds := q.history.minimal_le.trans_eq q.cycle_length
+  have minimal : p.n = q.n := by
+    have same := congrArg Array.size rays
+    omega
+  have sameFan := Fan.ext rays
+  cases p with
+  | mk fan a n c h ca r =>
+    cases q with
+    | mk fan' b m d k cb s =>
+      dsimp only at sameFan minimal labels origin
+      subst fan' m
+      have sameLabels : a = b := Array.toList_inj.mp (fan.ray_index_injective.list_map labels)
+      have sameOrigin : r = s := fan.ray_index_injective origin
+      subst b s
+      let p : PresentationShape := ⟨fan, a, n, c, h, ca, r⟩
+      let q : PresentationShape := ⟨fan, a, n, d, k, cb, r⟩
+      change p.contractionRays = q.contractionRays at order
+      have names : (List.ofFn p.cycleRayNames).tail = (List.ofFn q.cycleRayNames).tail := by
+        rw [p.cycleRayNames_eq, q.cycleRayNames_eq]
+      let tail := (List.ofFn p.cycleRayNames).tail
+      have left := h.ofTailErasures_erasurePositions p.cycleRayNames p.contractionRays tail rfl rfl
+        p.contractionRays_nodup p.contractionRays_subset_namedTail p.cycleRayNames_tail_count
+      have right := k.ofTailErasures_erasurePositions q.cycleRayNames p.contractionRays tail order names
+        p.contractionRays_nodup p.contractionRays_subset_namedTail p.cycleRayNames_tail_count
+      obtain ⟨cycles, histories⟩ := Sigma.mk.inj_iff.mp (left.symm.trans right)
+      subst d
+      cases eq_of_heq histories
+      rfl
 
 end ClusterFactorization.PresentationShape
 
@@ -303,5 +471,19 @@ theorem validateContractionShape_exists_iff {rays : Array (ℤ × ℤ)} {labels 
         · simp_all [throw]
       · simp_all [throw]
     · simp_all [throw]
+
+/-- Decoding the named contractions of a marked presentation returns that exact presentation. -/
+@[simp] theorem validateContractionShape_ofPresentation (p : PresentationShape) :
+    validateContractionShape p.fan.rays (p.labels.toList.map (fun i => p.fan.rays[i.val]'i.isLt))
+      p.contractionRays (p.fan.rays[p.offset.val]'p.offset.isLt) = .ok p := by
+  have labelRays : p.labels.toList.map (fun i => p.fan.rays[i]) ⊆ p.fan.rays.toList := by
+    intro ray mem
+    obtain ⟨i, _, rfl⟩ := List.mem_map.mp mem
+    exact Array.getElem_mem_toList i.isLt
+  obtain ⟨q, checked⟩ := validateContractionShape_exists_iff.mpr
+    ⟨p.fan.smoothCycle, labelRays, p.contractionRays_subset, Array.getElem_mem_toList p.offset.isLt,
+      p.contractionRays_nodup, p.origin_not_mem_contractionRays⟩
+  obtain ⟨rays, labels, order, origin⟩ := validateContractionShape_serializes checked
+  exact checked.trans (congrArg Except.ok (PresentationShape.eq_of_contractionData rays labels order origin))
 
 end ClusterFactorization.RawPresentation

@@ -145,4 +145,21 @@ theorem contractionCoordinates_pairing {m : ℕ}
     hq, horth, horth']
   ring
 
+/-- For pairwise orthogonal directions, successive pairing corrections use the same
+coefficients as taking each pairing with the original vector. -/
+theorem foldl_add_pairing_smul {R M : Type*} [CommSemiring R] [AddCommMonoid M] [Module R M]
+    (B : LinearMap.BilinForm R M) (directions : List M)
+    (orthogonal : directions.Pairwise (fun a b => B a b = 0)) (x : M) :
+    directions.foldl (fun y a => y + B y a • a) x = x + (directions.map (fun a => B x a • a)).sum := by
+  induction directions generalizing x with
+  | nil => simp
+  | cons a rest ih =>
+    obtain ⟨first, others⟩ := List.pairwise_cons.mp orthogonal
+    rw [List.foldl_cons, ih others, List.map_cons, List.sum_cons]
+    have unchanged : (rest.map fun b => B (x + B x a • a) b • b) = rest.map (fun b => B x b • b) := by
+      apply List.map_congr_left
+      intro b hb
+      simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, first b hb, smul_zero, add_zero]
+    rw [unchanged, add_assoc]
+
 end ClusterFactorization.Lattice
