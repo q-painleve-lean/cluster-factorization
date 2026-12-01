@@ -8,7 +8,8 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.BoundaryIndex
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Norm
-import Mathlib.Algebra.Field.ZMod
+import ClusterFactorization.Data.ZMod.Two
+import ClusterFactorization.Data.ZMod.Three
 import ClusterFactorization.LinearAlgebra.Matrix.Minors
 
 /-! # Extending a signed identification of charge minors to the ray lattice -/
@@ -18,88 +19,6 @@ public section
 open scoped BigOperators
 
 namespace ClusterFactorization
-
-private theorem modTwo_nonzero_add_mul (a c t : ZMod 2) :
-    a ≠ 0 → c ≠ 0 → a + t * c ≠ 0 → t = 0 := by
-  revert a c t
-  decide
-
-private theorem modThree_of_square_sum_zero (w : Fin 3 → ZMod 3) :
-    (∑ i, w i ^ 2) = 0 → (∃ i, w i ≠ 0) → ∀ i, w i ≠ 0 := by
-  revert w
-  decide
-
-private theorem modThree_constant_of_sum_zero (w : Fin 3 → ZMod 3) :
-    (∑ i, w i) = 0 → (∀ i, w i ≠ 0) → ∀ i j, w i = w j := by
-  revert w
-  decide
-
-private theorem shear_modTwo {I : Type*} [Fintype I] (a a' c : I → ℤ) (t : ℤ)
-    (before : ∀ i, ¬ (2 : ℤ) ∣ a i) (after : ∀ i, ¬ (2 : ℤ) ∣ a' i)
-    (slope : ∀ i, a' i = a i + t * c i)
-    (u : I → ℤ) (bezout : ∑ i, c i * u i = 1) : (2 : ℤ) ∣ t := by
-  have castBezout : ∑ i, (c i : ZMod 2) * (u i : ZMod 2) = 1 := by
-    simpa only [map_sum, map_mul, map_one, Int.coe_castRingHom] using
-      congrArg (Int.castRingHom (ZMod 2)) bezout
-  obtain ⟨j, hj⟩ : ∃ i, (c i : ZMod 2) ≠ 0 := by
-    by_contra! all
-    simp [all] at castBezout
-  have castSlope : (a' j : ZMod 2) = (a j : ZMod 2) + (t : ZMod 2) * (c j : ZMod 2) := by
-    simpa only [map_add, map_mul, Int.coe_castRingHom] using
-      congrArg (Int.castRingHom (ZMod 2)) (slope j)
-  have ha : (a j : ZMod 2) ≠ 0 := fun z => before j ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp z)
-  have ha' : (a' j : ZMod 2) ≠ 0 := fun z => after j ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp z)
-  exact (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp (modTwo_nonzero_add_mul _ _ _ ha hj (castSlope ▸ ha'))
-
-private theorem shear_modThree (a a' c w u : Fin 3 → ℤ) (t : ℤ) (pivot : Fin 3)
-    (before : ∀ i, ¬ (3 : ℤ) ∣ a i) (after : ∀ i, ¬ (3 : ℤ) ∣ a' i) (atPivot : c pivot = 0)
-    (slope : ∀ i, a' i = a i + t * c i)
-    (bezout : ∑ i, c i * u i = 1)
-    (sumA : ∑ i, a i * w i = 0) (sumC : ∑ i, c i * w i = 0)
-    (sumSquares : (3 : ℤ) ∣ ∑ i, w i ^ 2) (nonzero : ∃ i, ¬ (3 : ℤ) ∣ w i) : (3 : ℤ) ∣ t := by
-  have castSquares : ∑ i, (w i : ZMod 3) ^ 2 = 0 := by
-    have h := (ZMod.intCast_zmod_eq_zero_iff_dvd (∑ i, w i ^ 2) 3).mpr sumSquares
-    change Int.castRingHom (ZMod 3) (∑ i, w i ^ 2) = 0 at h
-    simpa only [map_sum, map_pow, Int.coe_castRingHom] using h
-  have castNonzero : ∃ i, (w i : ZMod 3) ≠ 0 := by
-    obtain ⟨i, hi⟩ := nonzero
-    exact ⟨i, fun zero => hi ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp zero)⟩
-  let _ : Fact (Nat.Prime 3) := ⟨by decide⟩
-  have hw := modThree_of_square_sum_zero _ castSquares castNonzero
-  have sumA' : ∑ i, a' i * w i = 0 := by
-    simp_rw [slope, add_mul, mul_assoc, Finset.sum_add_distrib, ← Finset.mul_sum, sumA, sumC, mul_zero,
-      add_zero]
-  let v (i : Fin 3) := (a i : ZMod 3) * (w i : ZMod 3)
-  let v' (i : Fin 3) := (a' i : ZMod 3) * (w i : ZMod 3)
-  have sv : ∑ i, v i = 0 := by
-    simpa only [v, map_sum, map_mul, map_zero, Int.coe_castRingHom] using
-      congrArg (Int.castRingHom (ZMod 3)) sumA
-  have sv' : ∑ i, v' i = 0 := by
-    simpa only [v', map_sum, map_mul, map_zero, Int.coe_castRingHom] using
-      congrArg (Int.castRingHom (ZMod 3)) sumA'
-  have hv (i : Fin 3) : v i ≠ 0 := mul_ne_zero
-    (fun z => before i ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp z)) (hw i)
-  have hv' (i : Fin 3) : v' i ≠ 0 := mul_ne_zero
-    (fun z => after i ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp z)) (hw i)
-  have matching : v' pivot = v pivot := by simp [v', v, slope, atPivot]
-  have all (i : Fin 3) : v' i = v i :=
-    (modThree_constant_of_sum_zero _ sv' hv' i pivot).trans
-      (matching.trans (modThree_constant_of_sum_zero _ sv hv pivot i))
-  have castBezout : ∑ i, (c i : ZMod 3) * (u i : ZMod 3) = 1 := by
-    simpa only [map_sum, map_mul, map_one, Int.coe_castRingHom] using
-      congrArg (Int.castRingHom (ZMod 3)) bezout
-  obtain ⟨j, hj⟩ : ∃ i, (c i : ZMod 3) ≠ 0 := by
-    by_contra! allZero
-    simp [allZero] at castBezout
-  have matchingA : (a' j : ZMod 3) = (a j : ZMod 3) :=
-    mul_right_cancel₀ (hw j) (all j)
-  have castSlope : (a' j : ZMod 3) = (a j : ZMod 3) + (t : ZMod 3) * (c j : ZMod 3) := by
-    simpa only [map_add, map_mul, Int.coe_castRingHom] using
-      congrArg (Int.castRingHom (ZMod 3)) (slope j)
-  have zero : (t : ZMod 3) * (c j : ZMod 3) = 0 := by
-    rw [matchingA] at castSlope
-    exact add_left_cancel (castSlope.symm.trans (add_zero _).symm)
-  exact (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp ((mul_eq_zero.mp zero).resolve_right hj)
 
 private theorem not_dvd_first_of_primitive {v : ℤ × ℤ} (primitive : TauCeti.IsPrimitive v)
     {d : ℕ} (nonunit : d ≠ 1) (second : (d : ℤ) ∣ v.2) : ¬ (d : ℤ) ∣ v.1 := by
@@ -146,7 +65,7 @@ private theorem normalized_slope_dvd (data : RankTenBoundaryCoordinates)
   · simp [h]
   · have hn : data.shape.chargeIndex ≠ 1 := by omega
     simpa only [h, Nat.cast_ofNat] using
-      shear_modTwo a a' c t (by simpa only [h, Nat.cast_ofNat] using before hn)
+      ZMod.two_dvd_scalar_of_odd_rows a a' c t (by simpa only [h, Nat.cast_ofNat] using before hn)
         (by simpa only [h, Nat.cast_ofNat] using after hn) slope u bezout
   · have hn : data.shape.chargeIndex ≠ 1 := by omega
     let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
@@ -178,7 +97,7 @@ private theorem normalized_slope_dvd (data : RankTenBoundaryCoordinates)
       omega
     let e := finCongr size.symm
     rw [h, Nat.cast_ofNat]
-    apply shear_modThree (a ∘ e) (a' ∘ e) (c ∘ e) (w.val ∘ e) (u ∘ e) t (e.symm pivot)
+    apply ZMod.three_dvd_scalar_of_weighted_rows (a ∘ e) (a' ∘ e) (c ∘ e) (w.val ∘ e) (u ∘ e) t (e.symm pivot)
     · intro i
       exact (show ∀ j, ¬ (3 : ℤ) ∣ a j by simpa only [h, Nat.cast_ofNat] using before hn) (e i)
     · intro i

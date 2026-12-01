@@ -356,7 +356,7 @@ theorem ruledHighCenters_exit_bound
     (hasHigh : (ruledHighCenters p frame source x).Nonempty) :
     let y := hirzebruchPathCoefficients p k frame source x
     let A := ruledHighCenters p frame source x
-    let W := largestSum (centerMultiplicitiesOnRay p source x (frame.rays (hirzebruchPositiveSectionRay k))) k
+    let W := Multiset.largestSum (centerMultiplicitiesOnRay p source x (frame.rays (hirzebruchPositiveSectionRay k))) k
     2 * (y.fiberCoeff - W - ∑ c ∈ A, centerMultiplicity p source x c) <
       (2 - (A.card : ℤ)) * y.sectionCoeff := by
   let y := hirzebruchPathCoefficients p k frame source x

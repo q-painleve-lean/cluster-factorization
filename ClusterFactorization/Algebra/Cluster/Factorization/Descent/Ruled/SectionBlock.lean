@@ -218,18 +218,18 @@ def reduceToSquare (marked : input.HasIdentityMarking) (valid : input.Admissible
       { next : RuledPreparation input 0 //
         (next.coefficients marked).sectionCoeff = (s.coefficients marked).sectionCoeff ∧
         (next.coefficients marked).fiberCoeff =
-          (s.coefficients marked).fiberCoeff - largestSum (s.positiveSectionMultiplicities marked) k }
-  | 0, s => ⟨s, rfl, by rw [largestSum_zero, sub_zero]⟩
+          (s.coefficients marked).fiberCoeff - Multiset.largestSum (s.positiveSectionMultiplicities marked) k }
+  | 0, s => ⟨s, rfl, by rw [Multiset.largestSum_zero, sub_zero]⟩
   | k + 1, s => by
     let pivot := s.positivePivot marked valid
     let rest := reduceToSquare marked valid pivot.next
-    have top : largestSum (s.positiveSectionMultiplicities marked) (k + 1) =
-        pivot.selectedMultiplicity + largestSum (pivot.next.positiveSectionMultiplicities marked) k := by
+    have top : Multiset.largestSum (s.positiveSectionMultiplicities marked) (k + 1) =
+        pivot.selectedMultiplicity + Multiset.largestSum (pivot.next.positiveSectionMultiplicities marked) k := by
       rw [pivot.erased]
       rcases pivot.maximum with ⟨empty, zero⟩ | ⟨mem, upper⟩
       · change s.positiveSectionMultiplicities marked = 0 at empty
-        rw [empty, zero, Multiset.erase_zero, largestSum_empty, largestSum_empty, zero_add]
-      · exact largestSum_succ_of_max mem upper k
+        rw [empty, zero, Multiset.erase_zero, Multiset.largestSum_empty, Multiset.largestSum_empty, zero_add]
+      · exact Multiset.largestSum_succ_of_max mem upper k
     exact ⟨rest.val, rest.property.1.trans pivot.sectionCoeff_eq, by
       rw [rest.property.2, pivot.fiberCoeff_eq, sub_sub, top]⟩
 

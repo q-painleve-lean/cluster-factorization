@@ -11,6 +11,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pos
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Sign
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Signature
 import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
+import ClusterFactorization.Algebra.Order.BigOperators.Finset.SumSquares
 
 /-! # The exceptional sign and positive orientation under the specified contractions -/
 
@@ -88,7 +89,7 @@ theorem Boundary.ValidatedPresentation.auxiliary_exceptional_sign (p : Validated
       exact (s.mem_numericalMonoid_iff_embedding x).mp mem
     · have norm : ∑ i, a i * a i = 1 := by rw [zero, map_zero] at old_square; omega
       have total : ∑ i, a i = 1 := by rw [zero, map_zero] at old_canonical; omega
-      obtain ⟨i, one, vanish⟩ := Lattice.exists_single_of_sum_one a total (by
+      obtain ⟨i, one, vanish⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one a total (by
         simpa only [pow_two, norm] using (le_rfl : (1 : ℤ) ≤ 1))
       have repr := s.orthogonalCoordinates.symm_apply_apply z
       rw [decomposition, zero, s.orthogonalCoordinates_symm_apply, map_zero, zero_add] at repr

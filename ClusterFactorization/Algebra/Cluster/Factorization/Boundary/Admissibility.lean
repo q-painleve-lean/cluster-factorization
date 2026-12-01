@@ -10,6 +10,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Admissibi
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Synchronization
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.ExceptionalSign
+import ClusterFactorization.Logic.Equiv.Set
 
 /-! # Admissibility of the orthogonal extension used for boundary synchronization -/
 
@@ -103,6 +104,125 @@ theorem StructuralInput.extendByExceptional_canonical (input : StructuralInput)
   rw [map_neg, input.preserves_boundarySum]
   rfl
 
+private theorem StructuralInput.Admissible.extendByExceptional_mem_cone
+    {input : StructuralInput} (valid : input.Admissible)
+    (exceptionals : Fin input.target.contracted.exceptional.length ≃ Fin input.source.contracted.exceptional.length) :
+    let source := input.source
+    let target := input.target
+    let p := source.shape
+    let q := target.shape
+    let L := source.contracted.extendByExceptional target.contracted input.pullbackEquiv exceptionals
+    let S := (p.fan.gram p.labels.size).toBilin'
+    let T := (q.fan.gram q.labels.size).toBilin'
+    let sourceNumerical := p.numericalMonoid
+    let targetNumerical := q.numericalMonoid
+    ∀ z, L z ∈ Lattice.positiveCone S sourceNumerical ↔ z ∈ Lattice.positiveCone T targetNumerical := by
+  let source := input.source
+  let target := input.target
+  let p := source.shape
+  let q := target.shape
+  let s := source.contracted
+  let t := target.contracted
+  let g := input.pullbackEquiv
+  let L := s.extendByExceptional t g exceptionals
+  let S := (p.fan.gram p.labels.size).toBilin'
+  let T := (q.fan.gram q.labels.size).toBilin'
+  have pairing (x y : q.LatticeCoordinates) : S (L x) (L y) = T x y :=
+    s.extendByExceptional_pairing t g exceptionals input.preserves_pairing x y
+  have projection (z : q.LatticeCoordinates) : s.projection (L z) = g (t.projection z) :=
+    s.projection_extendByExceptional t g exceptionals z
+  dsimp only
+  intro z
+  change (0 < S (L z) (L z) ∧ _) ↔ (0 < T z z ∧ _)
+  rw [pairing]
+  refine and_congr_right (fun hs => ?_)
+  let x := t.projection z
+  have lhs := source.auxiliary_orientation (L z) (by
+    change 0 ≤ S (L z) (L z)
+    rw [pairing]
+    exact hs.le)
+  have rhs := target.auxiliary_orientation z hs.le
+  rw [lhs, rhs, projection]
+  have x_nonnegative : 0 ≤ t.gram.toBilin' x x := by
+    have square : 0 < T z z := hs
+    rw [t.orthogonalCoordinates_pairing z z, t.orthogonalCoordinates_fst] at square
+    change 0 < t.gram.toBilin' x x - ∑ i, (t.orthogonalCoordinates z).2 i * (t.orthogonalCoordinates z).2 i at square
+    have := Finset.sum_nonneg (fun i (_ : i ∈ Finset.univ) => mul_self_nonneg ((t.orthogonalCoordinates z).2 i))
+    omega
+  exact (valid.preserves_positiveOrientation x x_nonnegative).symm
+
+private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
+    {input : StructuralInput} (valid : input.Admissible)
+    (exceptionals : Fin input.target.contracted.exceptional.length ≃ Fin input.source.contracted.exceptional.length) :
+    let source := input.source
+    let target := input.target
+    let p := source.shape
+    let q := target.shape
+    let L := source.contracted.extendByExceptional target.contracted input.pullbackEquiv exceptionals
+    let S := (p.fan.gram p.labels.size).toBilin'
+    let T := (q.fan.gram q.labels.size).toBilin'
+    let sourceNumerical := p.numericalMonoid
+    let targetNumerical := q.numericalMonoid
+    ∀ z, L z ∈ Lattice.positiveNumericalExceptionals S p.canonicalClass sourceNumerical ↔
+      z ∈ Lattice.positiveNumericalExceptionals T q.canonicalClass targetNumerical := by
+  let source := input.source
+  let target := input.target
+  let p := source.shape
+  let q := target.shape
+  let s := source.contracted
+  let t := target.contracted
+  let g := input.pullbackEquiv
+  let L := s.extendByExceptional t g exceptionals
+  let S := (p.fan.gram p.labels.size).toBilin'
+  let T := (q.fan.gram q.labels.size).toBilin'
+  have pairing (x y : q.LatticeCoordinates) : S (L x) (L y) = T x y :=
+    s.extendByExceptional_pairing t g exceptionals input.preserves_pairing x y
+  have projection (z : q.LatticeCoordinates) : s.projection (L z) = g (t.projection z) :=
+    s.projection_extendByExceptional t g exceptionals z
+  dsimp only
+  intro z
+  have canonical : L q.canonicalClass = p.canonicalClass := input.extendByExceptional_canonical exceptionals
+  have pairingZ : S p.canonicalClass (L z) = T q.canonicalClass z := by rw [← canonical, pairing]
+  change (S (L z) (L z) = -1 ∧ S p.canonicalClass (L z) = -1 ∧ L z ∈ p.numericalMonoid) ↔
+    (T z z = -1 ∧ T q.canonicalClass z = -1 ∧ z ∈ q.numericalMonoid)
+  rw [pairing, pairingZ]
+  refine and_congr_right (fun hs => and_congr_right (fun hc => ?_))
+  have lhs := source.auxiliary_exceptional_sign (L z)
+    ((pairing z z).trans hs) (pairingZ.trans hc)
+  have rhs := target.auxiliary_exceptional_sign z hs hc
+  let x := t.projection z
+  let a := (t.orthogonalCoordinates z).2
+  have coords : (source.contracted.orthogonalCoordinates (L z)).2 = a ∘ exceptionals.symm :=
+    congrArg Prod.snd (s.orthogonalCoordinates_extendByExceptional t g exceptionals z)
+  have coeff_zero : a ∘ exceptionals.symm = 0 ↔ a = 0 := by
+    constructor
+    · intro eq
+      ext i
+      have atIndex := congrFun eq (exceptionals i)
+      simpa only [Function.comp_apply, Equiv.symm_apply_apply, Pi.zero_apply] using atIndex
+    · intro eq
+      rw [eq]
+      rfl
+  have minimal : g x ∈ source.positiveNumericalExceptionals ↔
+      x ∈ target.positiveNumericalExceptionals := by
+    change input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals ↔
+      x ∈ input.target.positiveNumericalExceptionals
+    rw [← valid.2]
+    constructor
+    · rintro ⟨y, mem, eq⟩
+      exact input.pullbackEquiv.injective eq ▸ mem
+    · exact fun mem => ⟨x, mem, rfl⟩
+  dsimp only at lhs rhs
+  rw [lhs, rhs, projection, coords]
+  have square : s.gram.toBilin' (g x) (g x) = t.gram.toBilin' x x := input.preserves_pairing x x
+  simp only [coeff_zero, LinearEquiv.map_eq_zero_iff]
+  refine or_congr (and_congr Iff.rfl minimal) (or_congr Iff.rfl ?_)
+  refine and_congr (not_congr coeff_zero) (and_congr (not_congr g.map_eq_zero_iff) ?_)
+  change (0 ≤ s.gram.toBilin' (g x) (g x) ∧ _) ↔ (0 ≤ t.gram.toBilin' x x ∧ _)
+  rw [square]
+  exact and_congr_right (fun h => (valid.preserves_positiveOrientation x h).symm)
+
+
 /-- After matching the contracted nodes, the orthogonal extension of an
 admissible pullback preserves the auxiliary positive cone and exceptional set. -/
 theorem StructuralInput.Admissible.extendByExceptional {input : StructuralInput} (valid : input.Admissible)
@@ -119,91 +239,8 @@ theorem StructuralInput.Admissible.extendByExceptional {input : StructuralInput}
     L '' Lattice.positiveCone T targetNumerical = Lattice.positiveCone S sourceNumerical ∧
       L '' Lattice.positiveNumericalExceptionals T q.canonicalClass targetNumerical =
         Lattice.positiveNumericalExceptionals S p.canonicalClass sourceNumerical := by
-  let source := input.source
-  let target := input.target
-  let p := source.shape
-  let q := target.shape
-  let s := source.contracted
-  let t := target.contracted
-  let g := input.pullbackEquiv
-  let L := s.extendByExceptional t g exceptionals
-  let S := (p.fan.gram p.labels.size).toBilin'
-  let T := (q.fan.gram q.labels.size).toBilin'
-  have pairing (x y : q.LatticeCoordinates) : S (L x) (L y) = T x y :=
-    s.extendByExceptional_pairing t g exceptionals input.preserves_pairing x y
-  have projection (z : q.LatticeCoordinates) : source.contracted.projection (L z) = g (t.projection z) := by
-    have first := congrArg Prod.fst (s.orthogonalCoordinates_extendByExceptional t g exceptionals z)
-    change (s.orthogonalCoordinates (L z)).1 = g (t.orthogonalCoordinates z).1 at first
-    rw [s.orthogonalCoordinates_fst, t.orthogonalCoordinates_fst] at first
-    exact first
-  have image_eq {A : Set q.LatticeCoordinates} {B : Set p.LatticeCoordinates}
-      (preserves : ∀ z, L z ∈ B ↔ z ∈ A) : L '' A = B := by
-    change L.toEquiv '' A = B
-    ext w
-    rw [Set.mem_image_equiv]
-    have atInverse := (preserves (L.symm w)).symm
-    rwa [LinearEquiv.apply_symm_apply] at atInverse
-  constructor
-  · apply image_eq
-    intro z
-    change (0 < S (L z) (L z) ∧ _) ↔ (0 < T z z ∧ _)
-    rw [pairing]
-    refine and_congr_right (fun hs => ?_)
-    let x := t.projection z
-    have lhs := source.auxiliary_orientation (L z) (by
-      change 0 ≤ S (L z) (L z)
-      rw [pairing]
-      exact hs.le)
-    have rhs := target.auxiliary_orientation z hs.le
-    rw [lhs, rhs, projection]
-    have x_nonnegative : 0 ≤ t.gram.toBilin' x x := by
-      have square : 0 < T z z := hs
-      rw [t.orthogonalCoordinates_pairing z z, t.orthogonalCoordinates_fst] at square
-      change 0 < t.gram.toBilin' x x - ∑ i, (t.orthogonalCoordinates z).2 i * (t.orthogonalCoordinates z).2 i at square
-      have := Finset.sum_nonneg (fun i (_ : i ∈ Finset.univ) => mul_self_nonneg ((t.orthogonalCoordinates z).2 i))
-      omega
-    exact (valid.preserves_positiveOrientation x x_nonnegative).symm
-  · have canonical : L q.canonicalClass = p.canonicalClass := input.extendByExceptional_canonical exceptionals
-    apply image_eq
-    intro z
-    have pairingZ : S p.canonicalClass (L z) = T q.canonicalClass z := by rw [← canonical, pairing]
-    change (S (L z) (L z) = -1 ∧ S p.canonicalClass (L z) = -1 ∧ L z ∈ p.numericalMonoid) ↔
-      (T z z = -1 ∧ T q.canonicalClass z = -1 ∧ z ∈ q.numericalMonoid)
-    rw [pairing, pairingZ]
-    refine and_congr_right (fun hs => and_congr_right (fun hc => ?_))
-    have lhs := source.auxiliary_exceptional_sign (L z)
-      ((pairing z z).trans hs) (pairingZ.trans hc)
-    have rhs := target.auxiliary_exceptional_sign z hs hc
-    let x := t.projection z
-    let a := (t.orthogonalCoordinates z).2
-    have coords : (source.contracted.orthogonalCoordinates (L z)).2 = a ∘ exceptionals.symm :=
-      congrArg Prod.snd (s.orthogonalCoordinates_extendByExceptional t g exceptionals z)
-    have coeff_zero : a ∘ exceptionals.symm = 0 ↔ a = 0 := by
-      constructor
-      · intro eq
-        ext i
-        have atIndex := congrFun eq (exceptionals i)
-        simpa only [Function.comp_apply, Equiv.symm_apply_apply, Pi.zero_apply] using atIndex
-      · intro eq
-        rw [eq]
-        rfl
-    have minimal : g x ∈ source.positiveNumericalExceptionals ↔
-        x ∈ target.positiveNumericalExceptionals := by
-      change input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals ↔
-        x ∈ input.target.positiveNumericalExceptionals
-      rw [← valid.2]
-      constructor
-      · rintro ⟨y, mem, eq⟩
-        exact input.pullbackEquiv.injective eq ▸ mem
-      · exact fun mem => ⟨x, mem, rfl⟩
-    dsimp only at lhs rhs
-    rw [lhs, rhs, projection, coords]
-    have square : s.gram.toBilin' (g x) (g x) = t.gram.toBilin' x x := input.preserves_pairing x x
-    simp only [coeff_zero, LinearEquiv.map_eq_zero_iff]
-    refine or_congr (and_congr Iff.rfl minimal) (or_congr Iff.rfl ?_)
-    refine and_congr (not_congr coeff_zero) (and_congr (not_congr g.map_eq_zero_iff) ?_)
-    change (0 ≤ s.gram.toBilin' (g x) (g x) ∧ _) ↔ (0 ≤ t.gram.toBilin' x x ∧ _)
-    rw [square]
-    exact and_congr_right (fun h => (valid.preserves_positiveOrientation x h).symm)
+  let L := input.source.contracted.extendByExceptional input.target.contracted input.pullbackEquiv exceptionals
+  exact ⟨L.toEquiv.image_eq_of_mem_iff (fun z => (valid.extendByExceptional_mem_cone exceptionals z).symm),
+    L.toEquiv.image_eq_of_mem_iff (fun z => (valid.extendByExceptional_mem_exceptionals exceptionals z).symm)⟩
 
 end ClusterFactorization

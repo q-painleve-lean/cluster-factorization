@@ -74,18 +74,4 @@ theorem lorentzPair_pos_of_time_mul_pos {I : Type*} [Fintype I] (a b : ℤ) (x y
   rw [abs_of_pos product] at abs_bound
   exact sub_pos.mpr (abs_lt.mp abs_bound).2
 
-/-- Coefficients of square sum at most one and sum one have a single nonzero entry. -/
-theorem exists_single_of_sum_one {I : Type*} [Fintype I] (x : I → ℤ)
-    (hs : ∑ i, x i = 1) (hq : ∑ i, x i ^ 2 ≤ 1) :
-    ∃ i, x i = 1 ∧ ∀ j, j ≠ i → x j = 0 := by
-  classical
-  obtain ⟨i, _, hi⟩ := Finset.exists_ne_zero_of_sum_ne_zero (show ∑ i, x i ≠ 0 by rw [hs]; decide)
-  have one : 1 ≤ x i ^ 2 := by have := sq_pos_of_ne_zero hi; omega
-  have below := Finset.single_le_sum (f := fun j => x j ^ 2) (fun j _ => sq_nonneg (x j)) (Finset.mem_univ i)
-  obtain ⟨i, basis | basis⟩ := TauCeti.sum_sq_eq_one_iff.mp (le_antisymm hq (one.trans below))
-  · refine ⟨i, ?_, fun j hj => ?_⟩
-    · rw [basis, Pi.single_eq_same]
-    · rw [basis, Pi.single_eq_of_ne hj]
-  · simp [basis, Pi.single_apply] at hs
-
 end ClusterFactorization.Lattice

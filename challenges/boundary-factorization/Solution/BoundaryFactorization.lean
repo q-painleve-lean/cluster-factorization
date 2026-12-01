@@ -11,6 +11,7 @@ import Mathlib.Logic.Equiv.Fin.Rotate
 import ClusterFactorization.Control.Except
 import ClusterFactorization.Data.List.InsertIdx
 import ClusterFactorization.Data.List.Rotate
+import ClusterFactorization.LinearAlgebra.BilinearForm.OrthogonalProjection
 
 /-!
 # Challenge: surjectivity of the signed boundary evaluation
@@ -865,7 +866,7 @@ private theorem contractStep_named_pairing (p : Presentation) (symmetry : p.pair
     (incidence _ _ (fun eq => different (resize.injective eq))).trans
       (cyclePairing_cast (cycle.length_subdivide lower edge).symm i j)
   dsimp only [Presentation.removeBoundary, nameBeforeInsert, Function.Embedding.coeFn_mk]
-  rw [Lattice.pairing_add_pairing_smul _ symmetry _ _ _ square]
+  rw [LinearMap.BilinForm.pairing_add_pairing_smul _ symmetry _ _ _ square]
   change p.pairing (P (p.strict (name (resize (edge.succ.succAbove i)))))
       (P (p.strict (name (resize (edge.succ.succAbove j))))) +
       p.pairing (P (p.strict (name (resize (edge.succ.succAbove i))))) (P (p.strict (name (resize edge.succ)))) *
@@ -1115,7 +1116,7 @@ private theorem Presentation.coordinateWitness (p : Presentation) (valid : p.Val
   have fold := execution.projected A B (p.auxiliary_pairing valid) x
   change A (p.contraction.1 x) =
     (centers.map A).foldl (fun x c => x + B x c • c) (A x) at fold
-  rw [← images, Lattice.foldl_add_pairing_smul B _ pairs] at fold
+  rw [← images, LinearMap.BilinForm.foldl_add_pairing_smul B _ pairs] at fold
   rw [fold, C.decomposition, exceptions, List.map_reverse, List.sum_reverse, List.map_map]
   rfl
 
@@ -1887,7 +1888,7 @@ private theorem encodeShape_projection (v : ValidatedPresentation) :
   rw [← encodeShape_contractionsFromHistory s] at point
   change A (p.contraction.1 x) =
     (removed.map Prod.snd).foldl (fun x c => x + B x c • c) (A x) at point
-  rw [Lattice.foldl_add_pairing_smul B _ pairs] at point
+  rw [LinearMap.BilinForm.foldl_add_pairing_smul B _ pairs] at point
   rw [point, v.contracted.decomposition, exceptions, List.map_reverse, List.sum_reverse, List.map_map]
   rfl
 

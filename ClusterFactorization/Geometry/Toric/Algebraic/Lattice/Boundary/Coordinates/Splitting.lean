@@ -142,6 +142,14 @@ def extendByExceptional {q : PresentationShape} {e : ℕ} (t : Coordinates q e)
   rw [LinearEquiv.trans_apply, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply]
   rfl
 
+/-- The extension projects to the prescribed map of the contracted lattices. -/
+theorem projection_extendByExceptional {q : PresentationShape} {e : ℕ} (t : Coordinates q e)
+    (minimal : (Fin e → ℤ) ≃ₗ[ℤ] (Fin d → ℤ))
+    (exceptionals : Fin t.exceptional.length ≃ Fin s.exceptional.length) (x : q.LatticeCoordinates) :
+    s.projection (s.extendByExceptional t minimal exceptionals x) = minimal (t.projection x) := by
+  simpa only [s.orthogonalCoordinates_fst, t.orthogonalCoordinates_fst] using
+    congrArg Prod.fst (s.orthogonalCoordinates_extendByExceptional t minimal exceptionals x)
+
 /-- On the embedded minimal lattice the orthogonal extension is the prescribed map. -/
 theorem extendByExceptional_embedding {q : PresentationShape} {e : ℕ} (t : Coordinates q e)
     (minimal : (Fin e → ℤ) ≃ₗ[ℤ] (Fin d → ℤ)) (exceptionals : Fin t.exceptional.length ≃ Fin s.exceptional.length)

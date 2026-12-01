@@ -12,6 +12,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Intersection
 public import Mathlib.Algebra.Group.Submonoid.Operations
 import Mathlib.Algebra.Order.Monoid.Submonoid
 import ClusterFactorization.Data.List.FinRange
+import ClusterFactorization.LinearAlgebra.BilinearForm.OrthogonalProjection
 
 /-!
 # Integer coordinates along a boundary history
@@ -1075,7 +1076,7 @@ theorem Coordinates.embedding_projection_eq_foldl {p : PresentationShape} {d : â
       (fun a b => (p.fan.gram p.labels.size).toBilin' a.2 b.2 = 0) := by
     apply List.pairwise_reverse.mpr
     exact s.exceptional_pairs.imp (fun {a b} orth => (symm.eq b.2 a.2).trans orth)
-  have folded := Lattice.foldl_add_pairing_smul (p.fan.gram p.labels.size).toBilin'
+  have folded := LinearMap.BilinForm.foldl_add_pairing_smul (p.fan.gram p.labels.size).toBilin'
     (s.exceptional.reverse.map Prod.snd) (List.pairwise_map.mpr reversed) x
   simp only [List.foldl_map, List.map_map] at folded
   rw [folded, List.map_reverse, List.sum_reverse]

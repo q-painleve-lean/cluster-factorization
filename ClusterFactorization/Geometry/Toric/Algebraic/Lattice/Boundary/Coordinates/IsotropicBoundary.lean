@@ -12,7 +12,7 @@ public import TauCeti.Algebra.Module.Primitive
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
-import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
+import ClusterFactorization.Algebra.Order.BigOperators.Finset.SumSquares
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Signature
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Data.List.OfFn
@@ -94,7 +94,7 @@ theorem Coordinates.exists_exceptional_eq_add_zsmul_of_boundary_orthogonal
       rw [dec, map_add, sq, map_sum]
       simp only [n, pow_two, neg_mul_neg, map_smul, smul_eq_mul, sub_eq_add_neg, add_comm (-1)]
   change B (s.embedding x) (s.embedding x) ≤ 0 at hnegative
-  obtain ⟨i, hi, hz⟩ := Lattice.exists_single_of_sum_one n hsum (by omega)
+  obtain ⟨i, hi, hz⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one n hsum (by omega)
   have hsumsq : (∑ j, n j ^ 2) = 1 := by
     have hn (j : Fin s.exceptional.length) : n j ^ 2 = if j = i then 1 else 0 := by
       by_cases h : j = i

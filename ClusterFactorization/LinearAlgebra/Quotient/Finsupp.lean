@@ -74,9 +74,23 @@ def cokerProdFinsuppEquiv :
     ((quotientProjection left right surj).quotKerEquivOfSurjective
       (quotientProjection_surjective left right surj))
 
+/-- On a representative, subtract the left component of the chosen lift
+of the right coordinate. -/
+@[simp] theorem cokerProdFinsuppEquiv_mk (x : D) (v : I →₀ R) :
+    cokerProdFinsuppEquiv left right surj (Submodule.Quotient.mk (x, v)) =
+      Submodule.Quotient.mk (x - left (LinearMap.splittingOfFinsuppSurjective right surj v)) := by
+  simp [cokerProdFinsuppEquiv, quotientProjection_apply]
+
 /-- The class of a vector supported in the left component is its class in the left quotient. -/
 @[simp] theorem cokerProdFinsuppEquiv_mk_left (x : D) :
     cokerProdFinsuppEquiv left right surj (Submodule.Quotient.mk (x, 0)) = Submodule.Quotient.mk x := by
-  simp [cokerProdFinsuppEquiv, quotientProjection_apply]
+  rw [cokerProdFinsuppEquiv_mk, map_zero, map_zero, sub_zero]
+
+/-- The inverse includes a representative as a vector supported in the left component. -/
+@[simp] theorem cokerProdFinsuppEquiv_symm_mk (x : D) :
+    (cokerProdFinsuppEquiv left right surj).symm (Submodule.Quotient.mk x) =
+      Submodule.Quotient.mk (x, 0) :=
+  (cokerProdFinsuppEquiv left right surj).symm_apply_eq.mpr
+    (cokerProdFinsuppEquiv_mk_left left right surj x).symm
 
 end LinearMap

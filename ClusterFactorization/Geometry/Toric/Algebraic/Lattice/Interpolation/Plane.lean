@@ -14,6 +14,7 @@ import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Refinement
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.ExceptionalCount
 import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
 import Mathlib.Tactic.FinCases
+import ClusterFactorization.Algebra.Order.BigOperators.Finset.SumSquares
 
 /-! # Interpolation in the plane and corner lattice basis -/
 
@@ -279,7 +280,7 @@ theorem exists_planeCenterClass_of_degree_zero (p : PresentationShape)
   have hsum : ∑ i, neg i = 1 := by
     change (∑ i, -Sum.elim z.2.1 z.2.2 i) = 1
     omega
-  obtain ⟨i, selected, other⟩ := Lattice.exists_single_of_sum_one neg hsum hq.le
+  obtain ⟨i, selected, other⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one neg hsum hq.le
   have coordinate (j : Fin path.edges.length ⊕ Fin p.labels.size) :
       Sum.elim z.2.1 z.2.2 j = if j = i then -1 else 0 := by
     split

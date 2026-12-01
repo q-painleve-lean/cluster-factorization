@@ -79,7 +79,8 @@ private theorem reducePair_fst (a b : ℤ) (x : ℤ × ℤ) :
   split
   · rename_i h
     simp [h.1, h.2]
-  · change (a.gcd b : ℤ) * (a / (a.gcd b : ℤ) * x.1 + b / (a.gcd b : ℤ) * x.2) = _
+  · -- The nonzero gcd branch uses the two coefficients divided by that gcd.
+    change (a.gcd b : ℤ) * (a / (a.gcd b : ℤ) * x.1 + b / (a.gcd b : ℤ) * x.2) = _
     rw [mul_add, ← mul_assoc, ← mul_assoc, mul_comm (a.gcd b : ℤ),
       Int.ediv_mul_cancel (Int.gcd_dvd_left a b), mul_comm (a.gcd b : ℤ),
       Int.ediv_mul_cancel (Int.gcd_dvd_right a b)]
@@ -108,8 +109,7 @@ private def reduceFirst (n : ℕ) (a b : ℤ) :
 private theorem reduceFirst_split {n : ℕ} (a b : ℤ) (x : Fin (n + 2) → ℤ) :
     firstCoord n (reduceFirst n a b x).2 =
       ((reducePair a b (x 0, x (Fin.succ 0))).1, fun i => x i.succ.succ) := by
-  change firstCoord n ((firstCoord n).symm _) = _
-  rw [LinearEquiv.apply_symm_apply]
+  simp only [reduceFirst, LinearEquiv.trans_apply, LinearEquiv.prodCongr_apply, LinearEquiv.apply_symm_apply]
   rfl
 
 private def reducedRow {n : ℕ} (a : Fin (n + 2) → ℤ) : Fin (n + 1) → ℤ :=
@@ -145,7 +145,8 @@ private def reduceRow (n : ℕ) (a : Fin (n + 1) → ℤ) : RowReduction a :=
       fun x => by
         calc
           dotProduct a x = dotProduct table.get (initial x).2 := by
-            rw [show table.get = reducedRow a from Vector.get_ofFn_eq _, dotProduct_reduceFirst]
+            simp only [table, Vector.get_ofFn_eq]
+            rw [dotProduct_reduceFirst]
           _ = rest.coefficient * (rest.coordinates (initial x).2).1 := rest.row_eq _
           _ = _ := by simp [initial, swapScalars_apply]⟩
 
@@ -168,14 +169,9 @@ def kernelCoordinates {n : ℕ} (a : Fin (n + 1) → ℤ)
       apply reduced.coordinates.injective
       rw [LinearEquiv.apply_symm_apply]
       exact Prod.ext (hzero x).symm rfl)
-    right_inv := fun y => by
-      change (reduced.coordinates (reduced.coordinates.symm (0, y))).2 = y
-      rw [LinearEquiv.apply_symm_apply]
+    right_inv := fun y => congrArg Prod.snd (reduced.coordinates.apply_symm_apply (0, y))
     map_add' := by simp
-    map_smul' := fun m x => by
-      change (reduced.coordinates (m • x.val)).2 = m • (reduced.coordinates x.val).2
-      rw [map_smul]
-      rfl }
+    map_smul' := fun m x => congrArg Prod.snd (reduced.coordinates.map_smul m x.val) }
 
 private def rowReducedMap (n : ℕ) (transformed : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ) :
     (ℤ × (Fin n → ℤ)) →ₗ[ℤ] ℤ × (Fin n → ℤ) :=
@@ -208,6 +204,7 @@ private theorem rowReducedMap_snd {n : ℕ} (transformed : Matrix (Fin (n + 1)) 
   have tail (j : Fin n) : s.symm x j.succ = x.2 j :=
     (firstCoord_snd _ _).symm.trans (congrFun (congrArg Prod.snd eq) j)
   funext i
+  -- The tail coordinate of the conjugated matrix is the successor entry of its output.
   change (transformed *ᵥ s.symm x) i.succ = _
   simp only [Matrix.mulVec, dotProduct, Fin.sum_univ_succ, head, tail,
     Pi.add_apply, rowReducedTail, rowReducedOff, Matrix.toLin'_apply,
@@ -251,6 +248,7 @@ def unimodularCoordinates (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
         · rw [LinearEquiv.skewProd_apply, hHead]
           exact ((congrArg Prod.fst (hf x)).trans (rowReduced_first A r x)).symm
         · rw [LinearEquiv.skewProd_apply]
+          -- Use the recursive equation for the linear-map coercion of the tail equivalence.
           change eTail.toLinearMap x.2 + off x.1 = (f x).2
           rw [heTail]
           exact (rowReducedMap_snd transformed x).symm
@@ -258,11 +256,8 @@ def unimodularCoordinates (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
       have hfull : full.toLinearMap = A.toLin' := by
         apply LinearMap.ext
         intro x
-        change (firstCoord n).symm (e (r.coordinates x)) = A.toLin' x
-        rw [he, hf]
-        change (firstCoord n).symm (firstCoord n (A.toLin'
-          (r.coordinates.symm (r.coordinates x)))) = A.toLin' x
-        rw [LinearEquiv.symm_apply_apply, LinearEquiv.symm_apply_apply]
+        simp only [full, LinearEquiv.coe_coe, LinearEquiv.trans_apply, he, hf, s,
+          LinearEquiv.symm_apply_apply]
       let inverse := full.symm.toLinearMap.cache
       have hinverse : inverse = full.symm.toLinearMap := LinearMap.cache_eq _
       return ⟨LinearEquiv.ofLinearMap A.toLin' inverse
@@ -289,8 +284,9 @@ theorem unimodularCoordinates_complete {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ
       intro x
       obtain ⟨y, hy⟩ := surjective (s.symm x)
       refine ⟨r.coordinates y, ?_⟩
-      rw [show f (r.coordinates y) = s (A.toLin' (r.coordinates.symm (r.coordinates y))) from
-        rowReducedMap_apply _ _ _, LinearEquiv.symm_apply_apply, hy, LinearEquiv.apply_symm_apply]
+      have coordinate_action : f (r.coordinates y) = s (A.toLin' (r.coordinates.symm (r.coordinates y))) :=
+        rowReducedMap_apply _ _ _
+      rw [coordinate_action, LinearEquiv.symm_apply_apply, hy, LinearEquiv.apply_symm_apply]
     obtain ⟨x, hx⟩ := hsurj (1, 0)
     have hunit : IsUnit r.coefficient := isUnit_iff_exists_inv.mpr ⟨x.1, (hfst x).symm.trans
       (congrArg Prod.fst hx)⟩
@@ -300,8 +296,8 @@ theorem unimodularCoordinates_complete {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ
       have hz : y.1 = 0 := (mul_eq_zero.mp ((hfst y).symm.trans (congrArg Prod.fst hy))).resolve_left
         hunit.ne_zero
       refine ⟨y.2, ?_⟩
-      have row := rowReducedMap_snd transformed y
-      change (f y).2 = tail.toLin' y.2 + rowReducedOff transformed y.1 at row
+      have row : (f y).2 = tail.toLin' y.2 + rowReducedOff transformed y.1 :=
+        rowReducedMap_snd transformed y
       rw [hy, hz, map_zero, add_zero] at row
       exact row.symm
     obtain ⟨e, he⟩ := ih tail htail

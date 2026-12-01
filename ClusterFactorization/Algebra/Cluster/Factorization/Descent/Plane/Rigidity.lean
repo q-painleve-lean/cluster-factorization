@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Preparation
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Proximity
+import ClusterFactorization.Logic.Equiv.Sum
 
 /-! # Integral rigidity at plane degree one -/
 
@@ -200,19 +201,6 @@ private theorem planeCenterEquiv_label_iff {p q : PresentationShape}
     rw [← pairing, center, boundary, rays.apply_symm_apply] at h
     exact h
 
-private def restrictLabels {a b m n : ℕ} (e : (Fin a ⊕ Fin m) ≃ (Fin b ⊕ Fin n))
-    (right : ∀ i, (∃ j, e i = Sum.inr j) ↔ ∃ j, i = Sum.inr j) : Fin m ≃ Fin n :=
-  Equiv.sumIsRight.symm.trans <| (e.subtypeEquiv (fun i =>
-    (Sum.isRight_iff (x := i)).trans ((right i).symm.trans (Sum.isRight_iff).symm))).trans Equiv.sumIsRight
-
-private theorem restrictLabels_apply {a b m n : ℕ} (e : (Fin a ⊕ Fin m) ≃ (Fin b ⊕ Fin n))
-    (right : ∀ i, (∃ j, e i = Sum.inr j) ↔ ∃ j, i = Sum.inr j) (i : Fin m) :
-    Sum.inr (restrictLabels e right i) = e (.inr i) := by
-  let x : {j // (j : Fin b ⊕ Fin n).isRight} :=
-    e.subtypeEquiv (fun j => (Sum.isRight_iff (x := j)).trans
-      ((right j).symm.trans (Sum.isRight_iff).symm)) (Equiv.sumIsRight.symm i)
-  exact congrArg Subtype.val (Equiv.sumIsRight.symm_apply_apply x)
-
 /-- The decorated frame that realizes a terminal auxiliary action. -/
 structure TerminalFrame (p q : PresentationShape)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
@@ -234,11 +222,14 @@ private def TerminalFrame.ofCenters {p q : PresentationShape}
     (boundary : ∀ u, L (q.boundaryClass u) = p.boundaryClass (rays u))
     (centers : { e : (Fin target.edges.length ⊕ Fin q.labels.size) ≃ (Fin source.edges.length ⊕ Fin p.labels.size) //
       ∀ i, L (planeCenterClass q target i) = planeCenterClass p source (e i) }) : TerminalFrame p q L rays := by
-  let right := planeCenterEquiv_label_iff source target L rays pairing boundary centers.val centers.property
-  let labels := restrictLabels centers.val right
+  have right (i : Fin target.edges.length ⊕ Fin q.labels.size) :
+      (centers.val i).isRight ↔ i.isRight :=
+    Sum.isRight_iff.trans ((planeCenterEquiv_label_iff source target L rays pairing boundary
+      centers.val centers.property i).trans Sum.isRight_iff.symm)
+  let labels := centers.val.restrictSumRight right
   have exceptional (i : Fin q.labels.size) : L (q.exceptional i) = p.exceptional (labels i) := by
     have h := centers.property (.inr i)
-    rw [← restrictLabels_apply centers.val right i] at h
+    rw [← centers.val.inr_restrictSumRight_apply right i] at h
     exact h
   have support (i : Fin q.labels.size) : p.labels[labels i] = rays q.labels[i] := by
     have h := pairing (q.boundaryClass q.labels[i]) (q.exceptional i)

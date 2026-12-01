@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.PositiveCone
+import ClusterFactorization.Logic.Equiv.Set
 
 /-! # Mathematical admissibility of a structurally certified pullback -/
 
@@ -34,15 +35,8 @@ theorem StructuralInput.admissible_of_mem (input : StructuralInput)
     (cone : ∀ x, x ∈ input.target.positiveCone ↔ input.pullbackEquiv x ∈ input.source.positiveCone)
     (exceptional : ∀ x, x ∈ input.target.positiveNumericalExceptionals ↔
       input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals) : input.Admissible := by
-  have image_eq {A : Set (Fin input.target.rank → ℤ)} {B : Set (Fin input.source.rank → ℤ)}
-      (preserves : ∀ x, x ∈ A ↔ input.pullbackEquiv x ∈ B) :
-      input.pullbackEquiv '' A = B := by
-    change input.pullbackEquiv.toEquiv '' A = B
-    ext x
-    rw [Set.mem_image_equiv]
-    change input.pullbackEquiv.symm x ∈ A ↔ x ∈ B
-    simpa only [LinearEquiv.apply_symm_apply] using preserves (input.pullbackEquiv.symm x)
-  exact ⟨image_eq cone, image_eq exceptional⟩
+  exact ⟨input.pullbackEquiv.toEquiv.image_eq_of_mem_iff cone,
+    input.pullbackEquiv.toEquiv.image_eq_of_mem_iff exceptional⟩
 
 /-- A structural pullback that identifies the two numerical monoids is admissible. -/
 theorem StructuralInput.admissible_of_numericalMonoid (input : StructuralInput)
