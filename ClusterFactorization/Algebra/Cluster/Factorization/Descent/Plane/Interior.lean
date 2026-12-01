@@ -25,8 +25,10 @@ open PresentationShape
 /-- A mutation at a label of the plane with its opposite corner already inserted. -/
 structure PlaneInteriorMutation (source : PresentationShape) (axis : Fin planeFan.rays.size)
     (path : Fan.StarPath (planeFan.starSubdivide (planeOppositeEdge axis)) source.fan) where
+  /-- The label of the interior center at which to mutate. -/
   center : Fin source.labels.size
   charge_eq : source.charge center = planeFan.rays[axis]
+  /-- The decorated presentation and lattice data produced by the mutation. -/
   mutation : MutationResult source center
   mutation_eq : source.mutate center = .ok mutation
 
@@ -252,7 +254,9 @@ open Descent
 /-- The synchronized preparation and certified mutation of an interior plane pivot. -/
 structure PlaneInteriorPivot {input : StructuralInput} (s : AlignedSynchronization input)
     (axis : Fin planeFan.rays.size) where
+  /-- The paired refinement in which the required opposite ray is present. -/
   prepared : s.PreparedRoot planeFan planeFan (planeOppositeEdge axis)
+  /-- The interior mutation based at the prepared source center. -/
   pivot : PlaneInteriorMutation prepared.source axis prepared.sourcePath
 
 namespace PlaneInteriorPivot

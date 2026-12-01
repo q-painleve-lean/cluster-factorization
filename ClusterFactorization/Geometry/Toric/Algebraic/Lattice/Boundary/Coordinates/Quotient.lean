@@ -206,8 +206,8 @@ noncomputable def Coordinates.boundaryQuotientEquiv {p : PresentationShape} {d :
 
 @[simp] theorem Coordinates.boundaryQuotientEquiv_mkQ {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
     (checked : coordinates p = .ok ⟨d, s⟩) (x : p.LatticeCoordinates) :
-    Coordinates.boundaryQuotientEquiv checked (p.boundarySpan.mkQ x) =
-      s.boundarySpan.mkQ (s.projection x) := by
+    Coordinates.boundaryQuotientEquiv checked (Submodule.Quotient.mk x) =
+      Submodule.Quotient.mk (s.projection x) := by
   unfold boundaryQuotientEquiv
   rfl
 

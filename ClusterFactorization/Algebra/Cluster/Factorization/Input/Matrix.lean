@@ -24,6 +24,7 @@ structure BoundaryPullback {d n : ℕ}
     (sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ)
     (sourceBoundary targetBoundary : Fin n → Fin d → ℤ)
     (A : Matrix (Fin d) (Fin d) ℤ) where
+  /-- The integer linear equivalence underlying the checked boundary pullback. -/
   equiv : (Fin d → ℤ) ≃ₗ[ℤ] (Fin d → ℤ)
   equiv_eq : equiv.toLinearMap = A.toLin'
   gram_eq : Aᵀ * sourceGram * A = targetGram
@@ -116,6 +117,7 @@ theorem BoundaryPullback.isUnit_det {d n : ℕ}
   change IsUnit pullback.equiv.toLinearMap.toMatrix'.det at unit
   rwa [pullback.equiv_eq, LinearMap.toMatrix'_toLin'] at unit
 
+/-- The identity pullback on the given lattice and ordered boundary. -/
 @[expose] def BoundaryPullback.refl {d n : ℕ} (gram : Matrix (Fin d) (Fin d) ℤ)
     (boundary : Fin n → Fin d → ℤ) : BoundaryPullback gram gram boundary boundary 1 :=
   ⟨LinearEquiv.refl ℤ _, by simp, by simp, fun j => Matrix.one_mulVec (boundary j)⟩

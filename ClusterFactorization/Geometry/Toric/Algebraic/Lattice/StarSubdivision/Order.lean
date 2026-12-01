@@ -373,7 +373,9 @@ theorem front_intact_of_no_incidence {f g : Fan} (path : StarPath f g) (u : Fin 
 /-- Moving the selected proper corner to the front gives a new base and the same
 coordinate splitting. The remaining corners keep their relative order. -/
 structure CornerFirst {f g : Fan} (path : StarPath f g) (c : Fin path.edges.length) where
+  /-- The first edge to subdivide in the reordered path. -/
   edge : Fin f.rays.size
+  /-- The subdivisions after taking the selected corner first. -/
   remaining : StarPath (f.starSubdivide edge) g
   length_eq : remaining.edges.length + 1 = path.edges.length
   ray_eq : g.rays[path.cornerPosition c] = f.rays[edge] + f.rays[finRotate _ edge]

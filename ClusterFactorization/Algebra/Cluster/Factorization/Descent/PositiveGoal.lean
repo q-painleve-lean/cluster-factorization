@@ -159,7 +159,7 @@ theorem goalClass_inSourceFrame {f : Fan} (e : Fan.FrameChange f sync.source.act
     let out := sync.inSourceFrame e
     let shape := sync.inSourceFrame_source_shape e
     let p := sync.source.action.val.target.shape
-    (shape ▸ out.val.goalClass marking (sync.inSourceFrame_targetPath e target) :
+    (shape ▸ out.val.goalClass marking (sync.targetPathInSourceFrame e target) :
       (p.inFrame e).LatticeCoordinates) = (p.inFramePullback e).symm (sync.goalClass marking target) := by
   let p := sync.source.action.val.target.shape
   let out := sync.inSourceFrame e
@@ -171,7 +171,7 @@ theorem goalClass_inSourceFrame {f : Fan} (e : Fan.FrameChange f sync.source.act
   dsimp only at replay
   change p.inFramePullback e (shape ▸ out.val.pullback marking (target_eq.symm ▸ line)) = _ at replay
   rw [planePathClass_toEndpoint target_eq target 1 (fun _ => 0) (fun _ => 0)] at replay
-  rw [sync.inSourceFrame_targetPath_eq e target]
+  rw [sync.targetPathInSourceFrame_eq e target]
   exact replay
 
 theorem goalClass_mem_positiveCone (valid : input.Admissible)

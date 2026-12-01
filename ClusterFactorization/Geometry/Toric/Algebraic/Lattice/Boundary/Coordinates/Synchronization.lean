@@ -82,6 +82,7 @@ structure Coordinates.HistoryExtension {p q : PresentationShape} {d e : ℕ}
     (source : Coordinates p d) (target : Coordinates q e)
     (minimal : (Fin e → ℤ) ≃ₗ[ℤ] (Fin d → ℤ))
     (cycleSize : q.cycle.vertices.length = p.cycle.vertices.length) where
+  /-- The correspondence from target to source exceptional classes in the contraction histories. -/
   exceptionals : Fin target.exceptional.length ≃ Fin source.exceptional.length
   boundary : ∀ i, source.extendByExceptional target minimal exceptionals
     (q.boundaryClass (q.rayOfVertex i)) = p.boundaryClass (p.rayOfVertex (finCongr cycleSize i))

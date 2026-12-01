@@ -59,8 +59,11 @@ private theorem rotateId_zero {n : ℕ} (shift : Fin n) :
 
 /-- A rotation carries the indexed history and the cyclic list of weighted vertices. -/
 structure Rotation {n : ℕ} {c : Cycle n} (h : History n c) (shift : Fin n) where
+  /-- The cycle reindexed from the new origin. -/
   cycle : Cycle n
+  /-- The contraction history carried to the rotated cycle. -/
   history : History n cycle
+  /-- The original vertex that becomes the new origin. -/
   origin : Fin c.vertices.length
   length_eq : cycle.vertices.length = c.vertices.length
   origin_id : c.vertices[origin].id = shift.val

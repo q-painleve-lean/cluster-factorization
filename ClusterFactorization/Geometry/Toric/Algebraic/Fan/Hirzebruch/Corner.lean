@@ -38,7 +38,9 @@ namespace HirzebruchSection
 
 /-- The marked new base and its common star with the old reference base. -/
 structure CornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighbor) where
+  /-- The ruled base obtained after absorbing the corner in the new frame. -/
   fan : Fan
+  /-- The identification of the new ruled base with its standard Hirzebruch model. -/
   marking : Fan.FrameChange (hirzebruchFan side.nextIndex) fan
   common : fan.starSubdivide (marking.rays (side.inverseCornerEdge neighbor)) =
     (hirzebruchFan k).starSubdivide (side.cornerEdge neighbor)

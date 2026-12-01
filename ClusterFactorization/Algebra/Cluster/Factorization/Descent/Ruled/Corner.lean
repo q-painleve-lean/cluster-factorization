@@ -72,7 +72,7 @@ theorem ruledCorner_inverseMultiplicity_ge
     (different : c ≠ .inl i)
     (onFiber : OnBaseRay p source (marking.rays (side.cornerFiberRay neighbor)) c) :
     let new := side.rebaseCorner neighbor marking first edge
-    let inverse := side.rebaseCorner_inverseIndex neighbor marking first edge
+    let inverse := side.rebaseCornerInverseIndex neighbor marking first edge
     centerMultiplicity p source H c ≤
       (p.fan.gram p.labels.size).toBilin' H
         (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size inverse)) := by

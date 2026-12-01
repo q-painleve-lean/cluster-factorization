@@ -60,7 +60,9 @@ variable {input : StructuralInput}
 
 /-- A positive-section pivot and its effect on the marked degrees and continued section. -/
 structure PositivePivot {k : ℕ} (s : RuledPreparation input (k + 1)) (marked : input.HasIdentityMarking) where
+  /-- The ruled preparation after the degree-lowering pivot. -/
   next : RuledPreparation input k
+  /-- The positive multiplicity of the center selected for the pivot. -/
   selectedMultiplicity : ℤ
   sectionCoeff_eq : (next.coefficients marked).sectionCoeff = (s.coefficients marked).sectionCoeff
   fiberCoeff_eq : (next.coefficients marked).fiberCoeff = (s.coefficients marked).fiberCoeff - selectedMultiplicity
@@ -252,7 +254,7 @@ private theorem atCorner_hasCorner {s : Boundary.AlignedSynchronization input} {
       lower ≤ (p.fan.gram p.labels.size).toBilin' (s.goalClass marked target)
         (refinement.view.frame.coordinates p.labels.size (refinement.view.path.cornerExceptional p.labels.size i))) :
     (normalizeRuled s refinement target).HasCenterOnRay marked u lower := by
-  let c := normalizeRuled_centerIndex s refinement target (.inl i)
+  let c := normalizeRuledCenterIndex s refinement target (.inl i)
   have data := normalizeRuled_centerData s refinement target marked u (.inl i) proper
     ((onFramedBaseRay_corner_iff _ _ _ _ i).2 onRay)
   have value := data.2.2
@@ -269,7 +271,7 @@ private theorem atCorner_hasLabel {s : Boundary.AlignedSynchronization input} {k
     (weight : let p := s.source.action.val.target.shape
       lower ≤ (p.fan.gram p.labels.size).toBilin' (s.goalClass marked target) (p.exceptional i)) :
     (normalizeRuled s refinement target).HasCenterOnRay marked u lower := by
-  let c := normalizeRuled_centerIndex s refinement target (.inr i)
+  let c := normalizeRuledCenterIndex s refinement target (.inr i)
   have data := normalizeRuled_centerData s refinement target marked u (.inr i) True.intro
     ((onFramedBaseRay_label_iff _ _ _ _ i).2 onRay)
   have value := data.2.2
@@ -293,7 +295,7 @@ private theorem atExistingCorner_hasFiber {s : Boundary.AlignedSynchronization i
   have distinct := different c hit weight
   by_cases same : u = (side.cornerFiberRay neighbor : Fin 4)
   · subst u
-    let inverse := side.rebaseCorner_inverseIndex neighbor marking first edge
+    let inverse := side.rebaseCornerInverseIndex neighbor marking first edge
     have inc := side.rebaseCorner_inverseFiberIncidence neighbor marking first edge
     change next.view.path.rayIncidence (next.marking.rays (side.cornerFiberRay neighbor : Fin 4)) inverse = 1 at inc
     exact atCorner_hasCorner next target marked _ inverse lower
@@ -418,7 +420,7 @@ private theorem atZeroCorner_hasFiber {s : Boundary.AlignedSynchronization input
   by_cases same : u = (side.cornerFiberRay .after : Fin 4)
   · subst u
     obtain ⟨c, _, hit, weight⟩ := tracked
-    let inv := side.rebaseCorner_inverseIndex .after marking first edge
+    let inv := side.rebaseCornerInverseIndex .after marking first edge
     have hinc := side.rebaseCorner_inverseFiberIncidence .after marking first edge
     change next.view.path.rayIncidence (next.marking.rays (side.cornerFiberRay .after : Fin 4)) inv = 1 at hinc
     have bound := ruledFiber_center_le_degree p marking source (s.goalClass marked target)
@@ -456,7 +458,7 @@ private theorem atInterior_hasFiber {k : ℕ} (s : RuledPreparation input k)
     have same : u = (side.ray : Fin 4) :=
       s.frame.rays.injective (s.base.ray_index_injective (onRay.charge_eq.symm.trans pivot.charge_eq))
     rcases fiber with rfl | rfl <;> rcases side.ray_isSection with hr | hr <;> rw [hr] at same <;> contradiction
-  let d := pivot.replay_retainedCenterIndex s c
+  let d := pivot.replayRetainedCenterIndex s c
   have data := pivot.replay_retainedCenterData s marked u c proper onRay distinct
   exact ⟨d, data.1, data.2.1, weight.trans_eq data.2.2.symm⟩
 

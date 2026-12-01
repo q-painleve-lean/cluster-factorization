@@ -73,8 +73,11 @@ theorem StarPath.isSubdivision {f g : Fan} (path : StarPath f g) :
 
 /-- The refined fan, the stars used to reach it, and the location of the prescribed ray. -/
 structure RayRefinement (f : Fan) (u : ℤ × ℤ) where
+  /-- The refined fan containing the requested ray. -/
   fan : Fan
+  /-- The star-subdivision path from the original fan to the refined fan. -/
   path : StarPath f fan
+  /-- The index of the requested ray in the refined fan. -/
   position : Fin fan.rays.size
   ray_eq : fan.rays[position] = u
 
@@ -250,7 +253,9 @@ theorem ensureRay_isSome (f : Fan) (u : ℤ × ℤ) (hu : u.1.gcd u.2 = 1) :
 
 /-- A refinement containing a finite list of prescribed rays. -/
 structure ListRefinement (f : Fan) (rays : List (ℤ × ℤ)) where
+  /-- The resulting fan containing the listed rays. -/
   fan : Fan
+  /-- The star subdivisions used to insert all the listed rays. -/
   path : StarPath f fan
   contains : ∀ u ∈ rays, ∃ j : Fin fan.rays.size, fan.rays[j] = u
 
@@ -422,11 +427,16 @@ theorem toToricFan_eq_of_adjacentPairs (f g : Fan)
 /-- The common subdivision, with one star path from each original fan. The array
 representatives may differ by the choice of starting ray. -/
 structure CommonRefinement (f g : Fan) where
+  /-- The common refinement expressed in the first fan's lattice frame. -/
   left : Fan
+  /-- The common refinement expressed in the second fan's lattice frame. -/
   right : Fan
+  /-- The subdivision path extending the first fan. -/
   leftPath : StarPath f left
+  /-- The subdivision path extending the second fan. -/
   rightPath : StarPath g right
   fan_eq : left.toToricFan = right.toToricFan
+  /-- The lattice frame identifying the two expressions of the common refinement. -/
   frame : FrameChange right left
 
 /-- Compute a common subdivision by inserting the second fan's rays into the first,

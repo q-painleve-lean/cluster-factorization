@@ -294,6 +294,7 @@ theorem replayStructural_append {source : Boundary.ValidatedPresentation} {words
 /-- A directed-marking-preserving word and its certified auxiliary action. -/
 structure AuxiliaryReplay (source : Boundary.ValidatedPresentation) (q : PresentationShape)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates) (word : List Move) where
+  /-- The checked restriction of the replayed auxiliary action to the contracted lattices. -/
   step : StructuralInput.AuxiliaryRestriction source q L ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
   replayed : replayStructural source word = .ok ⟨step.input, step.restriction.source_eq⟩
   admissible : step.input.Admissible
@@ -502,6 +503,7 @@ theorem replayStructural_inverseStars {start : Boundary.ValidatedPresentation} {
 
 /-- A word independently replaying to the inverse of an exact structural certificate. -/
 structure StructuralInput.InverseReplay (action : StructuralInput) where
+  /-- The sequence of moves whose replay gives the inverse lattice action. -/
   word : List Move
   replayed : replayStructural action.target word = .ok ⟨action.symm, rfl⟩
 
@@ -618,7 +620,7 @@ def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
       (PresentationShape.frameStructuralStep_admissible rotated d)
 
 /-- Replaying the inverse frame restores the full structural action at arbitrary rank. -/
-def frameReplayStructural_inverse {source : Boundary.ValidatedPresentation} {f : Fan}
+def inverseFrameReplayStructural {source : Boundary.ValidatedPresentation} {f : Fan}
     (e : Fan.FrameChange f source.shape.fan) : (frameReplayStructural source e).step.input.InverseReplay := by
   let forward := frameReplayStructural source e
   let p := source.shape

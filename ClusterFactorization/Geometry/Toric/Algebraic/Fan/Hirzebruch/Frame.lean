@@ -173,8 +173,11 @@ end HirzebruchSection
 
 /-- A refinement from a marked ruled base, expressed in a frame of the actual fan. -/
 structure RuledRefinement (k : ℕ) (actual : Fan) where
+  /-- The Hirzebruch base of the refined fan. -/
   base : Fan
+  /-- The frame from the standard Hirzebruch fan to the chosen base. -/
   marking : Fan.FrameChange (hirzebruchFan k) base
+  /-- The subdivision path to the framed copy of the actual fan. -/
   view : Fan.FramedPath base actual
 
 /-- The Hirzebruch fan of index zero has opposite rays at distance two. -/

@@ -465,13 +465,16 @@ theorem centerEquiv_label_iff {p q : PresentationShape}
 structure DecoratedFrame (p q : PresentationShape)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
     (rays : Fin q.fan.rays.size ≃ Fin p.fan.rays.size) where
+  /-- The frame change from the second decorated fan to the first. -/
   frame : Fan.FrameChange q.fan p.fan
   frame_rays : frame.rays = rays
+  /-- The label correspondence from the second presentation to the first. -/
   labels : Fin q.labels.size ≃ Fin p.labels.size
   support : ∀ i, p.labels[labels i] = frame.rays q.labels[i]
   boundary : ∀ u, L (q.boundaryClass u) = p.boundaryClass (frame.rays u)
   action : L.toLinearMap = Fan.reindexCoordinates (frame.rays.sumCongr labels)
 
+/-- Build a decorated frame from a correspondence of centers respecting their rays. -/
 def DecoratedFrame.ofCenters {p q : PresentationShape} {f g : Fan}
     (source : Fan.StarPath f p.fan) (target : Fan.StarPath g q.fan)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)

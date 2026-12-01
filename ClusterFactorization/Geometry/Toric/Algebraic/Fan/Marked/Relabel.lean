@@ -18,6 +18,7 @@ namespace ClusterFactorization.PresentationShape
 @[expose] def relabelShape (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) : PresentationShape :=
   { p with labels := Array.ofFn (fun i => p.labels[σ i]) }
 
+/-- The equivalence from reordered label indices to the original indices. -/
 @[expose] def relabelIndices (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
     Fin (p.relabelShape σ).labels.size ≃ Fin p.labels.size :=
   (finCongr (Array.size_ofFn (f := fun i => p.labels[σ i]))).trans σ

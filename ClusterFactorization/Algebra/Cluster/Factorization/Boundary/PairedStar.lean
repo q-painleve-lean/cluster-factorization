@@ -196,8 +196,11 @@ theorem AlignedSynchronization.pairedStar_pullback {input : StructuralInput} (sy
 
 /-- The new synchronized pair and the geometric refinements on both sides. -/
 structure AlignedSynchronization.Refinement {input : StructuralInput} (initial : AlignedSynchronization input) where
+  /-- The synchronized presentations reached by the paired subdivisions. -/
   synchronized : AlignedSynchronization input
+  /-- The star subdivisions from the old source fan to the new source fan. -/
   sourcePath : Fan.StarPath (initial.refinementFan .source) (synchronized.refinementFan .source)
+  /-- The star subdivisions from the old target fan to the new target fan. -/
   targetPath : Fan.StarPath (initial.refinementFan .target) (synchronized.refinementFan .target)
 
 private def AlignedSynchronization.refinementStep {input : StructuralInput} (sync : AlignedSynchronization input)
@@ -273,8 +276,11 @@ def subdivideAt (edge : Option (Fin s.source.action.val.target.shape.cycle.verti
 
 /-- Absorb the selected root into the source base and retain the target base. -/
 structure PreparedRoot (sourceBase targetBase : Fan) (root : Fin sourceBase.rays.size) where
+  /-- The source boundary edge to subdivide if the root is absent. -/
   insertedEdge : Option (Fin s.source.action.val.target.shape.cycle.vertices.length)
+  /-- The refinement from the subdivided source base to the prepared source fan. -/
   sourcePath : Fan.StarPath (sourceBase.starSubdivide root) (s.subdivideAt insertedEdge).source.action.val.target.shape.fan
+  /-- The refinement from the original target base to the prepared target fan. -/
   targetPath : Fan.StarPath targetBase (s.subdivideAt insertedEdge).target.action.val.target.shape.fan
 
 namespace PreparedRoot
@@ -282,11 +288,14 @@ namespace PreparedRoot
 variable {s} {sourceBase targetBase : Fan} {root : Fin sourceBase.rays.size}
   (out : s.PreparedRoot sourceBase targetBase root)
 
+/-- The synchronized pair after the optional root subdivision. -/
 abbrev synchronized : AlignedSynchronization input :=
   s.subdivideAt out.insertedEdge
 
+/-- The decorated source presentation after preparing the root. -/
 abbrev source : PresentationShape := out.synchronized.source.action.val.target.shape
 
+/-- The decorated target presentation after preparing the root. -/
 abbrev target : PresentationShape := out.synchronized.target.action.val.target.shape
 
 private theorem labelCount (edge : Option (Fin s.source.action.val.target.shape.cycle.vertices.length)) :

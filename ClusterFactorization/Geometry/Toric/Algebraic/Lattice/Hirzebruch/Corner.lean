@@ -247,14 +247,14 @@ theorem rebaseCorner_length :
   (congrArg Nat.succ moved.length_eq).trans first.length_eq
 
 /-- Index of the prepended inverse corner. -/
-def rebaseCorner_inverseIndex : Fin (side.rebaseCorner neighbor marking first edge).view.path.edges.length :=
+def rebaseCornerInverseIndex : Fin (side.rebaseCorner neighbor marking first edge).view.path.edges.length :=
   finCongr (side.rebaseCorner_length neighbor marking first edge).symm (finCongr first.length_eq 0)
 
 /-- The inverse corner is proper because it is the first center of the rebased path. -/
 theorem rebaseCorner_inverse_proper :
     let next := side.rebaseCorner neighbor marking first edge
     ∀ j : Fin next.view.path.edges.length,
-      next.view.path.cornerIncidence j (side.rebaseCorner_inverseIndex neighbor marking first edge) = 0 := by
+      next.view.path.cornerIncidence j (side.rebaseCornerInverseIndex neighbor marking first edge) = 0 := by
   intro next j
   exact next.view.path.cornerIncidence_eq_zero j _ (Nat.zero_le j.val)
 
@@ -270,11 +270,11 @@ theorem rebaseCorner_selectedFiberIncidence :
 theorem rebaseCorner_inverseFiberIncidence :
     let next := side.rebaseCorner neighbor marking first edge
     next.view.path.rayIncidence (next.marking.rays (side.cornerFiberRay neighbor : Fin 4))
-      (side.rebaseCorner_inverseIndex neighbor marking first edge) = 1 := by
+      (side.rebaseCornerInverseIndex neighbor marking first edge) = 1 := by
   let model := side.cornerFrame neighbor
   let inv := model.marking.rays (side.inverseCornerEdge neighbor)
   let moved := first.remaining.reindexTo (side.commonFrame neighbor marking first edge).symm
-  have idx : side.rebaseCorner_inverseIndex neighbor marking first edge =
+  have idx : side.rebaseCornerInverseIndex neighbor marking first edge =
       (show Fin (moved.refinement.edges.length + 1) from 0) := Fin.ext rfl
   dsimp only
   change (Fan.StarPath.cons inv moved.refinement).rayIncidence
@@ -344,11 +344,11 @@ theorem rebaseCorner_inverseOffFiber (u : Fin 4) (fiber : u = 1 ∨ u = 3)
     (other : u ≠ side.cornerFiberRay neighbor) :
     let next := side.rebaseCorner neighbor marking first edge
     next.view.path.rayIncidence (next.marking.rays u)
-      (side.rebaseCorner_inverseIndex neighbor marking first edge) = 0 := by
+      (side.rebaseCornerInverseIndex neighbor marking first edge) = 0 := by
   let model := side.cornerFrame neighbor
   let inv := model.marking.rays (side.inverseCornerEdge neighbor)
   let moved := first.remaining.reindexTo (side.commonFrame neighbor marking first edge).symm
-  have idx : side.rebaseCorner_inverseIndex neighbor marking first edge =
+  have idx : side.rebaseCornerInverseIndex neighbor marking first edge =
       (show Fin (moved.refinement.edges.length + 1) from 0) := Fin.ext rfl
   change (Fan.StarPath.cons inv moved.refinement).rayIncidence (model.marking.rays u) _ = 0
   rw [idx, Fan.StarPath.rayIncidence_cons_zero]
@@ -394,12 +394,12 @@ theorem rebaseCorner_remainingFiberProper (u : Fin 4) (fiber : u = 1 ∨ u = 3)
 theorem rebaseCorner_inverseSectionIncidence :
     let next := side.rebaseCorner neighbor marking first edge
     next.view.path.rayIncidence (next.marking.rays (side.ray : Fin 4))
-      (side.rebaseCorner_inverseIndex neighbor marking first edge) = 0 := by
+      (side.rebaseCornerInverseIndex neighbor marking first edge) = 0 := by
   let model := side.cornerFrame neighbor
   let e := side.commonFrame neighbor marking first edge
   let moved := first.remaining.reindexTo e.symm
   let inv := model.marking.rays (side.inverseCornerEdge neighbor)
-  have idx : side.rebaseCorner_inverseIndex neighbor marking first edge =
+  have idx : side.rebaseCornerInverseIndex neighbor marking first edge =
         (0 : Fin (moved.refinement.edges.length + 1)) := Fin.ext rfl
   change (Fan.StarPath.cons inv moved.refinement).rayIncidence
     (model.marking.rays (side.ray : Fin 4)) _ = 0
@@ -413,8 +413,8 @@ private def rebaseCorner_index :
 
 private theorem rebaseCorner_index_head :
     side.rebaseCorner_index neighbor marking first edge i =
-      side.rebaseCorner_inverseIndex neighbor marking first edge := by
-  simp only [rebaseCorner_index, rebaseCorner_inverseIndex, Equiv.trans_apply, first.headIndex_selected]
+      side.rebaseCornerInverseIndex neighbor marking first edge := by
+  simp only [rebaseCorner_index, rebaseCornerInverseIndex, Equiv.trans_apply, first.headIndex_selected]
 
 private theorem rebaseCorner_index_tail (j : Fin first.remaining.edges.length) :
     side.rebaseCorner_index neighbor marking first edge (first.remainingIndex j) =
@@ -577,7 +577,7 @@ private theorem commonPullback (r : ℕ)
 /-- The first new corner is the old fiber minus the selected exceptional class. -/
 theorem rebaseCorner_inverse (r : ℕ) :
     let next := side.rebaseCorner neighbor marking first edge
-    let inverse := side.rebaseCorner_inverseIndex neighbor marking first edge
+    let inverse := side.rebaseCornerInverseIndex neighbor marking first edge
     next.view.frame.coordinates r (next.view.path.cornerExceptional r inverse) =
       source.pullback r (base.toricBoundary r (marking.rays (hirzebruchFiberRay k))) -
         source.cornerExceptional r i := by
@@ -585,7 +585,7 @@ theorem rebaseCorner_inverse (r : ℕ) :
   let inv := model.marking.rays (side.inverseCornerEdge neighbor)
   let e := side.commonFrame neighbor marking first edge
   let moved := first.remaining.reindexTo e.symm
-  have idx : side.rebaseCorner_inverseIndex neighbor marking first edge =
+  have idx : side.rebaseCornerInverseIndex neighbor marking first edge =
         (0 : Fin (moved.refinement.edges.length + 1)) := by
     apply Fin.ext
     rfl
@@ -742,7 +742,7 @@ theorem ruledCorner_degrees :
 /-- The inverse corner has multiplicity equal to the fiber degree minus the selected multiplicity. -/
 theorem ruledCorner_inverseMultiplicity :
     let new := side.rebaseCorner neighbor marking first edge
-    let inverse := side.rebaseCorner_inverseIndex neighbor marking first edge
+    let inverse := side.rebaseCornerInverseIndex neighbor marking first edge
     (p.fan.gram p.labels.size).toBilin' (H)
       (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size inverse)) =
       (hirzebruchPathCoefficients p k marking source H).sectionCoeff -

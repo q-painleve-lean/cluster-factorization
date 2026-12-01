@@ -29,6 +29,7 @@ inductive MutationError
 
 /-- A mutation with its boundary and label correspondences. -/
 structure MutationResult (p : PresentationShape) (k : Fin p.labels.size) where
+  /-- The decorated presentation obtained by mutating the chosen label. -/
   shape : PresentationShape
   rays_eq : shape.fan.rays = p.fan.rays.map (shearRay (p.charge k))
   labels_size : shape.labels.size = p.labels.size

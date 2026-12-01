@@ -23,10 +23,15 @@ namespace ClusterFactorization.Boundary
 /-- Data in one of the successive orthogonal complements, with maps to and from the auxiliary
 lattice. The boundary list is in cyclic order. Exceptional classes are in insertion order. -/
 structure Coordinates (p : PresentationShape) (d : ℕ) where
+  /-- The Gram matrix in the retained lattice basis. -/
   gram : Matrix (Fin d) (Fin d) ℤ
+  /-- The retained boundary classes, paired with their persistent vertex IDs. -/
   boundary : List (ℕ × (Fin d → ℤ))
+  /-- The inclusion of the retained lattice in the auxiliary lattice. -/
   embedding : (Fin d → ℤ) →ₗ[ℤ] p.LatticeCoordinates
+  /-- The orthogonal projection from the auxiliary lattice to the retained coordinates. -/
   projection : p.LatticeCoordinates →ₗ[ℤ] (Fin d → ℤ)
+  /-- The contracted exceptional classes in auxiliary coordinates, indexed by vertex ID. -/
   exceptional : List (ℕ × p.LatticeCoordinates)
   distinct_boundary_ids : (boundary.map Prod.fst).Nodup
   projected_boundary : ∀ j : Fin p.cycle.vertices.length,

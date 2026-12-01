@@ -19,8 +19,11 @@ namespace ClusterFactorization.Boundary
 /-- The algebraic and finite data required of a compactified seed.
 The coordinates are computed from the specified contraction history. -/
 structure ValidatedPresentation where
+  /-- The decorated fan and contraction history after validating the finite input. -/
   shape : PresentationShape
+  /-- The rank of the retained lattice produced by the contraction. -/
   rank : ℕ
+  /-- The computed coordinates of the retained lattice. -/
   contracted : Coordinates shape rank
   contraction_eq : coordinates shape = .ok ⟨rank, contracted⟩
   chargesRankTwo : shape.HasRankTwoCharges

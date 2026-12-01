@@ -22,8 +22,11 @@ namespace ClusterFactorization.Boundary
 
 /-- Contracted coordinates with a primitive boundary sum and the negative cycle pairing. -/
 structure PrimitiveNullCoordinates where
+  /-- The decorated presentation carrying the primitive null boundary. -/
   shape : PresentationShape
+  /-- The rank computed by the specified contraction. -/
   rank : ℕ
+  /-- The retained lattice coordinates for this presentation and rank. -/
   contracted : Coordinates shape rank
   contraction_eq : coordinates shape = .ok ⟨rank, contracted⟩
   delta_isPrimitive : TauCeti.IsPrimitive (∑ j, contracted.boundaryAt j)
