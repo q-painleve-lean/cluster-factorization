@@ -149,7 +149,7 @@ certificate exactly. Together with the result type this characterizes successful
   let L := r.comp (a.generatorPullback.comp e)
   have exactRestriction (x : Fin a.target.rank → ℤ) :
       L (a.target.contracted.embedding x) = a.source.contracted.embedding (a.pullbackEquiv x) := by
-    change r (a.generatorPullback (e (a.target.contracted.embedding x))) = _
+    simp only [L, LinearMap.comp_apply]
     rw [← a.target.contracted.embedGenerators_apply, a.generatorPullback_embedGenerators]
     exact a.source.contracted.reduce_embedGenerators _
   have verified := a.validateAuxiliaryMove_eq_ok rfl a.sameBoundarySize L exactRestriction
@@ -157,14 +157,11 @@ certificate exactly. Together with the result type this characterizes successful
   dsimp only
   split
   · rename_i err rejected
-    change validateAuxiliaryMove a.source a.target.shape a.sameBoundarySize a.marking L = .error err at rejected
-    rw [verified] at rejected
-    cases rejected
+    have impossible := rejected.symm.trans verified
+    cases impossible
   · rename_i out checked
-    change validateAuxiliaryMove a.source a.target.shape a.sameBoundarySize a.marking L = .ok out at checked
     have same := Except.ok.inj (checked.symm.trans verified)
     subst out
-    change (if h : LinearMap.toMatrix' a.generatorPullback = LinearMap.toMatrix' a.generatorPullback then _ else _) = _
-    rw [dite_eq_left rfl]
+    simp only [cast_eq, dite_true]
 
 end ClusterFactorization.StructuralInput

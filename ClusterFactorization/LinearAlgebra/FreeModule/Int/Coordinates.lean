@@ -25,11 +25,11 @@ public section
 
 open scoped BigOperators Matrix
 
-namespace ClusterFactorization.Lattice
+namespace Int
 
-/-- Send the row `(a,b)` to `(gcd a b,0)`. For the zero row, both coordinates
-remain available and the identity is the change of basis. -/
-private def reducePair (a b : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
+/-- A Bézout change of integer coordinates making the first coordinate the primitive part
+of the row `(a, b)`. The zero row uses the identity. -/
+def gcdPairEquiv (a b : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
   if h : a = 0 ∧ b = 0 then .refl ℤ _ else
     let g : ℤ := a.gcd b
     let p := a / g
@@ -62,9 +62,14 @@ private def reducePair (a b : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
       map_add' := by intro x y; apply Prod.ext <;> dsimp <;> ring
       map_smul' := by intro m x; apply Prod.ext <;> dsimp [smul_eq_mul] <;> ring }
 
-private theorem reducePair_fst (a b : ℤ) (x : ℤ × ℤ) :
-    (a.gcd b : ℤ) * (reducePair a b x).1 = a * x.1 + b * x.2 := by
-  unfold reducePair
+@[simp] theorem gcdPairEquiv_zero_zero :
+    gcdPairEquiv 0 0 = LinearEquiv.refl ℤ (ℤ × ℤ) := by
+  simp [gcdPairEquiv]
+
+/-- Multiplying the new first coordinate by the gcd recovers the original row evaluation. -/
+theorem gcd_mul_gcdPairEquiv_fst (a b : ℤ) (x : ℤ × ℤ) :
+    (a.gcd b : ℤ) * (a.gcdPairEquiv b x).1 = a * x.1 + b * x.2 := by
+  unfold gcdPairEquiv
   split
   · rename_i h
     simp [h.1, h.2]
@@ -73,6 +78,10 @@ private theorem reducePair_fst (a b : ℤ) (x : ℤ × ℤ) :
     rw [mul_add, ← mul_assoc, ← mul_assoc, mul_comm (a.gcd b : ℤ),
       Int.ediv_mul_cancel (Int.gcd_dvd_left a b), mul_comm (a.gcd b : ℤ),
       Int.ediv_mul_cancel (Int.gcd_dvd_right a b)]
+
+end Int
+
+namespace ClusterFactorization.Lattice
 
 /-- Exchange the first two scalar coordinates, leaving the tail unchanged. -/
 private def swapScalars (n : ℕ) :
@@ -92,14 +101,14 @@ private def reduceFirst (n : ℕ) (a b : ℤ) :
   let splitTail := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm
   splitHead ≪≫ₗ (LinearEquiv.refl ℤ ℤ).prodCongr splitTail ≪≫ₗ
     (LinearEquiv.prodAssoc ℤ ℤ ℤ (Fin n → ℤ)).symm ≪≫ₗ
-    (reducePair a b).prodCongr (.refl ℤ _) ≪≫ₗ
+    (a.gcdPairEquiv b).prodCongr (.refl ℤ _) ≪≫ₗ
     (LinearEquiv.prodComm ℤ ℤ ℤ).prodCongr (.refl ℤ _) ≪≫ₗ
     LinearEquiv.prodAssoc ℤ ℤ ℤ (Fin n → ℤ) ≪≫ₗ
     (LinearEquiv.refl ℤ ℤ).prodCongr (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ))
 
 private theorem reduceFirst_split {n : ℕ} (a b : ℤ) (x : Fin (n + 2) → ℤ) :
     (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm (reduceFirst n a b x).2 =
-      ((reducePair a b (x 0, x (Fin.succ 0))).1, fun i => x i.succ.succ) := by
+      ((a.gcdPairEquiv b (x 0, x (Fin.succ 0))).1, fun i => x i.succ.succ) := by
   simp only [reduceFirst, LinearEquiv.trans_apply, LinearEquiv.prodCongr_apply]
   rfl
 
@@ -114,7 +123,7 @@ private theorem dotProduct_reduceFirst {n : ℕ} (a x : Fin (n + 2) → ℤ) :
   have h₁ := congrArg Prod.fst h
   have h₂ (i : Fin n) := congrFun (congrArg Prod.snd h) i
   simp only [Fin.consLinearEquiv_symm_apply, Equiv.invFun_as_coe, Fin.consEquiv_symm_apply, Fin.tail] at h₁ h₂
-  simp only [reducedRow, Fin.cons_zero, Fin.cons_succ, h₁, h₂, reducePair_fst, add_assoc]
+  simp only [reducedRow, Fin.cons_zero, Fin.cons_succ, h₁, h₂, Int.gcd_mul_gcdPairEquiv_fst, add_assoc]
 
 /-- A change of integer basis that puts a row in the first coordinate. -/
 private structure RowReduction {n : ℕ} (a : Fin (n + 1) → ℤ) where
