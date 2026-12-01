@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Orthogonal
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Saturation
 
 import TauCeti.Algebra.Module.Submodule.Quotient
@@ -16,12 +16,12 @@ import TauCeti.LinearAlgebra.BilinearForm.LinearIndependent
 
 public section
 
-namespace ClusterFactorization
+namespace ClusterFactorization.Boundary
 
 /-- The original minimal boundary lies in the perpendicular of the null class. -/
-theorem RankTenBoundaryCoordinates.boundarySpan_le_nullOrthogonal (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.boundarySpan_le_nullOrthogonal (data : PrimitiveNullCoordinates) :
     data.contracted.boundarySpan ≤ data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta}) := by
-  rw [data.boundarySpan_eq]
+  rw [data.contracted.boundarySpan_def]
   apply Submodule.span_le.mpr
   rintro _ ⟨i, rfl⟩
   apply data.contracted.gram.toBilin'.mem_orthogonal_iff.mpr
@@ -30,16 +30,16 @@ theorem RankTenBoundaryCoordinates.boundarySpan_le_nullOrthogonal (data : RankTe
   simp only [map_smul, LinearMap.smul_apply, data.delta_pair_boundary, smul_zero]
 
 /-- The null line is contained in the integral minimal boundary span. -/
-theorem RankTenBoundaryCoordinates.nullLine_le_boundarySpan (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.nullLine_le_boundarySpan (data : PrimitiveNullCoordinates) :
     Submodule.span ℤ {data.delta} ≤ data.contracted.boundarySpan := by
   apply Submodule.span_le.mpr
   rintro x (rfl : x = data.delta)
-  rw [data.delta_eq, data.boundarySpan_eq]
+  rw [data.delta_eq, data.contracted.boundarySpan_def]
   exact (Submodule.span ℤ (Set.range data.boundary)).sum_mem fun i _ =>
     Submodule.subset_span (Set.mem_range_self i)
 
 /-- Taking saturation does not leave the perpendicular of the null class. -/
-theorem RankTenBoundaryCoordinates.saturatedBoundarySpan_le_nullOrthogonal (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.saturatedBoundarySpan_le_nullOrthogonal (data : PrimitiveNullCoordinates) :
     data.contracted.saturatedBoundarySpan ≤
       data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta}) := by
   let B := data.contracted.gram.toBilin'
@@ -52,7 +52,7 @@ theorem RankTenBoundaryCoordinates.saturatedBoundarySpan_le_nullOrthogonal (data
   exact (mul_eq_zero.mp zero).resolve_left ha
 
 /-- The projection of the minimal boundary span to the complement of the null plane. -/
-def RankTenBoundaryCoordinates.projectedBoundarySpan (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+def PrimitiveNullCoordinates.projectedBoundarySpan (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     Submodule ℤ (data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ (Set.range ![data.delta, f]))) :=
   let D := data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})
@@ -60,7 +60,7 @@ def RankTenBoundaryCoordinates.projectedBoundarySpan (data : RankTenBoundaryCoor
 
 /-- An element of the complement lies in the projected saturation precisely
 when a nonzero multiple lies in the projected integral boundary span. -/
-theorem RankTenBoundaryCoordinates.mem_projectedSaturatedBoundarySpan (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+theorem PrimitiveNullCoordinates.mem_projectedSaturatedBoundarySpan (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     let D := data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})
     let P := data.projectNullOrthogonal f pair
@@ -88,8 +88,8 @@ theorem RankTenBoundaryCoordinates.mem_projectedSaturatedBoundarySpan (data : Ra
     rwa [Submodule.comap_map_eq_self ker_le] at h
 
 /-- Projection through the null line preserves the saturation subquotient of the boundary. -/
-noncomputable def RankTenBoundaryCoordinates.projectedBoundarySaturationQuotientEquiv (data : RankTenBoundaryCoordinates)
-    (f : Fin 10 → ℤ) (pair : data.contracted.gram.toBilin' data.delta f = 1) :
+noncomputable def PrimitiveNullCoordinates.projectedBoundarySaturationQuotientEquiv (data : PrimitiveNullCoordinates)
+    (f : Fin data.rank → ℤ) (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     let D := data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})
     let S := (data.contracted.saturatedBoundarySpan.comap D.subtype).map (data.projectNullOrthogonal f pair)
     (data.contracted.saturatedBoundarySpan ⧸ data.contracted.boundarySpan.comap data.contracted.saturatedBoundarySpan.subtype) ≃ₗ[ℤ]
@@ -119,16 +119,16 @@ noncomputable def RankTenBoundaryCoordinates.projectedBoundarySaturationQuotient
   exact original.trans projected
 
 /-- A minimal boundary component, projected to the orthogonal complement of the null plane. -/
-def RankTenBoundaryCoordinates.projectedBoundaryClass (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+def PrimitiveNullCoordinates.projectedBoundaryClass (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) (i : Fin data.shape.n) :
     data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ (Set.range ![data.delta, f])) :=
   data.projectNullOrthogonal f pair
     ⟨data.boundary i, data.boundarySpan_le_nullOrthogonal (by
-      rw [data.boundarySpan_eq]
+      rw [data.contracted.boundarySpan_def]
       exact Submodule.subset_span (Set.mem_range_self i))⟩
 
 /-- The projected components keep the original cycle pairing. -/
-theorem RankTenBoundaryCoordinates.projectedBoundaryClass_pairing (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+theorem PrimitiveNullCoordinates.projectedBoundaryClass_pairing (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) (i j : Fin data.shape.n) :
     data.contracted.gram.toBilin' (data.projectedBoundaryClass f pair i).val
       (data.projectedBoundaryClass f pair j).val = Boundary.cyclePairing data.shape.n i j := by
@@ -136,17 +136,17 @@ theorem RankTenBoundaryCoordinates.projectedBoundaryClass_pairing (data : RankTe
   rw [data.projectNullOrthogonal_pairing]
   exact data.cycle_pairing i j
 
-theorem RankTenBoundaryCoordinates.projectedBoundarySpan_eq_span (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+theorem PrimitiveNullCoordinates.projectedBoundarySpan_eq_span (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     data.projectedBoundarySpan f pair = Submodule.span ℤ (Set.range (data.projectedBoundaryClass f pair)) := by
   let D := data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})
   let P := data.projectNullOrthogonal f pair
   let v (i : Fin data.shape.n) : D :=
     ⟨data.boundary i, data.boundarySpan_le_nullOrthogonal (by
-      rw [data.boundarySpan_eq]
+      rw [data.contracted.boundarySpan_def]
       exact Submodule.subset_span (Set.mem_range_self i))⟩
   have map_span : (Submodule.span ℤ (Set.range v)).map D.subtype = data.contracted.boundarySpan := by
-    rw [Submodule.map_span, ← Set.range_comp, data.boundarySpan_eq]
+    rw [Submodule.map_span, ← Set.range_comp, data.contracted.boundarySpan_def]
     rfl
   have hc : data.contracted.boundarySpan.comap D.subtype = Submodule.span ℤ (Set.range v) := by
     rw [← map_span, Submodule.comap_map_eq_self (by simp [LinearMap.ker_eq_bot.mpr D.subtype_injective])]
@@ -155,14 +155,14 @@ theorem RankTenBoundaryCoordinates.projectedBoundarySpan_eq_span (data : RankTen
   rw [hc, Submodule.map_span, ← Set.range_comp]
   rfl
 
-theorem RankTenBoundaryCoordinates.sum_projectedBoundaryClass (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+theorem PrimitiveNullCoordinates.sum_projectedBoundaryClass (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     ∑ i, data.projectedBoundaryClass f pair i = 0 := by
   let D := data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})
   let P := data.projectNullOrthogonal f pair
   let v (i : Fin data.shape.n) : D :=
     ⟨data.boundary i, data.boundarySpan_le_nullOrthogonal (by
-      rw [data.boundarySpan_eq]
+      rw [data.contracted.boundarySpan_def]
       exact Submodule.subset_span (Set.mem_range_self i))⟩
   change ∑ i, P (v i) = 0
   rw [← map_sum, ← LinearMap.mem_ker, data.ker_projectNullOrthogonal f pair]
@@ -175,7 +175,7 @@ theorem RankTenBoundaryCoordinates.sum_projectedBoundaryClass (data : RankTenBou
   exact Submodule.mem_span_singleton_self _
 
 /-- All but one cyclic boundary component form a generating set in the null quotient. -/
-theorem RankTenBoundaryCoordinates.projectedBoundarySpan_castSucc (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+theorem PrimitiveNullCoordinates.projectedBoundarySpan_castSucc (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     {n : ℕ} (size : data.shape.n = n + 1) :
     data.projectedBoundarySpan f pair = Submodule.span ℤ (Set.range (fun i : Fin n =>
@@ -204,8 +204,8 @@ theorem RankTenBoundaryCoordinates.projectedBoundarySpan_castSucc (data : RankTe
 
 /-- The Gram determinant in the cut cyclic boundary basis is the signed
 determinant of the corresponding negative Cartan matrix. -/
-theorem RankTenBoundaryCoordinates.projectedBoundaryClass_castSucc_gramDet (data : RankTenBoundaryCoordinates)
-    (f : Fin 10 → ℤ) (pair : data.contracted.gram.toBilin' data.delta f = 1)
+theorem PrimitiveNullCoordinates.projectedBoundaryClass_castSucc_gramDet (data : PrimitiveNullCoordinates)
+    (f : Fin data.rank → ℤ) (pair : data.contracted.gram.toBilin' data.delta f = 1)
     {n : ℕ} (size : data.shape.n = n + 1) :
     let B := data.contracted.gram.toBilin'
     let W := B.orthogonal (Submodule.span ℤ (Set.range ![data.delta, f]))
@@ -213,13 +213,14 @@ theorem RankTenBoundaryCoordinates.projectedBoundaryClass_castSucc_gramDet (data
     (Matrix.of fun i j => (B.restrict W) (v i) (v j)).det =
       (-1 : ℤ) ^ n * ((n : ℤ) + 1) := by
   dsimp only
-  convert data.contracted.boundary_castSucc_gramDet size data.cycle_pairing using 2
+  rw [← Boundary.det_cyclePairing_castSucc n]
+  apply congrArg Matrix.det
   ext i j
   rw [Matrix.of_apply, Matrix.of_apply, LinearMap.BilinForm.restrict_apply, LinearMap.domRestrict_apply,
-    data.projectedBoundaryClass_pairing, data.cycle_pairing]
+    data.projectedBoundaryClass_pairing, Boundary.cyclePairing_cast]
 
 /-- The cut cycle gives an integral basis of the projected boundary lattice. -/
-noncomputable def RankTenBoundaryCoordinates.projectedBoundaryBasis (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+noncomputable def PrimitiveNullCoordinates.projectedBoundaryBasis (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     {n : ℕ} (size : data.shape.n = n + 1) :
     Module.Basis (Fin n) ℤ (data.projectedBoundarySpan f pair) := by
@@ -234,7 +235,7 @@ noncomputable def RankTenBoundaryCoordinates.projectedBoundaryBasis (data : Rank
   exact (Module.Basis.span independent).map
     (LinearEquiv.ofEq _ _ (data.projectedBoundarySpan_castSucc f pair size).symm)
 
-@[simp] theorem RankTenBoundaryCoordinates.projectedBoundaryBasis_val (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
+@[simp] theorem PrimitiveNullCoordinates.projectedBoundaryBasis_val (data : PrimitiveNullCoordinates) (f : Fin data.rank → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     {n : ℕ} (size : data.shape.n = n + 1) (i : Fin n) :
     (data.projectedBoundaryBasis f pair size i).val =
@@ -242,4 +243,4 @@ noncomputable def RankTenBoundaryCoordinates.projectedBoundaryBasis (data : Rank
   unfold projectedBoundaryBasis
   rw [Module.Basis.map_apply, LinearEquiv.coe_ofEq_apply, Module.Basis.coe_span_apply]
 
-end ClusterFactorization
+end ClusterFactorization.Boundary

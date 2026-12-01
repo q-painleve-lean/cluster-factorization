@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Index
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null.Kernel
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Saturation
 
 import Mathlib.LinearAlgebra.FreeModule.Finite.Quotient
@@ -20,12 +20,12 @@ import ClusterFactorization.LinearAlgebra.Matrix.Determinant.Parity
 
 public section
 
-namespace ClusterFactorization
+namespace ClusterFactorization.Boundary
 
 open Matrix
 
-private theorem projectedSaturatedBoundarySpan_isPerfPair (data : RankTenBoundaryCoordinates)
-    (f : Fin 10 → ℤ) (pair : data.contracted.gram.toBilin' data.delta f = 1)
+private theorem projectedSaturatedBoundarySpan_isPerfPair (data : PrimitiveNullCoordinates)
+    (f : Fin data.rank → ℤ) (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (square : data.contracted.gram.toBilin' f f = -1) :
     let B := data.contracted.gram.toBilin'
     let D := B.orthogonal (Submodule.span ℤ {data.delta})
@@ -57,7 +57,7 @@ private theorem projectedSaturatedBoundarySpan_isPerfPair (data : RankTenBoundar
   let _ : (B.restrict W).IsPerfPair := data.nullPlane_orthogonal_isPerfPair f pair square
   exact LinearMap.IsPerfPair.congr (B.restrict W) e e _ form_eq
 
-private theorem chargeIndex_factors (data : RankTenBoundaryCoordinates) :
+private theorem chargeIndex_factors (data : PrimitiveNullCoordinates) :
     ∃ d : ℕ, data.shape.n = data.shape.chargeIndex ^ 2 * d ∧
       (data.shape.n = 4 → 2 ∣ d) ∧ (data.shape.n = 9 → d = 1) := by
   obtain ⟨f, pair, square⟩ := data.exists_null_partner
@@ -75,10 +75,10 @@ private theorem chargeIndex_factors (data : RankTenBoundaryCoordinates) :
   let image := A.comap S.subtype
   have card : Nat.card (S ⧸ image) = data.shape.chargeIndex := by
     exact (Nat.card_congr (data.projectedBoundarySaturationQuotientEquiv f pair).symm.toEquiv).trans
-      (Boundary.Coordinates.card_boundarySaturationQuotient data.contraction_eq data.exists_independent_charges)
+      (Boundary.Coordinates.card_boundarySaturationQuotient data.contraction_eq data.hasRankTwoCharges)
   let a := data.projectedBoundaryBasis f pair size
   have rank : Module.finrank ℤ S = n := by
-    have finite : Finite (S ⧸ image) := Nat.finite_of_card_ne_zero (card.trans_ne (PresentationShape.chargeIndex_pos data.exists_independent_charges).ne')
+    have finite : Finite (S ⧸ image) := Nat.finite_of_card_ne_zero (card.trans_ne (PresentationShape.chargeIndex_pos data.hasRankTwoCharges).ne')
     calc
       Module.finrank ℤ S = Module.finrank ℤ image := ((Submodule.finiteQuotient_iff image).mp finite).symm
       _ = Module.finrank ℤ A := (Submodule.comapSubtypeEquivOfLe le).finrank_eq
@@ -146,14 +146,14 @@ private theorem chargeIndex_factors (data : RankTenBoundaryCoordinates) :
     exact Int.isUnit_iff_natAbs_eq.mp (Module.Basis.isUnit_det_of_isPerfPair s s form perfect)
 
 /-- The square of the charge index divides the number of minimal boundary components. -/
-theorem RankTenBoundaryCoordinates.chargeIndex_sq_dvd_boundaryCount (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.chargeIndex_sq_dvd_boundaryCount (data : PrimitiveNullCoordinates) :
     data.shape.chargeIndex ^ 2 ∣ data.shape.n := by
   obtain ⟨d, hd, _, _⟩ := chargeIndex_factors data
   exact ⟨d, hd⟩
 
 /-- Charge index one occurs with at most eight boundary components. The remaining
 possibilities are index two with eight components or index three with nine. -/
-theorem RankTenBoundaryCoordinates.chargeIndex_cases (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.chargeIndex_cases (data : PrimitiveNullCoordinates) :
     (data.shape.n ≤ 8 ∧ data.shape.chargeIndex = 1) ∨
     (data.shape.n = 8 ∧ data.shape.chargeIndex = 2) ∨
     (data.shape.n = 9 ∧ data.shape.chargeIndex = 3) := by
@@ -161,7 +161,7 @@ theorem RankTenBoundaryCoordinates.chargeIndex_cases (data : RankTenBoundaryCoor
   generalize hn : data.shape.n = n at eq four nine ⊢
   generalize ht : data.shape.chargeIndex = t at eq ⊢
   have hpos : 0 < n := hn ▸ data.shape.history.base_pos
-  have tpos : 0 < t := ht ▸ (PresentationShape.chargeIndex_pos data.exists_independent_charges)
+  have tpos : 0 < t := ht ▸ (PresentationShape.chargeIndex_pos data.hasRankTwoCharges)
   have nle : n ≤ 9 := hn ▸ data.boundaryCount_le_nine
   have hsq : t ^ 2 ≤ n := Nat.le_of_dvd hpos ⟨d, eq⟩
   have ht3 : t ≤ 3 := by
@@ -190,4 +190,4 @@ theorem RankTenBoundaryCoordinates.chargeIndex_cases (data : RankTenBoundaryCoor
     exact Or.inr (Or.inl ⟨hn8, rfl⟩)
   · exact Or.inr (Or.inr ⟨by omega, rfl⟩)
 
-end ClusterFactorization
+end ClusterFactorization.Boundary

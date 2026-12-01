@@ -9,8 +9,6 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Quotient
 public import Mathlib.Algebra.GCDMonoid.Finset
 
-public import ClusterFactorization.Combinatorics.Graph.Cycle.Pairing
-
 import ClusterFactorization.Combinatorics.Graph.Cycle.Weights
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Splitting
@@ -161,32 +159,6 @@ theorem coordinates_boundary_square_add_rank {p : PresentationShape} {d : ℕ} {
   have rank := coordinates_rank checked
   have canon := p.canonicalClass_square_add_rank
   omega
-
-/-- An isotropic retained boundary sum therefore has rank ten. -/
-theorem coordinates_rank_eq_ten {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
-    (checked : coordinates p = .ok ⟨d, s⟩)
-    (isotropic : s.gram.toBilin' (∑ j, s.boundaryAt j) (∑ j, s.boundaryAt j) = 0) :
-    d = 10 := by
-  have rank := coordinates_boundary_square_add_rank checked
-  rw [isotropic, zero_add] at rank
-  exact_mod_cast rank
-
-/-- The determinant of the minimal boundary with its last class omitted. -/
-theorem Coordinates.boundary_castSucc_gramDet {p : PresentationShape} {d n : ℕ}
-    (c : Coordinates p d) (size : p.n = n + 1)
-    (pairing : ∀ i j, c.gram.toBilin' (c.boundaryAt i) (c.boundaryAt j) =
-      cyclePairing p.n i j) :
-    let entry (i : Fin n) := c.boundaryAt (finCongr size.symm i.castSucc)
-    (Matrix.of fun i j => c.gram.toBilin' (entry i) (entry j)).det =
-      (-1 : ℤ) ^ n * ((n : ℤ) + 1) := by
-  dsimp only
-  have form : (Matrix.of fun (i j : Fin n) =>
-      c.gram.toBilin' (c.boundaryAt (finCongr size.symm i.castSucc))
-        (c.boundaryAt (finCongr size.symm j.castSucc))) =
-      Matrix.of (fun i j : Fin n => cyclePairing (n + 1) i.castSucc j.castSucc) := by
-    ext i j
-    rw [Matrix.of_apply, Matrix.of_apply, pairing, cyclePairing_cast]
-  rw [form, det_cyclePairing_castSucc]
 
 end Boundary
 end ClusterFactorization

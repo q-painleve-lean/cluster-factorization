@@ -19,10 +19,8 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Refinement
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Comparison
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Generators
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Isometry
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Validation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Independence
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.BoundaryIndex
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Frame
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Index
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Norm
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Intersection
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Sign

@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.BoundaryIndex
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null.Index
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Norm
 import ClusterFactorization.Data.ZMod.Two
 import ClusterFactorization.Data.ZMod.Three
@@ -20,9 +20,9 @@ public section
 
 open scoped BigOperators
 
-namespace ClusterFactorization
+namespace ClusterFactorization.Boundary
 
-private theorem RankTenBoundaryCoordinates.exists_weight_not_dvd (data : RankTenBoundaryCoordinates) {d : ℕ}
+private theorem PrimitiveNullCoordinates.exists_weight_not_dvd (data : PrimitiveNullCoordinates) {d : ℕ}
     (positive : 0 < d) (nonunit : d ≠ 1) :
     ∃ i, ¬(d : ℤ) ∣ ((Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i := by
   let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
@@ -40,7 +40,7 @@ private theorem RankTenBoundaryCoordinates.exists_weight_not_dvd (data : RankTen
     exact LinearMap.mem_ker.mpr ((smul_eq_zero.mp h).resolve_left (by exact_mod_cast positive.ne'))
   exact nonunit (primitive.eq_one_of_eq_nsmul (w := ⟨y, kernel⟩) (Subtype.ext value))
 
-private theorem normalized_slope_dvd (data : RankTenBoundaryCoordinates)
+private theorem normalized_slope_dvd (data : PrimitiveNullCoordinates)
     (E : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ) (a a' b c u : Fin data.shape.labels.size → ℤ)
     (t : ℤ) (pivot : Fin data.shape.labels.size)
     (first : ∀ i, (E (data.shape.charge i)).1 = a i)
@@ -103,7 +103,7 @@ private theorem normalized_slope_dvd (data : RankTenBoundaryCoordinates)
 
 /-- A signed identification of the charge minors extends uniquely to an integral
 linear equivalence of the entire ray lattice. The sign is its action on determinants. -/
-theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : RankTenBoundaryCoordinates)
+theorem PrimitiveNullCoordinates.existsUnique_chargeLatticeEquiv (source target : PrimitiveNullCoordinates)
     (labels : Fin source.shape.labels.size ≃ Fin target.shape.labels.size) (s : ℤˣ)
     (signed : ∀ i j, rayDet (target.shape.charge (labels i)) (target.shape.charge (labels j)) =
       (s : ℤ) * rayDet (source.shape.charge i) (source.shape.charge j)) :
@@ -111,7 +111,7 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
       (∀ i, F (source.shape.charge i) = target.shape.charge (labels i)) ∧
       ∀ x y, rayDet (F x) (F y) = (s : ℤ) * rayDet x y := by
   -- Normalize both coordinate systems using the corresponding charge as first basis vector.
-  obtain ⟨i, j, indep⟩ := source.shape.hasRankTwoCharges_iff.mp source.exists_independent_charges
+  obtain ⟨i, j, indep⟩ := source.shape.hasRankTwoCharges_iff.mp source.hasRankTwoCharges
   let p := source.shape
   let q := target.shape
   let E := Fan.rayBasisCoordinates (p.charge i) (p.chargeSuccessorRay i) (p.det_chargeSuccessorRay i)
@@ -140,7 +140,7 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
   have normalizedGcd : Finset.univ.gcd b = (p.chargeIndex : ℤ) := by
     rw [show b = (fun l => rayDet (p.charge i) (p.charge l)) from funext bs]
     exact (p.int_chargeIndex_eq_transverse_gcd i).symm
-  have dpos : 0 < (p.chargeIndex : ℤ) := by exact_mod_cast (PresentationShape.chargeIndex_pos source.exists_independent_charges)
+  have dpos : 0 < (p.chargeIndex : ℤ) := by exact_mod_cast (PresentationShape.chargeIndex_pos source.hasRankTwoCharges)
   obtain ⟨c, t, scaled, ⟨u, bezout⟩, slope⟩ := Matrix.exists_primitiveRow_eq_add_mul_of_minors_eq a a' b _ dpos.ne' normalizedGcd invariant
   have bzero : b i = 0 := (bs i).trans (rayDet_self _)
   have before (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a l :=
@@ -187,4 +187,4 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
   rw [← Fan.determinant_coordinates (p.charge i) (p.chargeSuccessorRay i) x (p.det_chargeSuccessorRay i)]
   simp only [map_add, map_smul, first_equal, second_equal]
 
-end ClusterFactorization
+end ClusterFactorization.Boundary

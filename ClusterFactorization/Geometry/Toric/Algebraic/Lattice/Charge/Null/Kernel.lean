@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Basic
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Basic
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Orthogonal
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Presentation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
 
@@ -15,23 +15,24 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
 
 public section
 
-namespace ClusterFactorization
+namespace ClusterFactorization.Boundary
 
 open Matrix
 
 /-- Each interior label contributes one generator and each contracted boundary insertion
 removes one generator. -/
-theorem RankTenBoundaryCoordinates.labelCount_add_boundary (c : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.labelCount_add_boundary (c : PrimitiveNullCoordinates) :
     c.shape.labels.size + c.shape.n = 12 := by
   let p := c.shape
   have rank := Boundary.coordinates_rank_eq c.contraction_eq
-  change 10 = p.n + p.labels.size - 2 at rank
+  change c.rank = p.n + p.labels.size - 2 at rank
+  rw [c.rank_eq_ten] at rank
   change p.labels.size + p.n = 12
   omega
 
 /-- A valid minimal boundary has a charge transverse to every ray. Otherwise pairing
 the weighted boundary with the fiber of that ray would give both zero and a positive value. -/
-theorem RankTenBoundaryCoordinates.exists_charge_transverse (data : RankTenBoundaryCoordinates) (u : Fin data.shape.fan.rays.size) :
+theorem PrimitiveNullCoordinates.exists_charge_transverse (data : PrimitiveNullCoordinates) (u : Fin data.shape.fan.rays.size) :
     ∃ i : Fin data.shape.labels.size, rayDet (data.shape.charge i) data.shape.fan.rays[u] ≠ 0 := by
   let p := data.shape
   let B := (p.fan.gram p.labels.size).toBilin'
@@ -79,21 +80,21 @@ theorem RankTenBoundaryCoordinates.exists_charge_transverse (data : RankTenBound
   exact (ne_of_gt weightedPos) weightedZero
 
 /-- The charges of a valid input span two independent directions even at nontrivial index. -/
-theorem RankTenBoundaryCoordinates.exists_independent_charges (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.hasRankTwoCharges (data : PrimitiveNullCoordinates) :
     data.shape.HasRankTwoCharges := by
   obtain ⟨j, _⟩ := data.exists_charge_transverse data.shape.fan.first
   obtain ⟨i, independent⟩ := data.exists_charge_transverse data.shape.labels[j]
   exact data.shape.hasRankTwoCharges_iff.mpr ⟨i, j, independent⟩
 
 /-- A primitive null presentation uses the same structural coordinates. -/
-@[expose] def RankTenBoundaryCoordinates.toValidatedPresentation (data : RankTenBoundaryCoordinates) : Boundary.ValidatedPresentation :=
-  ⟨data.shape, 10, data.contracted, data.contraction_eq, data.exists_independent_charges⟩
+@[expose] def PrimitiveNullCoordinates.toValidatedPresentation (data : PrimitiveNullCoordinates) : Boundary.ValidatedPresentation :=
+  ⟨data.shape, data.rank, data.contracted, data.contraction_eq, data.hasRankTwoCharges⟩
 
-theorem RankTenBoundaryCoordinates.delta_mem_boundaryOrthogonal (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.delta_mem_boundaryOrthogonal (data : PrimitiveNullCoordinates) :
     data.delta ∈ data.contracted.gram.toBilin'.orthogonal data.contracted.boundarySpan := by
   apply LinearMap.BilinForm.mem_orthogonal_iff.mpr
   have span : data.contracted.boundarySpan ≤ (data.contracted.gram.toBilin'.flip data.delta).ker := by
-    rw [data.boundarySpan_eq, Submodule.span_le]
+    rw [data.contracted.boundarySpan_def, Submodule.span_le]
     rintro _ ⟨i, rfl⟩
     apply LinearMap.mem_ker.mpr
     change data.contracted.gram.toBilin' (data.boundary i) data.delta = 0
@@ -102,25 +103,25 @@ theorem RankTenBoundaryCoordinates.delta_mem_boundaryOrthogonal (data : RankTenB
   exact fun x hx => LinearMap.mem_ker.mp (span hx)
 
 /-- The radical boundary class corresponds to the vector of positive label weights. -/
-theorem RankTenBoundaryCoordinates.chargeKernelEquiv_symm_delta (data : RankTenBoundaryCoordinates) (i : Fin data.shape.labels.size) :
+theorem PrimitiveNullCoordinates.chargeKernelEquiv_symm_delta (data : PrimitiveNullCoordinates) (i : Fin data.shape.labels.size) :
     ((Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i =
       (data.shape.cycle.vertices[data.shape.rayOfVertex.symm data.shape.labels[i]].weight : ℤ) := by
   rw [Boundary.Coordinates.chargeKernelEquiv_symm_apply data.contraction_eq]
   change (data.shape.fan.gram data.shape.labels.size).toBilin'
     (data.contracted.embedding data.delta) (data.shape.exceptional i) = _
-  rw [data.identities.embedding_delta, data.shape.weightedBoundary_pair_exceptional_eq]
+  rw [data.embedding_delta, data.shape.weightedBoundary_pair_exceptional_eq]
 
 /-- The null vector of label weights is primitive in the integral charge kernel. -/
-theorem RankTenBoundaryCoordinates.chargeKernelEquiv_symm_delta_isPrimitive (data : RankTenBoundaryCoordinates) :
+theorem PrimitiveNullCoordinates.chargeKernelEquiv_symm_delta_isPrimitive (data : PrimitiveNullCoordinates) :
     TauCeti.IsPrimitive ((Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩) := by
   apply (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm.isPrimitive_iff.mpr
   exact TauCeti.IsPrimitive.of_map (g := (data.contracted.gram.toBilin'.orthogonal data.contracted.boundarySpan).subtype)
     data.delta_isPrimitive
 
 /-- Two independent charges together with the positive null vector require at least three labels. -/
-theorem RankTenBoundaryCoordinates.three_le_labelCount (data : RankTenBoundaryCoordinates) : 3 ≤ data.shape.labels.size := by
+theorem PrimitiveNullCoordinates.three_le_labelCount (data : PrimitiveNullCoordinates) : 3 ≤ data.shape.labels.size := by
   let p := data.shape
-  obtain ⟨i, j, det⟩ := data.shape.hasRankTwoCharges_iff.mp data.exists_independent_charges
+  obtain ⟨i, j, det⟩ := data.shape.hasRankTwoCharges_iff.mp data.hasRankTwoCharges
   have different : i ≠ j := by
     rintro rfl
     exact det (rayDet_self _)
@@ -144,9 +145,9 @@ theorem RankTenBoundaryCoordinates.three_le_labelCount (data : RankTenBoundaryCo
   exact (ne_of_gt positive) coeffZero
 
 /-- A valid rank-ten presentation has at most nine minimal boundary components. -/
-theorem RankTenBoundaryCoordinates.boundaryCount_le_nine (data : RankTenBoundaryCoordinates) : data.shape.n ≤ 9 := by
+theorem PrimitiveNullCoordinates.boundaryCount_le_nine (data : PrimitiveNullCoordinates) : data.shape.n ≤ 9 := by
   have count := data.labelCount_add_boundary
   have labels := data.three_le_labelCount
   omega
 
-end ClusterFactorization
+end ClusterFactorization.Boundary
