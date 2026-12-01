@@ -403,15 +403,122 @@ def CornerFirst.head {f g : Fan} (edge : Fin f.rays.size)
     (tail : StarPath (f.starSubdivide edge) g) : (CornerFirst.head edge tail).edge = edge := by
   rfl
 
+private theorem CornerFirst.prepend_positions {f g : Fan} (first edge : Fin f.rays.size)
+    (distinct : edge ≠ first) {tail : StarPath (f.starSubdivide first) g} {c : Fin tail.edges.length}
+    (result : CornerFirst tail c)
+    (swap : (f.starSubdivide first).starSubdivide result.edge =
+      (f.starSubdivide edge).starSubdivide (f.starSubdivideLift edge first)) :
+    let j := f.starSubdivideLift edge first
+    let shifted : StarPath ((f.starSubdivide edge).starSubdivide j) g := swap ▸ result.remaining
+    let len := congrArg List.length (edges_castBase swap result.remaining)
+    let shorter := (congrArg Nat.succ len).trans result.length_eq
+    (StarPath.cons j shifted).cornerPosition =
+      (finCongr (congrArg Nat.succ shorter).symm c.succ).removeNth
+        ((StarPath.cons first tail).cornerPosition ∘ finCongr (congrArg Nat.succ shorter)) := by
+  intro j shifted len shorter
+  rw [Fin.removeNth_succ_finCongr shorter c]
+  simp only [cornerPosition_cons_succ]
+  rw [Fin.removeNth_finCongr len result.length_eq c, ← result.remainingPositions_eq]
+  funext i
+  refine Fin.cases ?_ (fun i => ?_) i
+  · simp only [cornerPosition_cons_zero, Fin.cons_zero]
+    apply g.ray_index_injective
+    calc
+      _ = ((f.starSubdivide edge).starSubdivide j).rays[(f.starSubdivide edge).starSubdivideInserted j] :=
+        shifted.rayPosition_ray _
+      _ = f.rays[first] + f.rays[finRotate _ first] :=
+        f.starSubdivide_get_inserted_on_lift edge first distinct.symm
+      _ = _ := ((tail.rayPosition_ray _).trans (f.starSubdivide_get_inserted first)).symm
+  · simp only [cornerPosition_cons_succ, Fin.cons_succ, Function.comp_apply]
+    exact cornerPosition_castBase swap result.remaining i
+
+-- The equality of base fans is written with the selected edge of the recursive result.
+-- Substitute the lift equality to apply the square in the original fan.
+private theorem starCoordinatesEquiv_comm_of_lift {f : Fan} (first edge : Fin f.rays.size)
+    (distinct : edge ≠ first) (lifted : Fin (f.starSubdivide first).rays.size)
+    (lift_eq : f.starSubdivideLift first edge = lifted)
+    (swap : (f.starSubdivide first).starSubdivide lifted =
+      (f.starSubdivide edge).starSubdivide (f.starSubdivideLift edge first))
+    (r : ℕ) (x : f.Coordinates r) (m n : ℤ) :
+    (swap ▸ (f.starSubdivide first).starCoordinatesEquiv lifted r
+      (f.starCoordinatesEquiv first r (x, m), n) :
+        ((f.starSubdivide edge).starSubdivide (f.starSubdivideLift edge first)).Coordinates r) =
+      (f.starSubdivide edge).starCoordinatesEquiv (f.starSubdivideLift edge first) r
+        (f.starCoordinatesEquiv edge r (x, n), m) := by
+  subst lifted
+  exact f.starCoordinatesEquiv_comm first edge distinct.symm r x m n
+
+private theorem CornerFirst.prepend_coordinates {f g : Fan} (first edge : Fin f.rays.size)
+    (distinct : edge ≠ first) {tail : StarPath (f.starSubdivide first) g} {c : Fin tail.edges.length}
+    (result : CornerFirst tail c) (lift_eq : f.starSubdivideLift first edge = result.edge)
+    (swap : (f.starSubdivide first).starSubdivide result.edge =
+      (f.starSubdivide edge).starSubdivide (f.starSubdivideLift edge first))
+    (r : ℕ) (x : f.Coordinates r) (m : Fin (StarPath.cons first tail).edges.length → ℤ) :
+    let j := f.starSubdivideLift edge first
+    let shifted : StarPath ((f.starSubdivide edge).starSubdivide j) g := swap ▸ result.remaining
+    let len := congrArg List.length (edges_castBase swap result.remaining)
+    let shorter := (congrArg Nat.succ len).trans result.length_eq
+    (StarPath.cons first tail).coordinates r (x, m) =
+      (StarPath.cons j shifted).coordinates r
+        (f.starCoordinatesEquiv edge r (x, m c.succ),
+          (finCongr (congrArg Nat.succ shorter).symm c.succ).removeNth
+            (m ∘ finCongr (congrArg Nat.succ shorter))) := by
+  intro j shifted len shorter
+  rw [Fin.removeNth_succ_finCongr shorter c m, coordinates_cons first, coordinates_cons j]
+  simp only [Fin.cons_zero, Fin.cons_succ]
+  rw [result.coordinates_eq, ← starCoordinatesEquiv_comm_of_lift first edge distinct result.edge
+    lift_eq swap r x (m 0) (m c.succ), coordinates_castBase,
+    Fin.removeNth_finCongr len result.length_eq c (fun i => m i.succ)]
+  congr 1
+
+/-- Prepending a subdivision at a different edge keeps the proper corner available.
+Commuting the two subdivisions retains the original first corner and the order of the tail. -/
+private def CornerFirst.prepend {f g : Fan} (first : Fin f.rays.size)
+    {tail : StarPath (f.starSubdivide first) g} {c : Fin tail.edges.length}
+    (result : CornerFirst tail c)
+    (disjoint : tail.rayIncidence (f.starSubdivideInserted first) c = 0) :
+    CornerFirst (StarPath.cons first tail) c.succ := by
+  let next := f.starSubdivide first
+  let inserted := f.starSubdivideInserted first
+  have noEndpoint : ¬ (inserted = result.edge ∨ inserted = finRotate _ result.edge) := by
+    intro endpoint
+    exact ((next.starEndpointCoefficient_ne_zero_iff result.edge inserted).mpr endpoint)
+      ((result.incidence_eq inserted).symm.trans disjoint)
+  have old : result.edge ≠ inserted := fun eq => noEndpoint (.inl eq.symm)
+  let checked := f.unstarSubdivide_starSubdivide first
+  let edge := unstarSubdivideIndex inserted checked result.edge old
+  have lift_eq : f.starSubdivideLift first edge = result.edge :=
+    (f.unstarSubdivideLift_starSubdivide first edge).symm.trans
+      (unstarSubdivideLift_index checked result.edge old)
+  have distinct : edge ≠ first := by
+    intro eq
+    apply noEndpoint
+    right
+    rw [← lift_eq, eq, f.starSubdivide_succ_edge first]
+  let j := f.starSubdivideLift edge first
+  have swap : next.starSubdivide result.edge = (f.starSubdivide edge).starSubdivide j := by
+    rw [← lift_eq]
+    exact f.starSubdivide_comm first edge distinct.symm
+  let shifted : StarPath ((f.starSubdivide edge).starSubdivide j) g := swap ▸ result.remaining
+  have len := congrArg List.length (edges_castBase swap result.remaining)
+  have shorter := (congrArg Nat.succ len).trans result.length_eq
+  refine ⟨edge, StarPath.cons j shifted, congrArg Nat.succ shorter, ?_, ?_,
+    result.prepend_positions first edge distinct swap,
+    result.prepend_coordinates first edge distinct lift_eq swap⟩
+  · have endpointSum := congrArg (fun k : Fin next.rays.size =>
+      next.rays[k] + next.rays[finRotate _ k]) lift_eq.symm
+    simpa only [cornerPosition_cons_succ] using
+      result.ray_eq.trans (endpointSum.trans (f.starSubdivide_endpointSum_lift first edge distinct))
+  · intro u
+    rw [rayIncidence_cons_succ, result.incidence_eq, ← lift_eq]
+    exact f.starEndpointCoefficient_lift first edge u distinct
+
 /-- Recover a proper corner as the first subdivision, with its exact coordinate transport. -/
 def cornerFirst {f g : Fan} (path : StarPath f g) :
     (c : Fin path.edges.length) → (∀ i, path.cornerIncidence i c = 0) → CornerFirst path c :=
   match path with
   | .nil _ => fun c _ => c.elim0
   | @cons f g first tail => fun c proper => by
-    let next := f.starSubdivide first
-    let inserted := f.starSubdivideInserted first
-    let lift := f.starSubdivideLift first
     refine (Fin.cases (motive := fun c =>
       (∀ i, (StarPath.cons first tail).cornerIncidence i c = 0) →
         CornerFirst (StarPath.cons first tail) c) ?_ ?_ c) proper
@@ -419,113 +526,10 @@ def cornerFirst {f g : Fan} (path : StarPath f g) :
     · intro c hc
       have htail (i) : tail.cornerIncidence i c = 0 := by
         simpa only [cornerIncidence_cons_succ_succ] using hc i.succ
-      let result := cornerFirst tail c htail
-      have hzero : tail.rayIncidence inserted c = 0 := by
+      have disjoint : tail.rayIncidence (f.starSubdivideInserted first) c = 0 := by
         simpa only [cornerIncidence_cons_zero_succ] using hc 0
-      rw [result.incidence_eq] at hzero
-      have hleft : result.edge ≠ inserted := by
-        intro h
-        unfold Fan.starEndpointCoefficient at hzero
-        rw [ite_eq_left h.symm] at hzero
-        split at hzero <;> omega
-      have hright : finRotate next.rays.size result.edge ≠ inserted := by
-        intro h
-        unfold Fan.starEndpointCoefficient at hzero
-        rw [ite_eq_left h.symm] at hzero
-        split at hzero <;> omega
-      let cast := finCongr (f.starSubdivide_size first)
-      let edge := first.predAbove (cast result.edge)
-      have hEdge : lift edge = result.edge := by
-        apply cast.injective
-        have hskip : cast result.edge ≠ first.succ := by
-          intro h
-          apply hleft
-          exact cast.injective (h.trans (cast.apply_symm_apply first.succ).symm)
-        change cast (cast.symm (first.succ.succAbove edge)) = cast result.edge
-        rw [cast.apply_symm_apply]
-        exact Fin.succ_succAbove_predAbove hskip
-      have he : edge ≠ first := by
-        intro h
-        apply hright
-        rw [← hEdge, h]
-        exact f.starSubdivide_succ_edge first
-      have hNext : finRotate next.rays.size result.edge = lift (finRotate f.rays.size edge) := by
-        rw [← hEdge]
-        exact f.starSubdivide_succ_lift first edge he
-      let j' := f.starSubdivideLift edge first
-      let swap := f.starSubdivide_comm first edge (Ne.symm he)
-      have swap' : next.starSubdivide result.edge = (f.starSubdivide edge).starSubdivide j' := by
-        rw [← hEdge]
-        exact swap
-      let shifted : StarPath ((f.starSubdivide edge).starSubdivide j') g := swap' ▸ result.remaining
-      let rest := StarPath.cons j' shifted
-      have len : shifted.edges.length = result.remaining.edges.length :=
-        congrArg List.length (edges_castBase swap' result.remaining)
-      let shorter : shifted.edges.length + 1 = tail.edges.length :=
-        (congrArg Nat.succ len).trans result.length_eq
-      refine ⟨edge, rest, congrArg Nat.succ shorter, ?_, fun u => ?_, ?_, fun r x m => ?_⟩
-      · simp only [cornerPosition_cons_succ]
-        calc
-          _ = next.rays[result.edge] + next.rays[finRotate next.rays.size result.edge] := result.ray_eq
-          _ = next.rays[lift edge] + next.rays[lift (finRotate _ edge)] :=
-            congrArg₂ (· + ·) (congrArg (fun j : Fin next.rays.size => next.rays[j]) hEdge.symm)
-              (congrArg (fun j : Fin next.rays.size => next.rays[j]) hNext)
-          _ = _ := congrArg₂ (· + ·) (f.starSubdivide_get_lift first edge)
-            (f.starSubdivide_get_lift first (finRotate _ edge))
-      · let v := result.edge
-        have hInc : tail.rayIncidence (lift u) c = next.starEndpointCoefficient v (lift u) :=
-          result.incidence_eq (lift u)
-        rw [rayIncidence_cons_succ, hInc]
-        have hl : lift u = v ↔ u = edge := by
-          change lift u = result.edge ↔ _
-          rw [← hEdge]
-          exact (f.starSubdivideLift_injective first).eq_iff
-        have hr : lift u = finRotate next.rays.size v ↔ u = finRotate _ edge := by
-          change lift u = finRotate _ result.edge ↔ _
-          rw [hNext]
-          exact (f.starSubdivideLift_injective first).eq_iff
-        simp only [Fan.starEndpointCoefficient, hl, hr]
-      · change rest.cornerPosition = (finCongr (congrArg Nat.succ shorter).symm c.succ).removeNth
-          ((StarPath.cons first tail).cornerPosition ∘ finCongr (congrArg Nat.succ shorter))
-        rw [Fin.removeNth_succ_finCongr shorter c]
-        simp only [cornerPosition_cons_succ]
-        rw [Fin.removeNth_finCongr len result.length_eq c, ← result.remainingPositions_eq]
-        funext i
-        refine Fin.cases ?_ (fun i => ?_) i
-        · simp only [rest, cornerPosition_cons_zero, Fin.cons_zero]
-          apply g.ray_index_injective
-          change g.rays[shifted.rayPosition ((f.starSubdivide edge).starSubdivideInserted j')] =
-            g.rays[tail.rayPosition (f.starSubdivideInserted first)]
-          rw [shifted.rayPosition_ray, tail.rayPosition_ray, Fan.starSubdivide_get_inserted,
-            Fan.starSubdivide_get_inserted]
-          have advance := congrArg (fun u : Fin (f.starSubdivide edge).rays.size => (f.starSubdivide edge).rays[u])
-            (f.starSubdivide_succ_lift edge first (Ne.symm he))
-          exact congrArg₂ (· + ·) (f.starSubdivide_get_lift edge first)
-            (advance.trans (f.starSubdivide_get_lift edge (finRotate _ first)))
-        · simp only [rest, cornerPosition_cons_succ, Fin.cons_succ, Function.comp_apply]
-          exact cornerPosition_castBase swap' result.remaining i
-      · change (StarPath.cons first tail).coordinates r (x, m) =
-          (StarPath.cons j' shifted).coordinates r
-            (f.starCoordinatesEquiv edge r (x, m c.succ),
-              (finCongr (congrArg Nat.succ shorter).symm c.succ).removeNth
-                (m ∘ finCongr (congrArg Nat.succ shorter)))
-        rw [Fin.removeNth_succ_finCongr shorter c m, coordinates_cons first, coordinates_cons j']
-        simp only [Fin.cons_zero, Fin.cons_succ]
-        rw [result.coordinates_eq]
-        have hswap (lifted : Fin next.rays.size) (hv : lift edge = lifted)
-            (eq : next.starSubdivide lifted = (f.starSubdivide edge).starSubdivide j') :
-            (eq ▸ next.starCoordinatesEquiv lifted r
-                (f.starCoordinatesEquiv first r (x, m 0), m c.succ) :
-                ((f.starSubdivide edge).starSubdivide j').Coordinates r) =
-              (f.starSubdivide edge).starCoordinatesEquiv j' r
-                (f.starCoordinatesEquiv edge r (x, m c.succ), m 0) := by
-          subst lifted
-          exact f.starCoordinatesEquiv_comm first edge (Ne.symm he) r x (m 0) (m c.succ)
-        rw [← hswap result.edge hEdge swap', coordinates_castBase,
-          Fin.removeNth_finCongr len result.length_eq c (fun i => m i.succ)]
-        congr 1
+      exact (cornerFirst tail c htail).prepend first disjoint
 termination_by structural path
-
 
 namespace CornerFirst
 

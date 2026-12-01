@@ -12,6 +12,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Frame
 public import Mathlib.Algebra.Module.Torsion.Basic
 public import Mathlib.Data.ZMod.Basic
 
+import ClusterFactorization.LinearAlgebra.Quotient.Torsion
 import Mathlib.RingTheory.PrincipalIdealDomain
 import TauCeti.Algebra.Module.Torsion.Basic
 
@@ -182,7 +183,6 @@ transverse coefficients. -/
 noncomputable def chargeDualTorsionEquivZMod (i : Fin p.labels.size) (positive : 0 < p.chargeIndex) :
     Submodule.torsion ℤ ((Fin p.labels.size → ℤ) ⧸ p.chargeDual.range) ≃ₗ[ℤ] ZMod p.chargeIndex := by
   let X := Fin p.labels.size → ℤ
-  let S := p.chargeDual.range
   let d : ℤ := p.chargeIndex
   have hd : d ≠ 0 := by
     change (p.chargeIndex : ℤ) ≠ 0
@@ -208,84 +208,15 @@ noncomputable def chargeDualTorsionEquivZMod (i : Fin p.labels.size) (positive :
   have Lq : L q = 1 := by
     apply mul_left_cancel₀ hd
     rw [mul_one, ← smul_eq_mul, ← map_smul, ← hB, LB]
-  have Amem : A ∈ S := (p.mem_chargeDual_range_iff i A).mpr ⟨1, 0, by simp [A]⟩
-  have Bmem : B ∈ S := (p.mem_chargeDual_range_iff i B).mpr ⟨0, 1, by simp [B]⟩
-  let T := Submodule.torsion ℤ (X ⧸ S)
-  have qT : S.mkQ q ∈ T := by
-    refine (Submodule.mem_torsion_iff (R := ℤ) (S.mkQ q)).mpr
-      ⟨⟨d, mem_nonZeroDivisors_iff_ne_zero.mpr hd⟩, ?_⟩
-    change d • S.mkQ q = 0
-    rw [← map_smul, ← hB, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
-    exact Bmem
-  let f : ℤ →ₗ[ℤ] T := (LinearMap.id : ℤ →ₗ[ℤ] ℤ).smulRight ⟨S.mkQ q, qT⟩
-  have f_apply (a : ℤ) : (f a).val = S.mkQ (a • q) := by
-    change a • S.mkQ q = S.mkQ (a • q)
-    rw [map_smul]
-  let cast := (Int.castAddHom (ZMod p.chargeIndex)).toIntLinearMap
-  have kernels : f.ker = cast.ker := by
-    ext a
-    rw [LinearMap.mem_ker, LinearMap.mem_ker]
-    have hf : f a = 0 ↔ S.mkQ (a • q) = 0 := by
-      rw [← f_apply]
-      constructor
-      · intro h
-        rw [h]
-        rfl
-      · intro h
-        exact Subtype.ext h
-    rw [hf, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
-    change a • q ∈ p.chargeDual.range ↔ (a : ZMod p.chargeIndex) = 0
-    rw [ZMod.intCast_zmod_eq_zero_iff_dvd, p.mem_chargeDual_range_iff i]
-    constructor
-    · rintro ⟨u, v, h⟩
-      change a • q = u • A + v • B at h
-      have zero : 0 = u := by
-        have atLabel := congrFun h i
-        rw [hB] at atLabel
-        change a * q i = u * A i + v * (d * q i) at atLabel
-        simpa only [hAi, hqi, mul_zero, mul_one, add_zero]
-          using atLabel
-      rw [← zero, zero_smul, zero_add, hB, smul_smul] at h
-      have multiple := congrArg L h
-      simp only [map_smul, Lq, smul_eq_mul, mul_one] at multiple
-      exact ⟨v, multiple.trans (mul_comm _ _)⟩
-    · rintro ⟨v, rfl⟩
-      refine ⟨0, v, ?_⟩
-      change (d * v) • q = (0 : ℤ) • A + v • B
-      rw [zero_smul, zero_add, hB, smul_smul, mul_comm]
-  have surjective : Function.Surjective f := by
-    intro z
-    obtain ⟨x, hx⟩ := S.mkQ_surjective z.val
-    obtain ⟨t, ht⟩ := (Submodule.mem_torsion_iff (R := ℤ) z.val).mp z.property
-    change (t : ℤ) • z.val = 0 at ht
-    have htx : (t : ℤ) • x ∈ p.chargeDual.range := by
-      have : S.mkQ ((t : ℤ) • x) = 0 := by rw [map_smul, hx, ht]
-      exact (Submodule.Quotient.mk_eq_zero S).mp this
-    obtain ⟨u, v, relation⟩ := (p.mem_chargeDual_range_iff i _).mp htx
-    change (t : ℤ) • x = u • A + v • B at relation
-    have atLabel : (t : ℤ) * x i = u := by
-      have eq := congrFun relation i
-      rw [hB] at eq
-      change (t : ℤ) * x i = u * A i + v * (d * q i) at eq
-      simpa only [hAi, hqi, mul_one, mul_zero, add_zero] using eq
-    let y := x - (x i) • A
-    have scaled : (t : ℤ) • y = (v * d) • q := by
-      change (t : ℤ) • (x - x i • A) = _
-      rw [smul_sub, smul_smul, atLabel, relation, hB, smul_smul, add_sub_cancel_left]
-    have coeff : (t : ℤ) * L y = v * d := by
-      have h := congrArg L scaled
-      simpa only [map_smul, Lq, smul_eq_mul, mul_one] using h
-    have normalized : y = (L y) • q := by
-      apply smul_right_injective X (mem_nonZeroDivisors_iff_ne_zero.mp t.property)
-      change (t : ℤ) • y = (t : ℤ) • (L y • q)
-      rw [scaled, smul_smul, coeff]
-    refine ⟨L y, Subtype.ext (f_apply _ |>.trans ?_)⟩
-    rw [← normalized]
-    have Azero : S.mkQ A = 0 := (Submodule.Quotient.mk_eq_zero S).mpr Amem
-    simp only [y, map_sub, map_smul, Azero, smul_zero, sub_zero, hx]
-  exact (f.quotKerEquivOfSurjective surjective).symm.trans
-    ((Submodule.quotEquivOfEq _ _ kernels).trans
-      (cast.quotKerEquivOfSurjective ZMod.intCast_surjective))
+  have span_eq : p.chargeDual.range = Submodule.span ℤ ({A, (p.chargeIndex : ℤ) • q} : Set X) := by
+    ext x
+    rw [p.mem_chargeDual_range_iff i, Submodule.mem_span_pair]
+    change (∃ a b : ℤ, x = a • A + b • B) ↔ ∃ a b : ℤ, a • A + b • (d • q) = x
+    rw [hB]
+    exact ⟨fun ⟨a, b, eq⟩ => ⟨a, b, eq.symm⟩, fun ⟨a, b, eq⟩ => ⟨a, b, eq.symm⟩⟩
+  rw [span_eq]
+  exact Submodule.torsionQuotientSpanPairEquivZMod positive.ne' A q
+    (LinearMap.proj i) hAi hqi (TauCeti.isPrimitive_def.mpr ⟨L, Lq⟩)
 
 end PresentationShape
 

@@ -55,7 +55,8 @@ theorem starSubdivide_toList (f : Fan) (j : Fin f.rays.size) :
         exact ((congrArg (fun k : Fin (f.starSubdivide j).rays.size =>
           (f.starSubdivide j).rays[k.val]'k.isLt) he).trans (f.starSubdivide_get_lift j l)).trans helem
 
-private theorem star_insert_on_other_edge (f : Fan) (j k : Fin f.rays.size) (h : k ≠ j) :
+/-- Lifting an edge through a subdivision at another edge preserves its endpoint sum. -/
+theorem starSubdivide_endpointSum_lift (f : Fan) (j k : Fin f.rays.size) (h : k ≠ j) :
     let g := f.starSubdivide j
     let l := f.starSubdivideLift j k
     g.rays[l] + g.rays[finRotate _ l] = f.rays[k] + f.rays[finRotate _ k] := by
@@ -73,7 +74,7 @@ theorem starSubdivide_get_inserted_on_lift (f : Fan) (j k : Fin f.rays.size) (h 
     (g.starSubdivide l).rays[g.starSubdivideInserted l] = f.rays[k] + f.rays[finRotate _ k] := by
   dsimp only
   rw [starSubdivide_get_inserted]
-  exact f.star_insert_on_other_edge j k h
+  exact f.starSubdivide_endpointSum_lift j k h
 
 private theorem starSubdivide_comm_of_lt (f : Fan) (j k : Fin f.rays.size) (h : j < k) :
     (f.starSubdivide j).starSubdivide (f.starSubdivideLift j k) =
@@ -82,7 +83,7 @@ private theorem starSubdivide_comm_of_lt (f : Fan) (j k : Fin f.rays.size) (h : 
   apply Array.toList_inj.mp
   rw [(f.starSubdivide j).starSubdivide_toList, (f.starSubdivide k).starSubdivide_toList,
     f.starSubdivide_toList j, f.starSubdivide_toList k,
-    f.star_insert_on_other_edge j k (ne_of_gt h), f.star_insert_on_other_edge k j (ne_of_lt h),
+    f.starSubdivide_endpointSum_lift j k (ne_of_gt h), f.starSubdivide_endpointSum_lift k j (ne_of_lt h),
     f.starSubdivideLift_val, f.starSubdivideLift_val]
   have hj : j.val ≤ k.val := h.le
   have hk : ¬ k.val ≤ j.val := not_le_of_gt h

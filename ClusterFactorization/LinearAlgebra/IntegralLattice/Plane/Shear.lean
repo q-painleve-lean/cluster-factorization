@@ -42,7 +42,8 @@ theorem shearRay_injective (v : ℤ × ℤ) : Function.Injective (shearRay v) :=
   simp only [det_through_shear] at hd
   exact add_right_cancel (by simpa only [shearRay, hd] using h)
 
-private theorem shear_det (u w v : ℤ × ℤ) :
+/-- The determinant of two sheared vectors differs by the two cross terms. -/
+theorem rayDet_shearRay_shearRay (u w v : ℤ × ℤ) :
     rayDet (shearRay v u) (shearRay v w) =
     rayDet u w + (rayDet w v)⁺ * rayDet u v - (rayDet u v)⁺ * rayDet w v := by
   unfold shearRay
@@ -60,7 +61,7 @@ theorem shear_fiber_coefficient_add (v u w : ℤ × ℤ)
   let a := rayDet u v
   let b := rayDet w v
   have eq : b⁺ * a = a⁺ * b := by
-    have hd := shear_det u w v
+    have hd := rayDet_shearRay_shearRay u w v
     rw [h] at hd
     change rayDet u w = rayDet u w + b⁺ * a - a⁺ * b at hd
     omega
@@ -90,14 +91,11 @@ theorem shearRay_add_of_det_eq (v u w : ℤ × ℤ)
   simp only [shearRay, shear_fiber_coefficient_add v u w h, add_smul]
   abel
 
-private theorem det_neg_right (a b : ℤ × ℤ) : rayDet a (-b) = - rayDet a b := by
-  simp [rayDet, Matrix.det_fin_two_of, sub_eq_add_neg, add_comm]
-
 /-- The two shears of successive mutations in the same direction compose to a linear shear. -/
 theorem shearRay_neg_shearRay (u v : ℤ × ℤ) :
     shearRay (-v) (shearRay v u) = u + rayDet u v • v := by
   change shearRay v u + (rayDet (shearRay v u) (-v))⁺ • (-v) = _
-  rw [det_neg_right, det_through_shear, posPart_neg, smul_neg]
+  rw [rayDet_neg_right, det_through_shear, posPart_neg, smul_neg]
   unfold shearRay
   rw [← sub_eq_add_neg, add_sub_assoc, ← sub_smul, posPart_sub_negPart]
 

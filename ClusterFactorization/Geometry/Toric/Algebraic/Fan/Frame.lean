@@ -7,7 +7,6 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Winding
-public import Mathlib.LinearAlgebra.Prod
 
 import Mathlib.LinearAlgebra.Matrix.Adjugate
 import Mathlib.Tactic.FinCases
@@ -17,45 +16,6 @@ import Mathlib.Tactic.FinCases
 public section
 
 namespace ClusterFactorization.Fan
-
-/-- Pair with the first ray in the standard alternating form. -/
-def rayDetLinear (u : ℤ × ℤ) : (ℤ × ℤ) →ₗ[ℤ] ℤ :=
-  u.1 • LinearMap.snd ℤ ℤ ℤ - u.2 • LinearMap.fst ℤ ℤ ℤ
-
-@[simp] theorem rayDetLinear_apply (u v : ℤ × ℤ) : rayDetLinear u v = rayDet u v := by
-  simp [rayDetLinear, rayDet, Matrix.det_fin_two_of, mul_comm]
-
-/-- Read coordinates in an oriented pair of determinant-one rays. -/
-def rayBasisCoordinates (u v : ℤ × ℤ) (det : rayDet u v = 1) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ where
-  toLinearMap := (-rayDetLinear v).prod (rayDetLinear u)
-  invFun x := x.1 • u + x.2 • v
-  left_inv x := by
-    change (-rayDetLinear v x) • u + rayDetLinear u x • v = x
-    rw [rayDetLinear_apply, rayDetLinear_apply, ← rayDet_flip x v]
-    exact determinant_coordinates u v x det
-  right_inv x := by
-    apply Prod.ext
-    · change -rayDetLinear v (x.1 • u + x.2 • v) = x.1
-      rw [rayDetLinear_apply, ← rayDet_flip (x.1 • u + x.2 • v) v]
-      simp only [rayDet_add_left, rayDet_smul_left, det, rayDet_self, mul_one, mul_zero, add_zero]
-    · change rayDetLinear u (x.1 • u + x.2 • v) = x.2
-      simp only [rayDetLinear_apply, rayDet_add_right, rayDet_smul_right, det, rayDet_self,
-        mul_one, mul_zero, zero_add]
-
-theorem rayBasisCoordinates_apply (u v : ℤ × ℤ) (det : rayDet u v = 1) (x : ℤ × ℤ) :
-    rayBasisCoordinates u v det x = (rayDet x v, rayDet u x) := by
-  change (-rayDetLinear v x, rayDetLinear u x) = _
-  rw [rayDetLinear_apply, rayDetLinear_apply, rayDet_flip x v]
-
-theorem rayBasisCoordinates_symm_apply (u v : ℤ × ℤ) (det : rayDet u v = 1) (x : ℤ × ℤ) :
-    (rayBasisCoordinates u v det).symm x = x.1 • u + x.2 • v := by
-  unfold rayBasisCoordinates
-  rfl
-
-theorem rayBasisCoordinates_preserves_det (u v : ℤ × ℤ) (det : rayDet u v = 1) (x y : ℤ × ℤ) :
-    rayDet (rayBasisCoordinates u v det x) (rayBasisCoordinates u v det y) = rayDet x y := by
-  rw [rayBasisCoordinates_apply, rayBasisCoordinates_apply, rayDet_basis_coordinates u v x y det]
-  simp [rayDet, Matrix.det_fin_two_of, mul_comm]
 
 /-- Apply an integer matrix to a ray expressed as a pair. -/
 @[expose] def frameRay (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) : ℤ × ℤ :=

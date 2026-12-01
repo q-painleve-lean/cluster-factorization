@@ -9,8 +9,6 @@ module
 public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Determinant
 public import ClusterFactorization.Logic.Equiv.Fin.Rotate
 
-import Mathlib.Tactic.LinearCombination
-
 /-!
 # Decorated fans in integer coordinates
 
@@ -30,17 +28,6 @@ namespace ClusterFactorization
 theorem rayDet_reflectRay (u v : ℤ × ℤ) : rayDet (Fan.reflectRay u) (Fan.reflectRay v) = -rayDet u v := by
   simp [Fan.reflectRay, rayDet, Matrix.det_fin_two_of]
   ring
-
-/-- Adjacent determinant-one pairs give the wall relation for their shared ray. -/
-theorem rayNeighbors_eq_smul (x y z : ℤ × ℤ)
-    (hxy : rayDet x y = 1) (hyz : rayDet y z = 1) :
-    x + z = rayDet x z • y := by
-  simp only [rayDet, Matrix.det_fin_two_of] at hxy hyz ⊢
-  apply Prod.ext
-  · simp only [Prod.fst_add, Prod.smul_fst, smul_eq_mul]
-    linear_combination -z.1 * hxy - x.1 * hyz
-  · simp only [Prod.snd_add, Prod.smul_snd, smul_eq_mul]
-    linear_combination -z.2 * hxy - x.2 * hyz
 
 /-- The finite local conditions and the single winding condition on a ray cycle. -/
 structure IsSmoothCycle (rays : Array (ℤ × ℤ)) : Prop where
@@ -121,26 +108,6 @@ theorem validate_rays {rays : Array (ℤ × ℤ)} {f : Fan} (h : validate rays =
   cases h
   rfl
 
-/-- Read the integer coordinates of a vector in a determinant-one pair of rays. -/
-theorem determinant_coordinates (u v w : ℤ × ℤ) (h : rayDet u v = 1) :
-    rayDet w v • u + rayDet u w • v = w := by
-  simp only [rayDet, Matrix.det_fin_two_of] at h ⊢
-  apply Prod.ext
-  · simp only [Prod.fst_add, Prod.smul_fst, smul_eq_mul]
-    linear_combination w.1 * h
-  · simp only [Prod.snd_add, Prod.smul_snd, smul_eq_mul]
-    linear_combination w.2 * h
-
-/-- Compute a ray determinant from the coordinates in an oriented integer basis. -/
-theorem rayDet_basis_coordinates (u v x y : ℤ × ℤ) (basis : rayDet u v = 1) :
-    rayDet x y = rayDet x v * rayDet u y - rayDet u x * rayDet y v := by
-  calc
-    _ = rayDet (rayDet x v • u + rayDet u x • v) y :=
-      congrArg (fun z => rayDet z y) (determinant_coordinates _ _ _ basis).symm
-    _ = _ := by
-      rw [rayDet_add_left, rayDet_smul_left, rayDet_smul_left, rayDet_flip v y]
-      ring
-
 /-- The first ray in the fixed input order. -/
 @[expose] def first (f : Fan) : Fin f.rays.size := ⟨0, by have := f.smoothCycle.three_le; omega⟩
 
@@ -155,41 +122,6 @@ theorem det_first_second (f : Fan) : rayDet f.rays[f.first] f.rays[f.second] = 1
     change (0 + 1 % f.rays.size) % f.rays.size = 1
     simp [Nat.mod_eq_of_lt (show 1 < f.rays.size by omega)]
   simpa only [heq] using f.smoothCycle.det_succ f.first
-
-/-- A successor-preserving map between finite cycles is determined by its first value. -/
-theorem eq_cycleIndices {n m : ℕ} (e : Fin n ≃ Fin m) (first : Fin n) (hfirst : first.val = 0)
-    (succ : ∀ i, e (finRotate _ i) = finRotate _ (e i)) :
-    let size : n = m := by simpa only [Fintype.card_fin] using Fintype.card_congr e
-    e = Fin.cycleIndices size (e first) := by
-  let size : n = m := by simpa only [Fintype.card_fin] using Fintype.card_congr e
-  let r := Fin.cycleIndices size (e first)
-  have hs (i : Fin n) : r (finRotate _ i) = finRotate _ (r i) :=
-    Fin.cycleIndices_succ size (e first) i
-  change e = r
-  apply Equiv.ext
-  intro i
-  induction i using (measure (Fin.val : Fin n → ℕ)).wf.induction with
-  | h i ih =>
-    by_cases hi : i.val = 0
-    · have eq : i = first := Fin.ext (hi.trans hfirst.symm)
-      subst i
-      exact (Fin.cycleIndices_first size (e first) first hfirst).symm
-    · let pred : Fin n := ⟨i.val - 1, by omega⟩
-      have prev : pred.val < i.val := by dsimp [pred]; omega
-      have rotate : finRotate n pred = i := by
-        have := i.neZero
-        apply Fin.val_injective
-        rw [finRotate_apply, Fin.val_add]
-        have one : (1 : Fin n).val = 1 := by
-          have hn : 1 < n := by omega
-          exact Nat.mod_eq_of_lt hn
-        rw [one, Nat.mod_eq_of_lt]
-        · dsimp [pred]
-          omega
-        · dsimp [pred]
-          omega
-      have ep := ih pred prev
-      rw [← rotate, succ, hs, ep]
 
 /-- On a smooth fan, collinear rays have equal or opposite primitive generators. -/
 theorem eq_or_eq_neg_of_det_eq_zero (f : Fan) (i k : Fin f.rays.size)

@@ -11,6 +11,7 @@ public import Mathlib.Data.Fin.SuccPred
 public import Mathlib.Logic.Equiv.Fin.Rotate
 
 import Mathlib.Data.Fin.Rev
+import Mathlib.Data.Fintype.Card
 import Mathlib.Tactic.SplitIfs
 import ClusterFactorization.Data.Nat.Mod
 
@@ -90,6 +91,49 @@ theorem cycleIndices_first {n m : ℕ} (size : n = m) (origin : Fin m) (i : Fin 
     change i.val = 0 % m
     simpa only [Nat.zero_mod] using hi
   rw [hz, zero_add]
+
+end Fin
+
+namespace ClusterFactorization.Fan
+
+/-- A successor-preserving map between finite cycles is determined by its first value. -/
+theorem eq_cycleIndices {n m : ℕ} (e : Fin n ≃ Fin m) (first : Fin n) (hfirst : first.val = 0)
+    (succ : ∀ i, e (finRotate _ i) = finRotate _ (e i)) :
+    let size : n = m := by simpa only [Fintype.card_fin] using Fintype.card_congr e
+    e = Fin.cycleIndices size (e first) := by
+  let size : n = m := by simpa only [Fintype.card_fin] using Fintype.card_congr e
+  let r := Fin.cycleIndices size (e first)
+  have hs (i : Fin n) : r (finRotate _ i) = finRotate _ (r i) :=
+    Fin.cycleIndices_succ size (e first) i
+  change e = r
+  apply Equiv.ext
+  intro i
+  induction i using (measure (Fin.val : Fin n → ℕ)).wf.induction with
+  | h i ih =>
+    by_cases hi : i.val = 0
+    · have eq : i = first := Fin.ext (hi.trans hfirst.symm)
+      subst i
+      exact (Fin.cycleIndices_first size (e first) first hfirst).symm
+    · let pred : Fin n := ⟨i.val - 1, by omega⟩
+      have prev : pred.val < i.val := by dsimp [pred]; omega
+      have rotate : finRotate n pred = i := by
+        have := i.neZero
+        apply Fin.val_injective
+        rw [finRotate_apply, Fin.val_add]
+        have one : (1 : Fin n).val = 1 := by
+          have hn : 1 < n := by omega
+          exact Nat.mod_eq_of_lt hn
+        rw [one, Nat.mod_eq_of_lt]
+        · dsimp [pred]
+          omega
+        · dsimp [pred]
+          omega
+      have ep := ih pred prev
+      rw [← rotate, succ, hs, ep]
+
+end ClusterFactorization.Fan
+
+namespace Fin
 
 /-- Inserting the same edge in two cyclically aligned lists preserves the alignment of old
 positions. The new offset is the lifted position of the original start. -/

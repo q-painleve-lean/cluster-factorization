@@ -35,6 +35,12 @@ def chargeMatrix {I : Type*} (charges : I → ℤ × ℤ) : Matrix I I ℤ :=
 @[simp] theorem chargeMatrix_apply {I : Type*} (charges : I → ℤ × ℤ) (i j : I) :
     chargeMatrix charges i j = rayDet (charges j) (charges i) := by unfold chargeMatrix; rfl
 
+/-- Reindexing the charges selects the corresponding rows and columns. -/
+theorem chargeMatrix_comp {I J : Type*} (charges : I → ℤ × ℤ) (f : J → I) :
+    chargeMatrix (charges ∘ f) = (chargeMatrix charges).submatrix f f := by
+  ext i j
+  simp only [chargeMatrix_apply, Function.comp_apply, Matrix.submatrix_apply]
+
 /-- The charge determinant matrix with its unit skew-symmetrizer. -/
 def chargeExchangeMatrix {I : Type*} (charges : I → ℤ × ℤ) :
     TauCeti.ExchangeMatrix (Function.Embedding.refl I) where

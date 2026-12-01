@@ -60,11 +60,6 @@ private theorem chargeMatrix_mutateCharges_finite {I : Type*} [DecidableEq I] [F
   rw [form (mutateCharges charges k), ← update, Matrix.transpose_mul, dual, form charges]
   simp only [Matrix.mul_assoc]
 
-private theorem chargeMatrix_comp {I J : Type*} (charges : I → ℤ × ℤ) (f : J → I) :
-    chargeMatrix (charges ∘ f) = (chargeMatrix charges).submatrix f f := by
-  ext i j
-  simp only [chargeMatrix_apply, Function.comp_apply, Matrix.submatrix_apply]
-
 /-- The change of the integer charge columns induces Tau Ceti matrix mutation. -/
 theorem chargeMatrix_mutateCharges {I : Type*} [DecidableEq I]
     (charges : I → ℤ × ℤ) (k : I) :
