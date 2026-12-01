@@ -161,9 +161,26 @@ theorem centerData_toEndpoint {a b : PresentationShape} (same : a = b)
     inFrameCenterIndex p e path (.inr j) = .inr (finCongr (p.inFrame_labelCount e) j) := (rfl)
 
 /-- A center in the original frame lies over the indicated ray of the base fan. -/
-@[expose] def OnFramedBaseRay (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+def OnFramedBaseRay (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
     (path : Fan.StarPath base f) (u : Fin base.rays.size) : Fin path.edges.length ⊕ Fin p.labels.size → Prop :=
   Sum.elim (fun i => path.rayIncidence u i ≠ 0) (fun j => p.labels[j] = e.rays (path.rayPosition u))
+
+theorem onFramedBaseRay_def (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (u : Fin base.rays.size) :
+    OnFramedBaseRay p e path u =
+      Sum.elim (fun i => path.rayIncidence u i ≠ 0) (fun j => p.labels[j] = e.rays (path.rayPosition u)) := by
+  unfold OnFramedBaseRay
+  rfl
+
+@[simp] theorem onFramedBaseRay_corner_iff (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (u : Fin base.rays.size) (i : Fin path.edges.length) :
+    OnFramedBaseRay p e path u (.inl i) ↔ path.rayIncidence u i ≠ 0 := by
+  rw [onFramedBaseRay_def, Sum.elim_inl]
+
+@[simp] theorem onFramedBaseRay_label_iff (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (u : Fin base.rays.size) (j : Fin p.labels.size) :
+    OnFramedBaseRay p e path u (.inr j) ↔ p.labels[j] = e.rays (path.rayPosition u) := by
+  rw [onFramedBaseRay_def, Sum.elim_inr]
 
 /-- In a framed path incidence of a label is tested at the image of the strict ray. -/
 theorem onBaseRay_inFrame (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
@@ -173,21 +190,40 @@ theorem onBaseRay_inFrame (p : PresentationShape) {f base : Fan} (e : Fan.FrameC
       OnFramedBaseRay p e path u (inFrameCenterIndex p e path c) := by
   cases c with
   | inl i =>
-    exact (onBaseRay_inl (p.inFrame e) path u i).trans (by
-      rw [inFrameCenterIndex_corner]
-      rfl)
+    rw [inFrameCenterIndex_corner, onFramedBaseRay_corner_iff]
+    exact onBaseRay_inl (p.inFrame e) path u i
   | inr j =>
     refine (onBaseRay_inr (p.inFrame e) path u j).trans ?_
-    simp only [OnFramedBaseRay, inFrameCenterIndex_label, Sum.elim_inr]
+    simp only [inFrameCenterIndex_label, onFramedBaseRay_label_iff]
     rw [← p.inFrame_label e j]
     exact e.rays.injective.eq_iff.symm
 
 /-- Pair the class with the framed corner or label class in the original presentation. -/
-@[expose] def framedCenterMultiplicity (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+def framedCenterMultiplicity (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
     (path : Fan.StarPath base f) (x : p.LatticeCoordinates) : Fin path.edges.length ⊕ Fin p.labels.size → ℤ :=
   let pair := (p.fan.gram p.labels.size).toBilin' x
   Sum.elim (fun i => pair (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
     (fun j => pair (p.exceptional j))
+
+theorem framedCenterMultiplicity_def (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (x : p.LatticeCoordinates) :
+    let pair := (p.fan.gram p.labels.size).toBilin' x
+    framedCenterMultiplicity p e path x =
+      Sum.elim (fun i => pair (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)))
+        (fun j => pair (p.exceptional j)) := by
+  unfold framedCenterMultiplicity
+  rfl
+
+@[simp] theorem framedCenterMultiplicity_corner (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (x : p.LatticeCoordinates) (i : Fin path.edges.length) :
+    framedCenterMultiplicity p e path x (.inl i) =
+      (p.fan.gram p.labels.size).toBilin' x (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)) := by
+  rw [framedCenterMultiplicity_def, Sum.elim_inl]
+
+@[simp] theorem framedCenterMultiplicity_label (p : PresentationShape) {f base : Fan} (e : Fan.FrameChange f p.fan)
+    (path : Fan.StarPath base f) (x : p.LatticeCoordinates) (j : Fin p.labels.size) :
+    framedCenterMultiplicity p e path x (.inr j) = (p.fan.gram p.labels.size).toBilin' x (p.exceptional j) := by
+  rw [framedCenterMultiplicity_def, Sum.elim_inr]
 
 /-- Multiplicity in the normalized presentation is the pairing after applying the frame map. -/
 theorem centerMultiplicity_inFrame (p : PresentationShape) {f base : Fan}
@@ -223,7 +259,7 @@ theorem centerMultiplicity_inFrame_corner (p : PresentationShape) {f base : Fan}
     centerMultiplicity (p.inFrame e) path ((p.inFramePullback e).symm x) (.inl i) =
       (p.fan.gram p.labels.size).toBilin' x (e.coordinates p.labels.size (path.cornerExceptional p.labels.size i)) := by
   have eq := centerMultiplicity_inFrame p e path x (.inl i)
-  simp only [framedCenterMultiplicity, inFrameCenterIndex_corner, Sum.elim_inl] at eq
+  simp only [inFrameCenterIndex_corner, framedCenterMultiplicity_corner] at eq
   exact eq
 
 /-- A label in the new frame is read via the label index in the old frame. -/
@@ -233,7 +269,7 @@ theorem centerMultiplicity_inFrame_label (p : PresentationShape) {f base : Fan}
     centerMultiplicity (p.inFrame e) path ((p.inFramePullback e).symm x) (.inr j) =
       (p.fan.gram p.labels.size).toBilin' x (p.exceptional (finCongr (p.inFrame_labelCount e) j)) := by
   have eq := centerMultiplicity_inFrame p e path x (.inr j)
-  simp only [framedCenterMultiplicity, inFrameCenterIndex_label, Sum.elim_inr] at eq
+  simp only [inFrameCenterIndex_label, framedCenterMultiplicity_label] at eq
   exact eq
 
 open Classical in

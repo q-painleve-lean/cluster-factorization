@@ -54,25 +54,6 @@ theorem findHighCenterOnRay_none_iff (marking : input.HasIdentityMarking) (valid
 
 end RuledPreparation
 
-open Classical in
-private theorem actual_sectionMultiplicities (p : PresentationShape) {f : Fan}
-    (path : Fan.StarPath f p.fan) (u : Fin f.rays.size) (H : p.LatticeCoordinates) :
-    let Q (c : Fin path.edges.length ⊕ Fin p.labels.size) := Sum.elim
-      (fun j => path.rayIncidence u j ≠ 0) (fun j => p.labels[j] = path.rayPosition u) c
-    let B := (p.fan.gram p.labels.size).toBilin' H
-    let M := Sum.elim (fun j => B (path.cornerExceptional p.labels.size j))
-      (fun j => B (Pi.single (.inr j) 1))
-    (Finset.univ.filter Q).val.map M = centerMultiplicitiesOnRay p path H u := by
-  dsimp only
-  unfold centerMultiplicitiesOnRay
-  apply Multiset.map_congr
-  · apply congrArg Finset.val
-    ext c
-    cases c <;> simp
-  · intro c _
-    cases c <;> simp only [Sum.elim_inl, Sum.elim_inr, centerMultiplicity_corner, centerMultiplicity_label]
-    rfl
-
 namespace RuledPreparation
 
 variable {input : StructuralInput}
@@ -100,15 +81,8 @@ private theorem normalizedCorner_erases {k : ℕ} (s : RuledPreparation input (k
   let w := s.synchronized
   let p := w.source.action.val.target.shape
   let H := w.goalClass marked s.target
-  let u := s.frame.rays side.ray
   let next := side.rebaseCorner neighbor s.frame first edge
-  have updated := side.rebaseCorner_sectionMultiplicities neighbor s.frame first edge p.labels.size
-    (fun j => p.labels[j]) ((p.fan.gram p.labels.size).toBilin' H) ((onBaseRay_inl p s.source u i).mp hit)
-  dsimp only at updated
-  have old := actual_sectionMultiplicities p s.source u H
-  dsimp only at old
-  rw [old] at updated
-  simp only [Sum.elim_inl, ← centerMultiplicity_corner p s.source H i] at updated
+  have updated := side.rebaseCorner_sectionMultiplicities neighbor s.frame first edge (p := p) H hit
   dsimp only
   rw [RuledPreparation.positiveSectionMultiplicities_def (s := s)]
   exact (normalizeRuled_sectionMultiplicities w next marked s.target).trans updated
@@ -129,21 +103,16 @@ private theorem paddedSection_empty {k : ℕ} (s : RuledPreparation input (k + 1
   let first := Fan.StarPath.CornerFirst.head u out.sourcePath
   let next := out.rebaseRuledCorner side s.frame
   have only := s.synchronized.prepareRoot_only_center s.source s.target u empty
-  have hit : full.rayIncidence u (0 : Fin (out.sourcePath.edges.length + 1)) ≠ 0 := by
-    rw [Fan.StarPath.rayIncidence_cons_zero]
-    exact (s.base.starEndpointCoefficient_ne_zero_iff u u).mpr (.inl rfl)
-  have updated := side.rebaseCorner_sectionMultiplicities .after s.frame first
-    (Fan.StarPath.CornerFirst.head_edge u out.sourcePath) p.labels.size (fun j => p.labels[j])
-    ((p.fan.gram p.labels.size).toBilin' H) hit
-  have before := actual_sectionMultiplicities p full u H
-  dsimp only at updated before only
-  rw [before, centerMultiplicitiesOnRay, only] at updated
-  refine (normalizeRuled_sectionMultiplicities out.synchronized next marked out.targetPath).trans (updated.trans ?_)
-  simp only [Finset.singleton_val, Multiset.map_singleton, Sum.elim_inl]
   let j : Fin (out.sourcePath.edges.length + 1) := 0
-  let m := (p.fan.gram p.labels.size).toBilin' H (full.cornerExceptional p.labels.size j)
-  exact (congrArg (fun a : ℤ => ({a} : Multiset ℤ).erase m)
-    (centerMultiplicity_corner p full H j)).trans (Multiset.erase_singleton m)
+  have hit : OnBaseRay p full u (.inl j) := (onBaseRay_inl p full u j).2 (by
+    dsimp only [j, full]
+    rw [Fan.StarPath.rayIncidence_cons_zero]
+    exact (s.base.starEndpointCoefficient_ne_zero_iff u u).mpr (.inl rfl))
+  have updated := side.rebaseCorner_sectionMultiplicities .after s.frame first
+    (Fan.StarPath.CornerFirst.head_edge u out.sourcePath) (p := p) H hit
+  dsimp only at updated only
+  rw [centerMultiplicitiesOnRay, only, Finset.singleton_val, Multiset.map_singleton, Multiset.erase_singleton] at updated
+  exact (normalizeRuled_sectionMultiplicities out.synchronized next marked out.targetPath).trans updated
 
 private theorem maximum_mem {k : ℕ} (s : RuledPreparation input (k + 1))
     (marked : input.HasIdentityMarking) (i : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size)
@@ -285,8 +254,11 @@ private theorem atCorner_hasCorner {s : Boundary.AlignedSynchronization input} {
         (refinement.view.frame.coordinates p.labels.size (refinement.view.path.cornerExceptional p.labels.size i))) :
     (normalizeRuled s refinement target).HasCenterOnRay marked u lower := by
   let c := normalizeRuled_centerIndex s refinement target (.inl i)
-  have data := normalizeRuled_centerData s refinement target marked u (.inl i) proper onRay
-  exact ⟨c, data.1, data.2.1, weight.trans_eq data.2.2.symm⟩
+  have data := normalizeRuled_centerData s refinement target marked u (.inl i) proper
+    ((onFramedBaseRay_corner_iff _ _ _ _ i).2 onRay)
+  have value := data.2.2
+  simp only [framedCenterMultiplicity_corner] at value
+  exact ⟨c, data.1, data.2.1, weight.trans_eq value.symm⟩
 
 private theorem atCorner_hasLabel {s : Boundary.AlignedSynchronization input} {k : ℕ}
     (refinement : RuledRefinement k s.source.action.val.target.shape.fan)
@@ -299,8 +271,11 @@ private theorem atCorner_hasLabel {s : Boundary.AlignedSynchronization input} {k
       lower ≤ (p.fan.gram p.labels.size).toBilin' (s.goalClass marked target) (p.exceptional i)) :
     (normalizeRuled s refinement target).HasCenterOnRay marked u lower := by
   let c := normalizeRuled_centerIndex s refinement target (.inr i)
-  have data := normalizeRuled_centerData s refinement target marked u (.inr i) True.intro onRay
-  exact ⟨c, data.1, data.2.1, weight.trans_eq data.2.2.symm⟩
+  have data := normalizeRuled_centerData s refinement target marked u (.inr i) True.intro
+    ((onFramedBaseRay_label_iff _ _ _ _ i).2 onRay)
+  have value := data.2.2
+  simp only [framedCenterMultiplicity_label] at value
+  exact ⟨c, data.1, data.2.1, weight.trans_eq value.symm⟩
 
 private theorem atExistingCorner_hasFiber {s : Boundary.AlignedSynchronization input} {k : ℕ} {base : Fan}
     (side : HirzebruchSection k) (marking : Fan.FrameChange (hirzebruchFan k) base)

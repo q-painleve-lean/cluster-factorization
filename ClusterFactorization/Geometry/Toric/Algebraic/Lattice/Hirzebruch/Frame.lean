@@ -190,8 +190,9 @@ theorem RuledRefinement.totalMultiplicity_def {k : ℕ} {p : PresentationShape}
     next.totalMultiplicity x =
       (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
         (next.view.path.cornerExceptional p.labels.size j))) +
-        ∑ i : Fin p.labels.size, L (p.exceptional i) :=
-  Fintype.sum_sum_type (framedCenterMultiplicity p next.view.frame next.view.path x)
+        ∑ i : Fin p.labels.size, L (p.exceptional i) := by
+  rw [RuledRefinement.totalMultiplicity, Fintype.sum_sum_type]
+  simp only [framedCenterMultiplicity_corner, framedCenterMultiplicity_label]
 
 /-- The normalized degrees and total multiplicity read the same classes on the original presentation. -/
 theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}

@@ -8,10 +8,12 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Subdivision
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Coordinates
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Frame
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Order
 
-import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Order
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Frame
 import Mathlib.Tactic.FinCases
 
 /-! # The plane corner in a Hirzebruch frame -/
@@ -138,5 +140,193 @@ theorem PlaneRefinement.degree_inFrame (p : PresentationShape) (r : PlaneRefinem
   rw [A.apply_symm_apply, p.inFramePullback_family e line] at form
   change (r.fan.gram q.labels.size).toBilin' (line q.labels.size) (A.symm x) = _
   exact ((Matrix.isSymm_toBilin'_iff_isSymm.mpr (r.fan.gram_isSymm q.labels.size)).eq _ _).trans form.symm
+
+section
+
+variable {p : PresentationShape} {source : Fan.StarPath planeFan p.fan} {c : Fin source.edges.length}
+  (rebase : source.CornerFirst c)
+
+/-- The new fiber on the blowup of the selected plane corner. -/
+private def planeCornerFiber : p.LatticeCoordinates :=
+  rebase.remaining.pullback p.labels.size ((planeFan.starSubdivide rebase.edge).fiber p.labels.size
+    planeFan.rays[(finRotate _).symm rebase.edge])
+
+/-- The negative section is the total transform of the ray inserted at the selected corner. -/
+private def planeCornerSection : p.LatticeCoordinates :=
+  rebase.remaining.pullback p.labels.size ((planeFan.starSubdivide rebase.edge).toricBoundary
+    p.labels.size (planeFan.starSubdivideInserted rebase.edge))
+
+private theorem planeCornerSection_frame :
+    planeCornerSection rebase =
+      rebase.remaining.pullback p.labels.size
+        ((planeFan.starSubdivide rebase.edge).toricBoundary p.labels.size
+          ((planeCornerFrame rebase.edge).rays (hirzebruchSectionRay 1))) := by
+  rw [planeCornerSection, planeCornerFrame_section]
+
+private theorem planeCornerFiber_frame :
+    planeCornerFiber rebase =
+      rebase.remaining.pullback p.labels.size
+        ((planeFan.starSubdivide rebase.edge).toricBoundary p.labels.size
+          ((planeCornerFrame rebase.edge).rays (hirzebruchFiberRay 1))) := by
+  rw [planeCornerFiber, planeCornerFrame_fiber]
+
+private theorem planeCornerSection_eq : planeCornerSection rebase = source.cornerExceptional p.labels.size c :=
+  (rebase.cornerExceptional_eq p.labels.size).symm
+
+private theorem corner_fiber (edge axis : Fin planeFan.rays.size)
+    (h : edge = planeOppositeEdge axis) (r : ℕ) :
+    (planeFan.starSubdivide edge).fiber r planeFan.rays[axis] =
+      planeFan.starPullback edge r (planeClass r 1 (fun _ => 0)) -
+        (planeFan.starSubdivide edge).toricBoundary r (planeFan.starSubdivideInserted edge) := by
+  subst edge
+  exact planeOpposite_fiber axis r
+
+/-- The new fiber is the plane line minus the selected exceptional class. -/
+private theorem planeCornerFiber_eq :
+    planeCornerFiber rebase =
+      planePathClass p source 1 (fun _ => 0) (fun _ => 0) - source.cornerExceptional p.labels.size c := by
+  unfold planeCornerFiber
+  have hf : rebase.edge = planeOppositeEdge ((finRotate _).symm rebase.edge) :=
+    ((finRotate _).apply_symm_apply rebase.edge).symm
+  rw [corner_fiber rebase.edge _ hf, map_sub, ← rebase.pullback_eq,
+    ← rebase.cornerExceptional_eq, ← planePathClass_line_eq_pullback]
+
+/-- The new fiber and negative section sum to the original plane line class. -/
+private theorem planeCornerFiber_add_section :
+    planeCornerFiber rebase + planeCornerSection rebase =
+      planePathClass p source 1 (fun _ => 0) (fun _ => 0) := by
+  rw [planeCornerFiber_eq, planeCornerSection_eq, sub_add_cancel]
+
+/-- In the new ruled basis the section coefficient is the plane degree minus the selected
+multiplicity, and the fiber coefficient is the original plane degree. -/
+private theorem planeCornerDegrees (x : p.LatticeCoordinates) :
+    let B := (p.fan.gram p.labels.size).toBilin' x
+    B (planeCornerFiber rebase) = planeDegree p source x - centerMultiplicity p source x (.inl c) ∧
+      B (planeCornerFiber rebase + planeCornerSection rebase) = planeDegree p source x := by
+  let L := planePathClass p source 1 (fun _ => 0) (fun _ => 0)
+  have hs := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
+  have he : (p.fan.gram p.labels.size).toBilin' x L = planeDegree p source x :=
+    (hs.eq x L).trans (planeDegree_apply p source x).symm
+  dsimp only
+  constructor
+  · rw [planeCornerFiber_eq, map_sub, centerMultiplicity_corner, he]
+  · rw [planeCornerFiber_add_section]
+    exact he
+
+/-- The basis change at a proper corner gives ruled coefficients d and d − m. -/
+theorem planeCorner_ruledCoefficients (p : PresentationShape)
+    (source : Fan.StarPath planeFan p.fan) (x : p.LatticeCoordinates) (c : Fin source.edges.length)
+    (rebase : source.CornerFirst c) :
+    let y := hirzebruchPathCoefficients p 1 (planeCornerFrame rebase.edge) rebase.remaining x
+    y.fiberCoeff = planeDegree p source x ∧
+      y.sectionCoeff = planeDegree p source x - centerMultiplicity p source x (.inl c) := by
+  have ⟨hF, hS⟩ := hirzebruchPathCoefficients_pairings p 1 (planeCornerFrame rebase.edge) rebase.remaining x
+  rw [← planeCornerFiber_frame (p := p) rebase] at hF
+  rw [← planeCornerSection_frame (p := p) rebase] at hS
+  have ⟨hdiff, hd⟩ := planeCornerDegrees (p := p) rebase x
+  rw [map_add, hF, hS] at hd
+  simp only [Nat.cast_one, one_mul] at hd
+  dsimp only
+  exact ⟨by omega, hF.symm.trans hdiff⟩
+
+end
+
+private def ruledOneToPlaneAxis : Fin planeFan.rays.size := ⟨0, by decide⟩
+
+/-- Change the base to a plane while keeping the terminal fan identified with the actual fan. -/
+def ruledOneToPlane {base actual : Fan} (frame : Fan.FrameChange (hirzebruchFan 1) base)
+    (path : Fan.StarPath base actual) : PlaneRefinement actual :=
+  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let moved := path.reindexTo (frame.symm.trans (planeCornerFrame edge))
+  ⟨moved.fan, .cons edge moved.refinement, moved.frame.symm⟩
+
+/-- The negative section becomes one additional corner in the plane path. -/
+theorem ruledOneToPlane_length {base actual : Fan} (frame : Fan.FrameChange (hirzebruchFan 1) base)
+    (path : Fan.StarPath base actual) :
+    (ruledOneToPlane frame path).path.edges.length = path.edges.length + 1 :=
+  congrArg Nat.succ (path.reindexTo (frame.symm.trans (planeCornerFrame (planeOppositeEdge ruledOneToPlaneAxis)))).length_eq
+
+/-- The first plane corner is the total transform of the old negative section. -/
+theorem ruledOneToPlane_first_corner {base actual : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 1) base) (path : Fan.StarPath base actual) (r : ℕ) :
+    let p := ruledOneToPlane frame path
+    let first : Fin p.path.edges.length := finCongr (ruledOneToPlane_length frame path).symm 0
+    p.frame.coordinates r (p.path.cornerExceptional r first) =
+      path.pullback r (base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))) := by
+  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let e := frame.symm.trans (planeCornerFrame edge)
+  let moved := path.reindexTo e
+  let B := base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))
+  have index : e.rays (frame.rays (hirzebruchSectionRay 1)) = planeFan.starSubdivideInserted edge := by
+    simp [e, planeCornerFrame_section]
+  have h := path.reindexTo_pullback e r B
+  dsimp only [B] at h
+  rw [e.coordinates_toricBoundary, index] at h
+  have first : finCongr (ruledOneToPlane_length frame path).symm (0 : Fin (path.edges.length + 1)) =
+      (0 : Fin (moved.refinement.edges.length + 1)) := by
+    apply Fin.ext
+    rfl
+  dsimp only
+  rw [first]
+  -- Read the first corner in the reindexed path before applying the inverse terminal frame.
+  change moved.frame.symm.coordinates r ((Fan.StarPath.cons edge moved.refinement).cornerExceptional r 0) = _
+  rw [Fan.StarPath.cornerExceptional_cons_zero, ← h, ← moved.frame.coordinates_symm, LinearEquiv.symm_apply_apply]
+
+/-- Old ruled corners retain their classes in the tail of the new plane path. -/
+theorem ruledOneToPlane_old_corner {base actual : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 1) base) (path : Fan.StarPath base actual) (r : ℕ)
+    (i : Fin path.edges.length) :
+    let p := ruledOneToPlane frame path
+    let next := finCongr (ruledOneToPlane_length frame path).symm i.succ
+    p.frame.coordinates r (p.path.cornerExceptional r next) = path.cornerExceptional r i := by
+  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let e := frame.symm.trans (planeCornerFrame edge)
+  let moved := path.reindexTo e
+  have index : finCongr (ruledOneToPlane_length frame path).symm i.succ =
+      (finCongr moved.length_eq.symm i).succ := by
+    apply Fin.ext
+    rfl
+  have h := path.reindexTo_corner e r i
+  dsimp only at h
+  dsimp only
+  rw [index]
+  -- The old corners occupy the tail of the reindexed path.
+  change moved.frame.symm.coordinates r ((Fan.StarPath.cons edge moved.refinement).cornerExceptional r _) = _
+  rw [Fan.StarPath.cornerExceptional_cons_succ, ← h, ← moved.frame.coordinates_symm, LinearEquiv.symm_apply_apply]
+
+/-- On the actual source fan, the new plane line is the pullback of the two
+ruled generators. -/
+theorem ruledOneToPlane_line {base actual : Fan} (frame : Fan.FrameChange (hirzebruchFan 1) base)
+    (path : Fan.StarPath base actual) (r : ℕ) :
+    (ruledOneToPlane frame path).line r = path.pullback r
+      (base.toricBoundary r (frame.rays (hirzebruchFiberRay 1)) +
+        base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))) := by
+  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let e := frame.symm.trans (planeCornerFrame edge)
+  let moved := path.reindexTo e
+  let x := base.toricBoundary r (frame.rays (hirzebruchFiberRay 1)) +
+    base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))
+  have hrays (i : Fin (hirzebruchFan 1).rays.size) : e.rays (frame.rays i) = (planeCornerFrame edge).rays i := by
+    simp [e]
+  have hx : e.coordinates r x = planeFan.starPullback edge r (planeClass r 1 (fun _ => 0)) := by
+    rw [show x = _ from rfl, map_add, e.coordinates_toricBoundary, e.coordinates_toricBoundary, hrays, hrays]
+    exact planeCornerFrame_line ruledOneToPlaneAxis r
+  have h := path.reindexTo_pullback e r x
+  dsimp only at h
+  rw [hx] at h
+  unfold PlaneRefinement.line ruledOneToPlane
+  -- The pullback along the plane path factors through its first subdivision.
+  change moved.frame.symm.coordinates r ((Fan.StarPath.cons edge moved.refinement).pullback r _) = _
+  rw [Fan.StarPath.pullback_cons, ← h, ← moved.frame.coordinates_symm, LinearEquiv.symm_apply_apply]
+
+/-- Returning from the ruled index-one fan makes the fiber coefficient the plane degree. -/
+theorem ruledOneToPlane_pairing (p : PresentationShape) {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 1) base) (source : Fan.StarPath base p.fan)
+    (x : p.LatticeCoordinates) :
+    (p.fan.gram p.labels.size).toBilin' x ((ruledOneToPlane frame source).line p.labels.size) =
+      (hirzebruchPathCoefficients p 1 frame source x).fiberCoeff := by
+  have ⟨hf, hb⟩ := hirzebruchPathCoefficients_pairings p 1 frame source x
+  rw [ruledOneToPlane_line, map_add, map_add, hf, hb]
+  simp
 
 end ClusterFactorization.Descent

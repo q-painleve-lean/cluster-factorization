@@ -193,8 +193,7 @@ theorem PresentationShape.rankTenCoordinatesWithShape_transport_reindexed {q : P
     (rename : Equiv.Perm ℕ) (index : Fin q.n ≃ Fin c.shape.n)
     (minimal : ∀ j : Fin c.shape.n, rename j.val = (index.symm j).val)
     (cycle : ∀ i j, Boundary.cyclePairing c.shape.n (index i) (index j) = Boundary.cyclePairing q.n i j)
-    (history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
+    (history : List.Forall₂ (Boundary.Insertion.ReindexedBy rename)
       c.shape.history.reverseInsertions q.history.reverseInsertions)
     (marked : (c.shape.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses) :
     ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, q.rankTenCoordinatesWithShape = .ok out ∧

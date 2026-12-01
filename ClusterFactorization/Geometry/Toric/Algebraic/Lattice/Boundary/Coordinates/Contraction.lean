@@ -782,8 +782,7 @@ private theorem contractHistory_transport {p q : PresentationShape}
     (isometry : ∀ x y, (q.fan.gram q.labels.size).toBilin' (L x) (L y) =
       (p.fan.gram p.labels.size).toBilin' x y)
     (rename : Equiv.Perm ℕ) {sourceHistory targetHistory : List Insertion}
-    (history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i)) sourceHistory targetHistory)
+    (history : List.Forall₂ (Insertion.ReindexedBy rename) sourceHistory targetHistory)
     {d : ℕ} {s : Coordinates p d} {t : Coordinates q d} {extra : List (ℕ × q.LatticeCoordinates)}
     (rel : s.Corresponds rename L t extra) {e : ℕ} {s' : Coordinates p e}
     (hs : contractHistory sourceHistory d s = .ok ⟨e, s'⟩) :
@@ -806,7 +805,7 @@ private theorem contractHistory_transport {p q : PresentationShape}
       | ok mid =>
         rw [contractHistory, he] at hs
         have htail : contractHistory rest d mid.tabulateMaps = .ok ⟨e, s'⟩ := hs
-        obtain ⟨other, ht, hr⟩ := rel.contract isometry related.1 related.2 he
+        obtain ⟨other, ht, hr⟩ := rel.contract isometry related.inserted related.intersection he
         obtain ⟨t', ht', hr'⟩ := ih hr.tabulateMaps htail
         exact ⟨t', by rw [contractHistory, ht]; exact ht', hr'⟩
 
@@ -1075,8 +1074,7 @@ theorem coordinates_transport_reindexed {p q : PresentationShape}
       (p.fan.gram p.labels.size).toBilin' x y)
     (rank : q.fan.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size)
     (rename : Equiv.Perm ℕ)
-    (history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
+    (history : List.Forall₂ (Insertion.ReindexedBy rename)
       p.history.reverseInsertions q.history.reverseInsertions)
     (marked : (p.markedBoundaryClasses.map (Prod.map rename J)).Perm q.markedBoundaryClasses)
     {d : ℕ} {s : Coordinates p d} (hs : coordinates p = .ok ⟨d, s⟩) :
@@ -1131,11 +1129,10 @@ theorem coordinates_transport {p q : PresentationShape}
     change L.symm (p.boundaryClass (p.rayOfVertex i)) =
       q.boundaryClass (q.rayOfVertex (finCongr (congrArg List.length vertices).symm i))
     rw [← marked i, L.symm_apply_apply]
-  have sameRecords : List.Forall₂ (fun a b : Insertion => a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection i)
+  have sameRecords : List.Forall₂ (Insertion.ReindexedBy (Equiv.refl ℕ))
       p.history.reverseInsertions q.history.reverseInsertions := by
     rw [history]
-    exact List.forall₂_same.mpr fun _ _ => ⟨rfl, fun _ => rfl⟩
+    exact List.forall₂_same.mpr fun a _ => a.reindexedBy_refl
   obtain ⟨t, hq, boundary, exceptional⟩ :=
     coordinates_transport_reindexed J hJ hd (.refl ℕ) sameRecords (List.Perm.of_eq boundaries) hs
   have ordered := Coordinates.orderedBoundary_eq (coordinates_boundaryIds hs) (coordinates_boundaryIds hq) boundary
@@ -1217,10 +1214,9 @@ theorem coordinates_insert {p q : PresentationShape}
     · change [] ++ [(ins.insertedId, node)] = (ins.insertedId, start.embedding b.2) :: start.exceptional
       rw [hbclass, hstartEx]
       rfl
-  have sameRecords : List.Forall₂ (fun a b : Insertion => a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection i)
+  have sameRecords : List.Forall₂ (Insertion.ReindexedBy (Equiv.refl ℕ))
       p.history.reverseInsertions p.history.reverseInsertions :=
-    List.forall₂_same.mpr fun _ _ => ⟨rfl, fun _ => rfl⟩
+    List.forall₂_same.mpr fun a _ => a.reindexedBy_refl
   obtain ⟨t, ht, result⟩ := contractHistory_transport J isometry (.refl ℕ) sameRecords rel hs
   have computed : coordinates q = .ok ⟨d, t⟩ := by
     rw [coordinates, history, ← contractHistory_cast rank]

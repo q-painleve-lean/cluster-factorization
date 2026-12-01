@@ -10,6 +10,7 @@ public import ClusterFactorization.Logic.Equiv.Fin.Rotate
 public import Mathlib.Algebra.BigOperators.Fin
 
 import Mathlib.Data.Fintype.EquivFin
+import Mathlib.Data.List.Forall2
 import Mathlib.Data.List.InsertIdx
 import Mathlib.Data.List.Nodup
 import Mathlib.Data.List.Perm.Basic
@@ -269,6 +270,28 @@ structure Insertion where
 /-- The intersection with the inserted component counts the incidences with both endpoints. -/
 @[expose] def Insertion.expectedIntersection (insertion : Insertion) (id : ℕ) : ℤ :=
   (if id = insertion.tailId then 1 else 0) + (if id = insertion.headId then 1 else 0)
+
+/-- Renaming the vertices preserves the inserted component and its incidences with the boundary. -/
+structure Insertion.ReindexedBy (rename : Equiv.Perm ℕ) (source target : Insertion) : Prop where
+  inserted : rename source.insertedId = target.insertedId
+  intersection : ∀ i, source.expectedIntersection i = target.expectedIntersection (rename i)
+
+theorem Insertion.ReindexedBy.of_endpoints {rename : Equiv.Perm ℕ} {a b : Insertion}
+    (inserted : rename a.insertedId = b.insertedId)
+    (tail : rename a.tailId = b.tailId) (head : rename a.headId = b.headId) :
+    a.ReindexedBy rename b := by
+  refine ⟨inserted, fun i => ?_⟩
+  simp only [Insertion.expectedIntersection, ← tail, ← head, rename.injective.eq_iff]
+
+theorem Insertion.ReindexedBy.of_swapped_endpoints {rename : Equiv.Perm ℕ} {a b : Insertion}
+    (inserted : rename a.insertedId = b.insertedId)
+    (tail : rename a.tailId = b.headId) (head : rename a.headId = b.tailId) :
+    a.ReindexedBy rename b := by
+  refine ⟨inserted, fun i => ?_⟩
+  simp only [Insertion.expectedIntersection, ← tail, ← head, rename.injective.eq_iff, add_comm]
+
+theorem Insertion.reindexedBy_refl (a : Insertion) : a.ReindexedBy (Equiv.refl ℕ) a :=
+  Insertion.ReindexedBy.of_endpoints rfl rfl rfl
 
 /-- A subdivision history indexed by its final cycle. -/
 inductive History (n : ℕ) : Cycle n → Type where
@@ -562,6 +585,13 @@ theorem reflect_reverseInsertions {n : ℕ} {c : Cycle n} (h : History n c) :
     h.reflect.history.reverseInsertions = h.reverseInsertions.map (fun ins =>
       ⟨reflectId n ins.headId, reflectId n ins.tailId, ins.insertedId⟩) :=
   (reflect_vertex_data h).2
+
+/-- Reflection preserves the expected intersections in the contraction history. -/
+theorem reflect_reverseInsertions_reindexed {n : ℕ} {c : Cycle n} (h : History n c) :
+    List.Forall₂ (Insertion.ReindexedBy (reflectId n)) h.reverseInsertions h.reflect.history.reverseInsertions := by
+  rw [h.reflect_reverseInsertions, List.forall₂_map_right_iff, List.forall₂_same]
+  intro a ha
+  exact Insertion.ReindexedBy.of_swapped_endpoints (reflectId_ge (h.reverseInsertions_id_ge ha)) rfl rfl
 
 /-- The insertion edges in chronological order, using the indexing at each step. -/
 def edgeIndices {n : ℕ} {c : Cycle n} : History n c → List ℕ

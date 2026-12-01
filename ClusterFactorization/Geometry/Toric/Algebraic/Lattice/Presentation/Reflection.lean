@@ -24,6 +24,11 @@ namespace ClusterFactorization.PresentationShape
   ⟨f, p.labels.map lift, p.n, reflected.cycle, reflected.history,
     reflected.length_eq.trans (p.cycle_length.trans size), lift p.offset⟩
 
+theorem reflectedPresentation_reverseInsertions (p : PresentationShape) (f : Fan)
+    (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.fan.reflectedRays) :
+    (p.reflectedPresentation f size rays).history.reverseInsertions = p.history.reflect.history.reverseInsertions := by
+  rfl
+
 /-- Each reflected interior label keeps its index and its charge is the reflected vector. -/
 theorem reflectedPresentation_charge (p : PresentationShape) (f : Fan)
     (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.fan.reflectedRays)
@@ -147,9 +152,7 @@ theorem reflectedPresentation_contractionRays (p : PresentationShape) (f : Fan)
     (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.fan.reflectedRays) :
     (p.reflectedPresentation f size rays).contractionRays = p.contractionRays.map Fan.reflectRay := by
   apply contractionRays_map_of_reindex p.history.reflect.indices Fan.reflectRay
-  · -- Unpack the transformed history to apply the reverse-insertion formula.
-    change p.history.reflect.history.reverseInsertions.map _ = _
-    rw [p.history.reflect_reverseInsertions, List.map_map]
+  · rw [p.reflectedPresentation_reverseInsertions, p.history.reflect_reverseInsertions, List.map_map]
     exact List.map_congr_left (fun _ _ => rfl)
   · intro i inserted
     exact (congrArg Boundary.Vertex.id (p.history.reflect_vertices_at i)).trans

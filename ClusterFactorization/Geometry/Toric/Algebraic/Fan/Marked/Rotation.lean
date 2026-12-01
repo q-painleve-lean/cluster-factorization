@@ -20,6 +20,11 @@ namespace ClusterFactorization.PresentationShape
     (r : Boundary.History.Rotation p.history shift) : PresentationShape :=
   ⟨p.fan, p.labels, p.n, r.cycle, r.history, r.length_eq.trans p.cycle_length, p.rayOfVertex r.origin⟩
 
+theorem rotatedPresentation_reverseInsertions (p : PresentationShape) {shift : Fin p.n}
+    (r : Boundary.History.Rotation p.history shift) :
+    (p.rotatedPresentation r).history.reverseInsertions = r.history.reverseInsertions := by
+  rfl
+
 /-- Each ray of a rotated history is the ray at its original position. -/
 theorem rotatedPresentation_rayOfVertex (p : PresentationShape) {shift : Fin p.n}
     (r : Boundary.History.Rotation p.history shift) (i : Fin r.cycle.vertices.length) :
@@ -43,9 +48,7 @@ theorem rotatedPresentation_rayOfVertex (p : PresentationShape) {shift : Fin p.n
   calc
     _ = p.contractionRays.map id := by
       apply contractionRays_map_of_reindex r.indices id
-      · -- Unpack the rotated history to apply its reverse-insertion formula.
-        change r.history.reverseInsertions.map _ = _
-        rw [r.reverseInsertions_eq, List.map_map]
+      · rw [p.rotatedPresentation_reverseInsertions, r.reverseInsertions_eq, List.map_map]
         exact List.map_congr_left (fun _ _ => rfl)
       · intro i inserted
         exact (congrArg Boundary.Vertex.id (r.vertices_at i)).trans

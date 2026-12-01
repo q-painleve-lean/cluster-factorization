@@ -57,7 +57,7 @@ def planeDegreeIndex : planeFan.RemainingRay := ⟨(2 : Fin 3), by decide⟩
     planeClass r d m (.inr i) = -m i := by
   rw [planeClass, Fan.reduce_label_apply, Sum.elim_inr]
 
-theorem planeClass_coordinates (r : ℕ) (x : planeFan.Coordinates r) :
+@[simp] theorem planeClass_coordinates (r : ℕ) (x : planeFan.Coordinates r) :
     planeClass r (x (.inl planeDegreeIndex)) (fun i => -x (.inr i)) = x := by
   unfold planeClass
   conv_rhs => rw [← planeFan.reduce_expand r x]

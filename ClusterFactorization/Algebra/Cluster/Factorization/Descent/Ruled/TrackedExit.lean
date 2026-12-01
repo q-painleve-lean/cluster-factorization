@@ -85,13 +85,10 @@ private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : F
         centerMultiplicity p source H c) :
     let next := (HirzebruchSection.negative 0).rebaseCorner neighbor marking first edge
     let c' := oppositeCenterAfterCorner p marking first neighbor edge c
-    let m j := (p.fan.gram p.labels.size).toBilin' H j
     let u := next.marking.rays (2 : Fin 4)
     Sum.elim (fun i => ∀ j, next.view.path.cornerIncidence j i = 0) (fun _ => True) c' ∧
-      Sum.elim (fun i => next.view.path.rayIncidence u i ≠ 0)
-        (fun j => p.labels[j] = next.view.frame.rays (next.view.path.rayPosition u)) c' ∧
-      Sum.elim (fun j => m (next.view.frame.coordinates p.labels.size (next.view.path.cornerExceptional p.labels.size j)))
-        (fun j => m (p.exceptional j)) c' = centerMultiplicity p source H c := by
+      OnFramedBaseRay p next.view.frame next.view.path u c' ∧
+      framedCenterMultiplicity p next.view.frame next.view.path H c' = centerMultiplicity p source H c := by
   let side := HirzebruchSection.negative 0
   let next := side.rebaseCorner neighbor marking first edge
   let v := side.cornerFiberRay neighbor
@@ -102,6 +99,10 @@ private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : F
     · rw [show v = (3 : Fin 4) from eq]; decide
   cases c with
   | inr j =>
+    have index : oppositeCenterAfterCorner p marking first neighbor edge (.inr j) = .inr j := rfl
+    dsimp only
+    rw [index]
+    simp only [Sum.elim_inr, onFramedBaseRay_label_iff, framedCenterMultiplicity_label]
     refine ⟨True.intro, ?_, ?_⟩
     · exact ((onBaseRay_inr p source (marking.rays (2 : Fin 4)) j).mp hit).trans
         (side.rebaseCorner_rayPosition neighbor marking first edge 2 twoOff).symm
@@ -136,7 +137,7 @@ private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : F
       rfl
     dsimp only
     rw [index]
-    simp only [Sum.elim_inl]
+    simp only [Sum.elim_inl, onFramedBaseRay_corner_iff, framedCenterMultiplicity_corner]
     have incident := (onBaseRay_inl p source (marking.rays u) (first.remainingIndex t)).mp jFiber
     have separated := (isProperCenter_inl p source (first.remainingIndex t)).mp proper
     refine ⟨side.rebaseCorner_remainingFiberProper neighbor marking first edge u uFiber other t incident separated, ?_, ?_⟩

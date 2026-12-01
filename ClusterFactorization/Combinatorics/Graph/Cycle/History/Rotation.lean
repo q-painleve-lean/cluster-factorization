@@ -9,6 +9,7 @@ module
 public import ClusterFactorization.Combinatorics.Graph.Cycle.History.Basic
 
 import Mathlib.Data.Fintype.EquivFin
+import Mathlib.Data.List.Forall2
 import Mathlib.Data.List.Rotate
 import ClusterFactorization.Data.List.FinRange
 
@@ -132,6 +133,14 @@ theorem Rotation.reverseInsertions_eq {n : ℕ} {c : Cycle n} {h : History n c} 
   simp only [Prod.map_snd] at head
   dsimp only at tail head id
   rw [← tail, ← head, ← id]
+
+/-- Rotation preserves the expected intersections in the contraction history. -/
+theorem Rotation.reverseInsertions_reindexed {n : ℕ} {c : Cycle n} {h : History n c} {shift : Fin n}
+    (r : Rotation h shift) :
+    List.Forall₂ (Insertion.ReindexedBy (rotateId shift)) h.reverseInsertions r.history.reverseInsertions := by
+  rw [r.reverseInsertions_eq, List.forall₂_map_right_iff, List.forall₂_same]
+  intro a ha
+  exact Insertion.ReindexedBy.of_endpoints (rotateId_ge shift (h.reverseInsertions_id_ge ha)) rfl rfl
 
 private theorem rotatedVerts_of_pointwise {n : ℕ} (c d : Cycle n) (shift : Fin n)
     (origin : Fin c.vertices.length) (size : d.vertices.length = c.vertices.length)

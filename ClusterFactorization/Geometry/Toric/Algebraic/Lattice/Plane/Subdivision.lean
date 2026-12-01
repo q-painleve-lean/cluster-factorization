@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Plane
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
 
 import Mathlib.Tactic.FinCases

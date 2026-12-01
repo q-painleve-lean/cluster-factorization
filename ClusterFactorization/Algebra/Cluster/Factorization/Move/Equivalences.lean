@@ -198,8 +198,7 @@ private structure ReindexedPresentation (p q : PresentationShape) (marking : Bou
   dimension : q.fan.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size
   rename : Equiv.Perm ℕ
   minimum : ∀ j : Fin p.n, rename j.val = (marking.vertices.symm j).val
-  history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-    ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
+  history : List.Forall₂ (Boundary.Insertion.ReindexedBy rename)
     p.history.reverseInsertions q.history.reverseInsertions
   boundary : (p.markedBoundaryClasses.map (Prod.map rename pullback.symm)).Perm q.markedBoundaryClasses
   numerical : ∀ x, x ∈ q.numericalMonoid ↔ pullback x ∈ p.numericalMonoid
@@ -253,17 +252,8 @@ private def reflectedReindex (p : PresentationShape) (f : Fan)
     rw [← BoundaryMarking.symm_vertices, show marker.symm = marker from BoundaryMarking.symm_reversing _]
     rw [show marker.vertices i = _ from BoundaryMarking.vertices_reversing_zero p.history.base_pos i]
     exact Boundary.History.reflectId_lt i.isLt
-  have history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
-      p.history.reverseInsertions q.history.reverseInsertions := by
-    change List.Forall₂ _ p.history.reverseInsertions r.history.reverseInsertions
-    rw [p.history.reflect_reverseInsertions, List.forall₂_map_right_iff, List.forall₂_same]
-    intro a ha
-    refine ⟨Boundary.History.reflectId_ge (p.history.reverseInsertions_id_ge ha), ?_⟩
-    intro i
-    change (if i = a.tailId then (1 : ℤ) else 0) + (if i = a.headId then 1 else 0) =
-      (if rename i = rename a.headId then 1 else 0) + (if rename i = rename a.tailId then 1 else 0)
-    simp only [rename.injective.eq_iff, add_comm]
+  have history := p.history.reflect_reverseInsertions_reindexed
+  rw [← p.reflectedPresentation_reverseInsertions f size rays] at history
   have rank : q.fan.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size := by
     change f.rays.size - 2 + q.labels.size = p.fan.rays.size - 2 + p.labels.size
     rw [show q.labels.size = p.labels.size from Array.size_map, ← size]
@@ -284,20 +274,8 @@ private def rotatedReindex (p : PresentationShape) (shift : Fin p.n)
     rw [inverse]
     change Boundary.History.rotateId shift j.val = _
     exact Boundary.History.rotateId_lt shift j.isLt
-  have history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
-      p.history.reverseInsertions q.history.reverseInsertions := by
-    change List.Forall₂ _ p.history.reverseInsertions r.history.reverseInsertions
-    rw [r.reverseInsertions_eq, List.forall₂_map_right_iff, List.forall₂_same]
-    intro a ha
-    dsimp only
-    refine ⟨?_, fun i => ?_⟩
-    · change Boundary.History.rotateId shift a.insertedId = a.insertedId
-      exact Boundary.History.rotateId_ge shift (p.history.reverseInsertions_id_ge ha)
-    · simp only [Boundary.Insertion.expectedIntersection]
-      change (if i = a.tailId then (1 : ℤ) else 0) + (if i = a.headId then 1 else 0) =
-        (if rename i = rename a.tailId then 1 else 0) + (if rename i = rename a.headId then 1 else 0)
-      simp only [rename.injective.eq_iff]
+  have history := r.reverseInsertions_reindexed
+  rw [← p.rotatedPresentation_reverseInsertions r] at history
   let L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates := LinearEquiv.refl ℤ _
   have boundary (i : Fin q.cycle.vertices.length) :
       L (q.boundaryClass (q.rayOfVertex i)) = p.boundaryClass (p.rayOfVertex (r.indices i)) :=

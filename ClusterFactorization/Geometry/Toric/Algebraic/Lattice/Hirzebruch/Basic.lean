@@ -151,16 +151,49 @@ theorem hirzebruch_positive_shear (k : ℕ) :
   rw [hl]
   simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
 
-private def ruledSectionIndex (k : ℕ) : (hirzebruchFan k).RemainingRay := ⟨(2 : Fin 4), by change 2 ≤ 2; exact le_rfl⟩
+/-- The retained ray index reading the section coefficient. -/
+def hirzebruchSectionIndex (k : ℕ) : (hirzebruchFan k).RemainingRay := ⟨(2 : Fin 4), by change 2 ≤ 2; exact le_rfl⟩
 
-private def ruledFiberIndex (k : ℕ) : (hirzebruchFan k).RemainingRay := ⟨(3 : Fin 4), by change 2 ≤ 3; decide⟩
+/-- The retained ray index reading the fiber coefficient minus the section correction. -/
+def hirzebruchFiberIndex (k : ℕ) : (hirzebruchFan k).RemainingRay := ⟨(3 : Fin 4), by change 2 ≤ 3; decide⟩
 
-private theorem hirzebruchClass_coordinates (k r : ℕ) (x : (hirzebruchFan k).Coordinates r) :
-    hirzebruchClass k r (x (.inl (ruledFiberIndex k)) + k * x (.inl (ruledSectionIndex k)))
-      (x (.inl (ruledSectionIndex k))) (fun i => -x (.inr i)) = x := by
+@[simp] theorem hirzebruchClass_apply_sectionIndex (k r : ℕ) (a b : ℤ) (m : Fin r → ℤ) :
+    hirzebruchClass k r a b m (.inl (hirzebruchSectionIndex k)) = b := by
+  rw [hirzebruchClass, Fan.reduce_ray_apply]
+  simp [hirzebruchCoefficients, hirzebruchSectionIndex, Fan.first, Fan.second, hirzebruchFan, rayDet, Matrix.det_fin_two_of]
+
+@[simp] theorem hirzebruchClass_apply_fiberIndex (k r : ℕ) (a b : ℤ) (m : Fin r → ℤ) :
+    hirzebruchClass k r a b m (.inl (hirzebruchFiberIndex k)) = a - b * (k : ℤ) := by
+  rw [hirzebruchClass, Fan.reduce_ray_apply]
+  simp [hirzebruchCoefficients, hirzebruchFiberIndex, Fan.first, Fan.second, hirzebruchFan, rayDet, Matrix.det_fin_two_of]
+
+@[simp] theorem hirzebruchClass_label (k r : ℕ) (a b : ℤ) (m : Fin r → ℤ) (i : Fin r) :
+    hirzebruchClass k r a b m (.inr i) = -m i := by
+  rw [hirzebruchClass, Fan.reduce_label_apply, Sum.elim_inr]
+
+/-- Read the coefficient of the negative section in the standard ruled basis. -/
+def hirzebruchSectionCoeff (k : ℕ) {r : ℕ} (x : (hirzebruchFan k).Coordinates r) : ℤ :=
+  x (.inl (hirzebruchSectionIndex k))
+
+/-- Read the fiber coefficient, correcting the retained ray coordinate by the section coefficient. -/
+def hirzebruchFiberCoeff (k : ℕ) {r : ℕ} (x : (hirzebruchFan k).Coordinates r) : ℤ :=
+  x (.inl (hirzebruchFiberIndex k)) + k * hirzebruchSectionCoeff k x
+
+@[simp] theorem hirzebruchClass_sectionCoeff (k r : ℕ) (a b : ℤ) (m : Fin r → ℤ) :
+    hirzebruchSectionCoeff k (hirzebruchClass k r a b m) = b := by
+  rw [hirzebruchSectionCoeff, hirzebruchClass_apply_sectionIndex]
+
+@[simp] theorem hirzebruchClass_fiberCoeff (k r : ℕ) (a b : ℤ) (m : Fin r → ℤ) :
+    hirzebruchFiberCoeff k (hirzebruchClass k r a b m) = a := by
+  rw [hirzebruchFiberCoeff, hirzebruchClass_apply_fiberIndex, hirzebruchClass_sectionCoeff,
+    mul_comm b (k : ℤ), sub_add_cancel]
+
+@[simp] theorem hirzebruchClass_coordinates (k r : ℕ) (x : (hirzebruchFan k).Coordinates r) :
+    hirzebruchClass k r (hirzebruchFiberCoeff k x) (hirzebruchSectionCoeff k x)
+      (fun i => -x (.inr i)) = x := by
   let f := hirzebruchFan k
-  let b := x (.inl (ruledSectionIndex k))
-  let a := x (.inl (ruledFiberIndex k)) + k * b
+  let b := hirzebruchSectionCoeff k x
+  let a := hirzebruchFiberCoeff k x
   have hc :
       f.expand r x = Sum.elim (hirzebruchCoefficients k a b) (fun i => -(-x (.inr i))) +
         f.characterRelations r (-b, 0) := by
@@ -170,7 +203,8 @@ private theorem hirzebruchClass_coordinates (k r : ℕ) (x : (hirzebruchFan k).C
       change (if hj : 2 ≤ j.val then x (.inl ⟨j, hj⟩) else 0) =
         hirzebruchCoefficients k a b j + (-b * f.rays[j].1 + 0 * f.rays[j].2)
       change Fin 4 at j
-      fin_cases j <;> simp [f, hirzebruchFan, hirzebruchCoefficients, ruledSectionIndex, ruledFiberIndex, a, b]
+      fin_cases j <;> simp [f, hirzebruchFan, hirzebruchCoefficients, hirzebruchSectionIndex, hirzebruchFiberIndex,
+        hirzebruchSectionCoeff, hirzebruchFiberCoeff, a, b]
       ring
     | inr j => simp [Fan.expand, Fan.characterRelations]
   have h := congrArg (f.reduce r) hc
@@ -208,10 +242,9 @@ def hirzebruchPathCoefficients (p : PresentationShape) (k : ℕ)
     HirzebruchCoordinates path.edges.length p.labels.size :=
   let y := (path.coordinates p.labels.size).symm x
   let z := (frame.coordinates p.labels.size).symm y.1
-  let b := z (.inl (ruledSectionIndex k))
-  ⟨z (.inl (ruledFiberIndex k)) + k * b, b, fun i => -y.2 i, fun i => -z (.inr i)⟩
+  ⟨hirzebruchFiberCoeff k z, hirzebruchSectionCoeff k z, fun i => -y.2 i, fun i => -z (.inr i)⟩
 
-theorem hirzebruchPathClass_coefficients (p : PresentationShape) (k : ℕ)
+@[simp] theorem hirzebruchPathClass_coefficients (p : PresentationShape) (k : ℕ)
     {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
     (path : Fan.StarPath base p.fan) (x : p.LatticeCoordinates) :
     let y := hirzebruchPathCoefficients p k frame path x
@@ -226,19 +259,8 @@ theorem hirzebruchPathClass_coefficients (p : PresentationShape) (k : ℕ)
     (a b : ℤ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ) :
     hirzebruchPathCoefficients p k frame path (hirzebruchPathClass p k frame path a b corners labels) =
       ⟨a, b, corners, labels⟩ := by
-  have sectionCoeff : hirzebruchClass k p.labels.size a b labels (.inl (ruledSectionIndex k)) = b := by
-    rw [hirzebruchClass, Fan.reduce_ray_apply]
-    simp [hirzebruchCoefficients, ruledSectionIndex, Fan.first, Fan.second, hirzebruchFan, rayDet, Matrix.det_fin_two_of]
-  have fiberCoeff : hirzebruchClass k p.labels.size a b labels (.inl (ruledFiberIndex k)) =
-      a - b * (k : ℤ) := by
-    rw [hirzebruchClass, Fan.reduce_ray_apply]
-    simp [hirzebruchCoefficients, ruledFiberIndex, Fan.first, Fan.second, hirzebruchFan, rayDet, Matrix.det_fin_two_of]
-  have labelCoeff (i : Fin p.labels.size) :
-      hirzebruchClass k p.labels.size a b labels (.inr i) = -labels i := by
-    rw [hirzebruchClass, Fan.reduce_label_apply, Sum.elim_inr]
-  simp only [hirzebruchPathCoefficients, hirzebruchPathClass, LinearEquiv.symm_apply_apply, sectionCoeff, fiberCoeff,
-    labelCoeff, neg_neg]
-  rw [mul_comm b (k : ℤ), sub_add_cancel]
+  simp only [hirzebruchPathCoefficients, hirzebruchPathClass, LinearEquiv.symm_apply_apply,
+    hirzebruchClass_sectionCoeff, hirzebruchClass_fiberCoeff, hirzebruchClass_label, neg_neg]
 
 theorem hirzebruchPathClass_pairing (p : PresentationShape) (k : ℕ)
     {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
@@ -553,5 +575,30 @@ theorem hirzebruchPathCoefficients_toEndpoint {a b : PresentationShape} (same : 
     (u.sectionCoeff, u.fiberCoeff, u.totalMultiplicity) = (v.sectionCoeff, v.fiberCoeff, v.totalMultiplicity) := by
   subst b
   rfl
+
+/-- Exchanging the ruling of the square fan swaps the two degree coefficients. -/
+theorem hirzebruchPathCoefficients_swap (p : PresentationShape) {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan 0) base) (source : Fan.StarPath base p.fan)
+    (x : p.LatticeCoordinates) :
+    let old := hirzebruchPathCoefficients p 0 frame source x
+    let new := hirzebruchPathCoefficients p 0 (hirzebruchRulingSwap.trans frame) source x
+    new.sectionCoeff = old.fiberCoeff ∧ new.fiberCoeff = old.sectionCoeff := by
+  let swapped := hirzebruchRulingSwap.trans frame
+  have fiber : swapped.rays (hirzebruchFiberRay 0) = frame.rays (hirzebruchSectionRay 0) := by
+    rw [Fan.FrameChange.trans_rays, hirzebruchRulingSwap_rays]
+    congr 1
+  have sectionRay : swapped.rays (hirzebruchSectionRay 0) =
+      frame.rays (finRotate _ (hirzebruchSectionRay 0)) := by
+    rw [Fan.FrameChange.trans_rays, hirzebruchRulingSwap_rays]
+  have sectionClass :
+      base.toricBoundary p.labels.size (swapped.rays (hirzebruchSectionRay 0)) =
+      base.toricBoundary p.labels.size (frame.rays (hirzebruchFiberRay 0)) := by
+    rw [sectionRay, ← frame.coordinates_toricBoundary, hirzebruchFiber_eq_next, frame.coordinates_toricBoundary]
+  have ⟨oldF, oldB⟩ := hirzebruchPathCoefficients_pairings p 0 frame source x
+  have ⟨newF, newB⟩ := hirzebruchPathCoefficients_pairings p 0 swapped source x
+  rw [fiber] at newF
+  rw [sectionClass] at newB
+  simp only [Nat.cast_zero, zero_mul, sub_zero] at oldB newB
+  exact ⟨newF.symm.trans oldB, newB.symm.trans oldF⟩
 
 end ClusterFactorization.Descent

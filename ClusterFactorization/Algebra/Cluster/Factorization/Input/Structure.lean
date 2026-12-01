@@ -948,8 +948,7 @@ theorem StructuralInput.validateAuxiliaryMove_of_reindexing {q : PresentationSha
     (rank : q.fan.rays.size - 2 + q.labels.size = source.shape.fan.rays.size - 2 + source.shape.labels.size)
     (rename : Equiv.Perm ℕ)
     (minimum : ∀ j : Fin source.shape.n, rename j.val = (marking.vertices.symm j).val)
-    (history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
-      ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
+    (history : List.Forall₂ (Boundary.Insertion.ReindexedBy rename)
       source.shape.history.reverseInsertions q.history.reverseInsertions)
     (marked : (source.shape.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses) :
     ∃ step : StructuralInput.AuxiliaryRestriction source q L marking,
