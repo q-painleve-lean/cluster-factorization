@@ -58,15 +58,19 @@ theorem planePivotAxisRay_val (axis : Fin planeFan.rays.size) :
   unfold planePivotAxisRay
   rfl
 
+private theorem planePivotBase_opposite (axis : Fin planeFan.rays.size)
+    (i : Fin (planePivotBase axis).rays.size) :
+    (planePivotBase axis).rays[finRotate _ (finRotate _ i)] = -(planePivotBase axis).rays[i] := by
+  change Fin 3 at axis
+  fin_cases axis <;> (change Fin 4 at i; fin_cases i) <;> decide
+
 /-- Mark the new ruling with the fiber represented by the selected ray. -/
 def planePivotFrame (axis : Fin planeFan.rays.size) :
     Fan.FrameChange (hirzebruchFan 0) (planePivotBase axis) where
   rays := Fin.cycleIndices (planePivotBase_size axis) (finRotate _ (planePivotAxisRay axis))
   succ_eq := Fin.cycleIndices_succ _ _
-  det_eq i j := by
-    change Fin 4 at i j
-    change Fin 3 at axis
-    fin_cases axis <;> fin_cases i <;> fin_cases j <;> rfl
+  det_eq := Fan.rayDet_eq_of_four_opposite_rays rfl _ (Fin.cycleIndices_succ _ _)
+    hirzebruchFan_zero_opposite (planePivotBase_opposite axis)
 
 /-- The frame marks the selected ray as the fiber. -/
 theorem planePivotFrame_fiber (axis : Fin planeFan.rays.size) :

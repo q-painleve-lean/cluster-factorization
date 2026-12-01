@@ -38,6 +38,29 @@ structure FrameChange (f g : Fan) where
   succ_eq : ∀ i, rays (finRotate _ i) = finRotate _ (rays i)
   det_eq : ∀ i j, rayDet g.rays[rays i] g.rays[rays j] = rayDet f.rays[i] f.rays[j]
 
+/-- In a centrally symmetric four-ray fan, the determinants at offsets zero through
+three are `0, 1, 0, -1`. A map preserving the cyclic successor preserves these offsets. -/
+theorem rayDet_eq_of_four_opposite_rays {f g : Fan} (size : f.rays.size = 4)
+    (e : Fin f.rays.size → Fin g.rays.size)
+    (successor : Function.Semiconj e (finRotate f.rays.size) (finRotate g.rays.size))
+    (hf : ∀ i : Fin f.rays.size, f.rays[finRotate _ (finRotate _ i)] = -f.rays[i])
+    (hg : ∀ i : Fin g.rays.size, g.rays[finRotate _ (finRotate _ i)] = -g.rays[i])
+    (i j : Fin f.rays.size) : rayDet g.rays[e i] g.rays[e j] = rayDet f.rays[i] f.rays[j] := by
+  have := i.neZero
+  let d := j - i
+  have hj : (finRotate f.rays.size)^[d.val] i = j := by
+    rw [← finCycle_eq_finRotate_iterate (k := d), finCycle_apply, add_comm, sub_add_cancel]
+  have bound : d.val < 4 := size ▸ d.isLt
+  have offset : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 ∨ d.val = 3 := by omega
+  simp only [← hj, successor.iterate_right d.val i]
+  rcases offset with h | h | h | h
+  · simp only [h, Function.iterate_zero_apply, rayDet_self]
+  · simp only [h, Function.iterate_one, f.smoothCycle.det_succ, g.smoothCycle.det_succ]
+  · simp only [h, Function.iterate_succ_apply', Function.iterate_zero_apply, hf, hg,
+      rayDet_neg_right, rayDet_self]
+  · simp only [h, Function.iterate_succ_apply', Function.iterate_zero_apply, hf, hg,
+      rayDet_neg_right, f.smoothCycle.det_succ, g.smoothCycle.det_succ]
+
 namespace FrameChange
 
 /-- Keep the current frame and numbering. -/

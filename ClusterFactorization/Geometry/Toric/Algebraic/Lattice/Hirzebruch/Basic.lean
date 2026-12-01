@@ -394,13 +394,18 @@ theorem hirzebruchFiber_eq_next (k r : ℕ) :
     | inr j => simp [Fan.characterRelations]
   rw [h, f.reduce_character]
 
+/-- The Hirzebruch fan of index zero has opposite rays at distance two. -/
+theorem hirzebruchFan_zero_opposite (i : Fin (hirzebruchFan 0).rays.size) :
+    (hirzebruchFan 0).rays[finRotate _ (finRotate _ i)] = -(hirzebruchFan 0).rays[i] := by
+  change Fin 4 at i
+  fin_cases i <;> decide
+
 /-- On the square fan, rotating the ruled index exchanges the two rulings. -/
 def hirzebruchRulingSwap : Fan.FrameChange (hirzebruchFan 0) (hirzebruchFan 0) where
   rays := finRotate _
   succ_eq _ := rfl
-  det_eq i j := by
-    change Fin 4 at i j
-    fin_cases i <;> fin_cases j <;> decide
+  det_eq := Fan.rayDet_eq_of_four_opposite_rays rfl _ (fun _ => rfl)
+    hirzebruchFan_zero_opposite hirzebruchFan_zero_opposite
 
 @[simp] theorem hirzebruchRulingSwap_rays (i : Fin (hirzebruchFan 0).rays.size) :
     hirzebruchRulingSwap.rays i = finRotate _ i := by
