@@ -13,7 +13,7 @@ public import Mathlib.LinearAlgebra.BilinearForm.Basic
 
 public section
 
-namespace ClusterFactorization.Lattice
+namespace LinearMap.BilinForm
 
 variable {M : Type*} [AddCommGroup M] [Module ℤ M]
 
@@ -37,4 +37,4 @@ theorem mem_positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M
     (x : M) : x ∈ positiveNumericalExceptionals B K E ↔ B x x = -1 ∧ B K x = -1 ∧ x ∈ E :=
   Iff.rfl
 
-end ClusterFactorization.Lattice
+end LinearMap.BilinForm

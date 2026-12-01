@@ -55,7 +55,7 @@ theorem planeLinePullback_canonical (L : q.LatticeCoordinates ≃ₗ[ℤ] p.Latt
 /-- The total transform of the plane line lies in the numerical positive component. -/
 theorem planeLine_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath planeFan p.fan) :
     planePathClass p path 1 (fun _ => 0) (fun _ => 0) ∈
-      Lattice.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
+      LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
   let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
   have square : 0 < (p.fan.gram p.labels.size).toBilin' A A := by
     change 0 < (p.fan.gram p.labels.size).toBilin'
@@ -67,7 +67,7 @@ theorem planeLine_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath 
 
 /-- A class in the chosen positive component has strictly positive degree in any plane basis. -/
 theorem planeDegree_pos_of_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (x : p.LatticeCoordinates) (hx : x ∈ Lattice.positiveCone
+    (x : p.LatticeCoordinates) (hx : x ∈ LinearMap.BilinForm.positiveCone
       (p.fan.gram p.labels.size).toBilin' p.numericalMonoid) :
     0 < planeDegree p path x := by
   let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
@@ -84,8 +84,8 @@ theorem planeDegree_pos_of_mem_positiveCone (p : PresentationShape) (path : Fan.
 /-- An admissible pullback of a target plane line has positive degree in the source plane basis. -/
 theorem planeDegree_pos_of_auxiliary_preserves_positiveCone
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (positive : ∀ x, x ∈ Lattice.positiveCone (q.fan.gram q.labels.size).toBilin' q.numericalMonoid →
-      L x ∈ Lattice.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid)
+    (positive : ∀ x, x ∈ LinearMap.BilinForm.positiveCone (q.fan.gram q.labels.size).toBilin' q.numericalMonoid →
+      L x ∈ LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid)
     (source : Fan.StarPath planeFan p.fan) (target : Fan.StarPath planeFan q.fan) :
     0 < planeDegree p source (planeLinePullback L target) :=
   planeDegree_pos_of_mem_positiveCone p source _ (positive _ (planeLine_mem_positiveCone q target))
@@ -96,16 +96,16 @@ theorem planeLine_pairing_nonneg_of_auxiliary_preserves_exceptionals
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
     (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
       (q.fan.gram q.labels.size).toBilin' x y)
-    (exceptional : ∀ x, x ∈ Lattice.positiveNumericalExceptionals
+    (exceptional : ∀ x, x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
       (q.fan.gram q.labels.size).toBilin' q.canonicalClass q.numericalMonoid ↔
-      L x ∈ Lattice.positiveNumericalExceptionals
+      L x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
         (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid)
     (target : Fan.StarPath planeFan q.fan) (P : p.LatticeCoordinates)
-    (positive : P ∈ Lattice.positiveNumericalExceptionals
+    (positive : P ∈ LinearMap.BilinForm.positiveNumericalExceptionals
       (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid) :
     0 ≤ (p.fan.gram p.labels.size).toBilin'
       (planeLinePullback L target) P := by
-  have before : L.symm P ∈ Lattice.positiveNumericalExceptionals
+  have before : L.symm P ∈ LinearMap.BilinForm.positiveNumericalExceptionals
       (q.fan.gram q.labels.size).toBilin' q.canonicalClass q.numericalMonoid := by
     apply (exceptional _).mpr
     rwa [L.apply_symm_apply]
@@ -186,7 +186,7 @@ theorem goalClass_inSourceFrame {f : Fan} (e : Fan.FrameChange f sync.source.act
 theorem goalClass_mem_positiveCone (valid : input.Admissible)
     (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
     let p := sync.source.action.val.target.shape
-    sync.goalClass marking path ∈ Lattice.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
+    sync.goalClass marking path ∈ LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
   let q := sync.target.action.val.target.shape
   change sync.pullback marking (planePathClass q path 1 (fun _ => 0) (fun _ => 0)) ∈ _
   rw [← (sync.pullback_admissible marking valid).1]
@@ -203,7 +203,7 @@ theorem goalClass_pairing_nonneg (valid : input.Admissible)
     (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
     (P : sync.source.action.val.target.shape.LatticeCoordinates)
     (positive : let p := sync.source.action.val.target.shape
-      P ∈ Lattice.positiveNumericalExceptionals (p.fan.gram p.labels.size).toBilin'
+      P ∈ LinearMap.BilinForm.positiveNumericalExceptionals (p.fan.gram p.labels.size).toBilin'
         p.canonicalClass p.numericalMonoid) :
     let p := sync.source.action.val.target.shape
     0 ≤ (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) P := by

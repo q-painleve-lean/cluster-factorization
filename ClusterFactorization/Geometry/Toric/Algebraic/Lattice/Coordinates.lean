@@ -7,6 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Basic
+public import ClusterFactorization.LinearAlgebra.Pi
 public import Mathlib.LinearAlgebra.Quotient.Defs
 
 import Mathlib.LinearAlgebra.Isomorphisms
@@ -217,19 +218,11 @@ theorem map_expand_reduce {M : Type*} [AddCommGroup M] [Module ℤ M] (f : Fan) 
     f.Coordinates r →ₗ[ℤ] g.Coordinates s :=
   (g.reduce s).comp ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e).toLinearMap.comp (f.expand r))
 
-/-- Reindexing free coefficients carries a unit generator to the reindexed generator. -/
-theorem reindexGenerators_single {α β : Type*} [DecidableEq α] [DecidableEq β]
-    (e : α ≃ β) (i : α) :
-    (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e) (Pi.single i 1) = Pi.single (e i) 1 := by
-  funext j
-  change ((Pi.single i 1 : α → ℤ) (e.symm j)) = _
-  simp [Pi.single_apply, Equiv.symm_apply_eq]
-
 theorem reindexCoordinates_single {f g : Fan} {r s : ℕ}
     (e : (Fin f.rays.size ⊕ Fin r) ≃ (Fin g.rays.size ⊕ Fin s)) (i : f.RemainingRay ⊕ Fin r) :
     reindexCoordinates e (Pi.single i 1) = g.reduce s (Pi.single (e (f.basisIndex r i)) 1) := by
   change g.reduce s ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e) (f.expand r (Pi.single i 1))) = _
-  rw [expand_single, reindexGenerators_single]
+  rw [expand_single, LinearEquiv.piCongrLeft'_single]
 
 theorem reindexCoordinates_reduce {f g : Fan} {r s : ℕ}
     (e : (Fin f.rays.size ⊕ Fin r) ≃ (Fin g.rays.size ⊕ Fin s))

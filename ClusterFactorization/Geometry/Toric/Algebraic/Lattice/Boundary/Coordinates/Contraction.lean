@@ -48,7 +48,7 @@ private def initialCoordinates (p : PresentationShape) :
     apply e.injective
     rw [e.apply_symm_apply]
     change Pi.single i 1 = (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) indices) _
-    rw [Fan.reindexGenerators_single, indices.apply_symm_apply]
+    rw [LinearEquiv.piCongrLeft'_single, indices.apply_symm_apply]
   have gram_eq : gram = form.toMatrix' := by
     apply Matrix.ext
     intro i j
@@ -148,11 +148,11 @@ private def Coordinates.contractAt {p : PresentationShape} {d : ℕ} {s : Coordi
   have hchosen : (id, q) ∈ s.boundary := List.mem_of_find?_eq_some hfound
   let B := s.gram.toBilin'
   have hq : B q q = -1 := center.square
-  let e := Lattice.contractionCoordinates s.gram q hq
+  let e := Matrix.contractionCoordinates s.gram q hq
   let embed := e.toLinearMap.comp (LinearMap.inl ℤ (Fin d → ℤ) ℤ)
   let project := (LinearMap.fst ℤ (Fin d → ℤ) ℤ).comp e.symm.toLinearMap
   have dropQ : project q = 0 :=
-    congrArg Prod.fst (Lattice.contractionCoordinates_symm_center s.gram q hq)
+    congrArg Prod.fst (Matrix.contractionCoordinates_symm_center s.gram q hq)
   let survivors := s.survivors insertion
   have hnonneg (v : ℕ × (Fin (d + 1) → ℤ)) (hv : v ∈ survivors) : 0 ≤ B v.2 q := by
     rw [center.incidence v hv]
@@ -208,12 +208,12 @@ private def Coordinates.contractAt {p : PresentationShape} {d : ℕ} {s : Coordi
       simp only [LinearMap.comp_apply, s.pairing, hgram, LinearMap.BilinForm.comp_apply, B]
     projection_pairing := fun y x => by
       simp only [LinearMap.comp_apply, s.projection_pairing, hgram, LinearMap.BilinForm.comp_apply]
-      exact Lattice.contractionCoordinates_project_pairing s.gram
+      exact Matrix.contractionCoordinates_project_pairing s.gram
         (Matrix.isSymm_toBilin'_iff_isSymm.mp s.pairing_isSymm) q hq (s.projection y) x
     orthogonal := fun entry hm x => by
       rcases List.mem_cons.mp hm with rfl | hm
       · simp only [LinearMap.comp_apply, s.pairing]
-        exact Lattice.contractionCoordinates_orthogonal s.gram q hq x
+        exact Matrix.contractionCoordinates_orthogonal s.gram q hq x
       · exact s.orthogonal entry hm (embed x)
     projection_exceptional := fun entry hm => by
       rcases List.mem_cons.mp hm with rfl | hm
@@ -229,7 +229,7 @@ private def Coordinates.contractAt {p : PresentationShape} {d : ℕ} {s : Coordi
         simp only [Vector.get_ofFn_eq]
         -- Express the composition of projection and inclusion using the orthogonal splitting.
         change s.embedding (e ((e.symm v.2).1, 0)) ∈ S
-        rw [Lattice.contractionCoordinates_project, map_add, map_smul]
+        rw [Matrix.contractionCoordinates_project, map_add, map_smul]
         apply S.add_mem hprev
         -- Incidence gives a nonnegative integer coefficient on the contracted class.
         change (B v.2 q) • s.embedding q ∈ S
@@ -252,7 +252,7 @@ private def Coordinates.contractAt {p : PresentationShape} {d : ℕ} {s : Coordi
       let previous := (s.exceptional.map fun entry => G y entry.2 • entry.2).sum
       -- Expand the projection through the new splitting and split the new exceptional sum at its head.
       change s.embedding (e ((e.symm z).1, 0)) = y + (G y qOld • qOld + previous)
-      rw [Lattice.contractionCoordinates_project, map_add, map_smul, s.decomposition]
+      rw [Matrix.contractionCoordinates_project, map_add, map_smul, s.decomposition]
       have inherited : G y qOld = B z q := s.projection_pairing y q
       rw [← inherited]
       exact (add_assoc y previous (G y qOld • qOld)).trans (congrArg (y + ·) (add_comm _ _)) }
@@ -405,8 +405,8 @@ private def projectBoundaryEntry (p : PresentationShape) (node : p.LatticeCoordi
 private theorem Coordinates.contractAt_boundary {p : PresentationShape} {d : ℕ}
     {s : Coordinates p (d + 1)} {ins : Insertion} (c : ContractionCenter s ins) :
     (Coordinates.contractAt c).boundary = (s.survivors ins).map (fun v =>
-      (v.1, ((Lattice.contractionCoordinates s.gram c.node.2 c.square).symm v.2).1)) := by
-  let e := Lattice.contractionCoordinates s.gram c.node.2 c.square
+      (v.1, ((Matrix.contractionCoordinates s.gram c.node.2 c.square).symm v.2).1)) := by
+  let e := Matrix.contractionCoordinates s.gram c.node.2 c.square
   let project := (LinearMap.fst ℤ (Fin d → ℤ) ℤ).comp e.symm.toLinearMap
   -- Evaluate the boundary field to remove the vector table used for execution.
   change ((s.survivors ins).map (fun v => (v.1, (Vector.ofFn (project v.2)).get))) = _
@@ -415,7 +415,7 @@ private theorem Coordinates.contractAt_boundary {p : PresentationShape} {d : ℕ
 private theorem Coordinates.contractAt_embedding_apply {p : PresentationShape} {d : ℕ}
     {s : Coordinates p (d + 1)} {ins : Insertion} (c : ContractionCenter s ins) (x : Fin d → ℤ) :
     (Coordinates.contractAt c).embedding x = s.embedding
-      (Lattice.contractionCoordinates s.gram c.node.2 c.square (x, 0)) := by rfl
+      (Matrix.contractionCoordinates s.gram c.node.2 c.square (x, 0)) := by rfl
 
 private theorem Coordinates.survivors_boundaryClasses {p : PresentationShape} {d : ℕ}
     (s : Coordinates p d) (ins : Insertion) :
@@ -436,7 +436,7 @@ private theorem Coordinates.contractAt_boundaryClasses {p : PresentationShape} {
   apply Prod.ext
   · rfl
   · simp only [Function.comp_apply, Prod.map_snd, Coordinates.contractAt_embedding_apply, projectBoundaryEntry]
-    rw [Lattice.contractionCoordinates_project, map_add, map_smul, s.pairing]
+    rw [Matrix.contractionCoordinates_project, map_add, map_smul, s.pairing]
 
 private theorem Coordinates.mem_insertedSpan {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
     {v : ℕ × p.LatticeCoordinates}

@@ -86,7 +86,7 @@ theorem positiveOrientation_iff_pairing (a x : p.LatticeCoordinates)
     (a_mem : a ∈ p.numericalMonoid) (a_square : 0 < (p.fan.gram p.labels.size).toBilin' a a)
     (nonnegative : ∀ y ∈ p.numericalMonoid, 0 ≤ (p.fan.gram p.labels.size).toBilin' a y)
     (x_square : 0 ≤ (p.fan.gram p.labels.size).toBilin' x x) :
-    Lattice.positiveOrientation (p.fan.gram p.labels.size).toBilin' p.numericalMonoid x ↔
+    LinearMap.BilinForm.positiveOrientation (p.fan.gram p.labels.size).toBilin' p.numericalMonoid x ↔
       0 < (p.fan.gram p.labels.size).toBilin' a x := by
   constructor
   · rintro ⟨b, b_mem, b_square, b_pair⟩
@@ -103,14 +103,14 @@ theorem positiveOrientation_iff_pairing (a x : p.LatticeCoordinates)
 /-- A total-transform corner is a positive numerical exceptional class in any base fan. -/
 theorem corner_mem_positiveNumericalExceptionals (p : PresentationShape) {f : Fan}
     (path : Fan.StarPath f p.fan) (i : Fin path.edges.length) :
-    path.cornerExceptional p.labels.size i ∈ Lattice.positiveNumericalExceptionals
+    path.cornerExceptional p.labels.size i ∈ LinearMap.BilinForm.positiveNumericalExceptionals
       (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid :=
   ⟨path.cornerExceptional_square p.labels.size i, p.canonicalClass_pair_corner path i,
     path.cornerExceptional_mem p.labels.size p.numericalMonoid p.toricBoundary_mem_numericalMonoid i⟩
 
 /-- An interior label is a positive numerical exceptional class. -/
 theorem label_mem_positiveNumericalExceptionals (p : PresentationShape) (i : Fin p.labels.size) :
-    p.exceptional i ∈ Lattice.positiveNumericalExceptionals
+    p.exceptional i ∈ LinearMap.BilinForm.positiveNumericalExceptionals
       (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid :=
   ⟨p.exceptional_square i, p.canonicalClass_pair_exceptional i, p.exceptional_mem_numericalMonoid i⟩
 
@@ -150,7 +150,7 @@ theorem positiveOrientation_iff_pairing (a x : Fin d → ℤ)
     (a_mem : a ∈ s.numericalMonoid) (a_square : 0 < s.gram.toBilin' a a)
     (nonnegative : ∀ y ∈ s.numericalMonoid, 0 ≤ s.gram.toBilin' a y)
     (x_square : 0 ≤ s.gram.toBilin' x x) :
-    Lattice.positiveOrientation s.gram.toBilin' s.numericalMonoid x ↔ 0 < s.gram.toBilin' a x := by
+    LinearMap.BilinForm.positiveOrientation s.gram.toBilin' s.numericalMonoid x ↔ 0 < s.gram.toBilin' a x := by
   constructor
   · rintro ⟨b, b_mem, b_square, b_pair⟩
     have b_ne : b ≠ 0 := by
@@ -164,9 +164,9 @@ theorem positiveOrientation_iff_pairing (a x : Fin d → ℤ)
 
 /-- Any positive-square vector in the chosen component detects the same orientation. -/
 theorem positiveOrientation_iff_pairing_of_mem_positiveCone (a x : Fin d → ℤ)
-    (member : a ∈ Lattice.positiveCone s.gram.toBilin' s.numericalMonoid)
+    (member : a ∈ LinearMap.BilinForm.positiveCone s.gram.toBilin' s.numericalMonoid)
     (x_square : 0 ≤ s.gram.toBilin' x x) :
-    Lattice.positiveOrientation s.gram.toBilin' s.numericalMonoid x ↔ 0 < s.gram.toBilin' a x := by
+    LinearMap.BilinForm.positiveOrientation s.gram.toBilin' s.numericalMonoid x ↔ 0 < s.gram.toBilin' a x := by
   obtain ⟨a_square, a_pos⟩ := member
   obtain ⟨h, mem, h_square, nonnegative⟩ := s.exists_numericalClass_positiveSquare
   have aligned := (s.positiveOrientation_iff_pairing h a mem h_square nonnegative a_square.le).mp a_pos
@@ -180,10 +180,10 @@ namespace ClusterFactorization.Boundary.ValidatedPresentation
 
 /-- The selected component of the positive cone of the specified lattice. -/
 abbrev positiveCone (p : ValidatedPresentation) : Set (Fin p.rank → ℤ) :=
-  Lattice.positiveCone p.contracted.gram.toBilin' p.contracted.numericalMonoid
+  LinearMap.BilinForm.positiveCone p.contracted.gram.toBilin' p.contracted.numericalMonoid
 
 /-- The positive numerical exceptional classes of the specified lattice. -/
 abbrev positiveNumericalExceptionals (p : ValidatedPresentation) : Set (Fin p.rank → ℤ) :=
-  Lattice.positiveNumericalExceptionals p.contracted.gram.toBilin' (-p.boundarySum) p.contracted.numericalMonoid
+  LinearMap.BilinForm.positiveNumericalExceptionals p.contracted.gram.toBilin' (-p.boundarySum) p.contracted.numericalMonoid
 
 end ClusterFactorization.Boundary.ValidatedPresentation

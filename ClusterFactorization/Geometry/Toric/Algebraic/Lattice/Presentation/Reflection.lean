@@ -176,7 +176,7 @@ theorem reflectedPullback_toric (p : PresentationShape) (f : Fan) (size : p.fan.
   -- The quotient formula acts on reindexed free generators before reduction.
   change Fan.reindexCoordinates e (f.toricBoundary q.labels.size i) = _
   rw [Fan.toricBoundary_eq_reduce, Fan.reindexCoordinates_reduce e (reflectedGeneratorIndex_kills p f size rays),
-    Fan.reindexGenerators_single]
+    LinearEquiv.piCongrLeft'_single]
   exact (Fan.toricBoundary_eq_reduce _ _ _).symm
 
 /-- The reflected pullback keeps the original interior label index. -/

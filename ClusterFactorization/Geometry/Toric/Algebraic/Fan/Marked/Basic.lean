@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Combinatorics.Graph.Cycle.History
+public import ClusterFactorization.Combinatorics.Graph.Cycle.History.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Basic
 
 /-!

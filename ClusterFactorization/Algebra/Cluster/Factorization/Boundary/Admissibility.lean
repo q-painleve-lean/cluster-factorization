@@ -37,14 +37,14 @@ theorem StructuralInput.admissible_of_auxiliary (input : StructuralInput)
     (L : input.target.shape.LatticeCoordinates ≃ₗ[ℤ] input.source.shape.LatticeCoordinates)
     (restricts : ∀ x, L (input.target.contracted.embedding x) =
       input.source.contracted.embedding (input.pullbackEquiv x))
-    (positive : ∀ x, x ∈ Lattice.positiveCone
+    (positive : ∀ x, x ∈ LinearMap.BilinForm.positiveCone
       (input.target.shape.fan.gram input.target.shape.labels.size).toBilin' input.target.shape.numericalMonoid ↔
-      L x ∈ Lattice.positiveCone
+      L x ∈ LinearMap.BilinForm.positiveCone
         (input.source.shape.fan.gram input.source.shape.labels.size).toBilin' input.source.shape.numericalMonoid)
-    (exceptional : ∀ x, x ∈ Lattice.positiveNumericalExceptionals
+    (exceptional : ∀ x, x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
       (input.target.shape.fan.gram input.target.shape.labels.size).toBilin'
         input.target.shape.canonicalClass input.target.shape.numericalMonoid ↔
-      L x ∈ Lattice.positiveNumericalExceptionals
+      L x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
         (input.source.shape.fan.gram input.source.shape.labels.size).toBilin'
         input.source.shape.canonicalClass input.source.shape.numericalMonoid) :
     input.Admissible := by
@@ -61,12 +61,12 @@ theorem StructuralInput.AuxiliaryRestriction.admissible {source : Boundary.Valid
     {q : PresentationShape} {L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
     {marking : BoundaryMarking source.shape.n}
     (step : StructuralInput.AuxiliaryRestriction source q L marking)
-    (positive : ∀ x, x ∈ Lattice.positiveCone (q.fan.gram q.labels.size).toBilin' q.numericalMonoid ↔
-      L x ∈ Lattice.positiveCone (source.shape.fan.gram source.shape.labels.size).toBilin'
+    (positive : ∀ x, x ∈ LinearMap.BilinForm.positiveCone (q.fan.gram q.labels.size).toBilin' q.numericalMonoid ↔
+      L x ∈ LinearMap.BilinForm.positiveCone (source.shape.fan.gram source.shape.labels.size).toBilin'
         source.shape.numericalMonoid)
-    (exceptional : ∀ x, x ∈ Lattice.positiveNumericalExceptionals (q.fan.gram q.labels.size).toBilin'
+    (exceptional : ∀ x, x ∈ LinearMap.BilinForm.positiveNumericalExceptionals (q.fan.gram q.labels.size).toBilin'
       q.canonicalClass q.numericalMonoid ↔
-      L x ∈ Lattice.positiveNumericalExceptionals (source.shape.fan.gram source.shape.labels.size).toBilin'
+      L x ∈ LinearMap.BilinForm.positiveNumericalExceptionals (source.shape.fan.gram source.shape.labels.size).toBilin'
         source.shape.canonicalClass source.shape.numericalMonoid) : step.input.Admissible := by
   rcases step with ⟨input, ⟨hs, ht, _, embedding⟩⟩
   subst source q
@@ -113,7 +113,7 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_cone
     let T := (q.fan.gram q.labels.size).toBilin'
     let sourceNumerical := p.numericalMonoid
     let targetNumerical := q.numericalMonoid
-    ∀ z, L z ∈ Lattice.positiveCone S sourceNumerical ↔ z ∈ Lattice.positiveCone T targetNumerical := by
+    ∀ z, L z ∈ LinearMap.BilinForm.positiveCone S sourceNumerical ↔ z ∈ LinearMap.BilinForm.positiveCone T targetNumerical := by
   let source := input.source
   let target := input.target
   let p := source.shape
@@ -130,7 +130,7 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_cone
     s.projection_extendByExceptional t g exceptionals z
   dsimp only
   intro z
-  rw [Lattice.mem_positiveCone, Lattice.mem_positiveCone, pairing]
+  rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.mem_positiveCone, pairing]
   refine and_congr_right (fun hs => ?_)
   let x := t.projection z
   have source_nonnegative : 0 ≤ S (L z) (L z) := (pairing z z).symm ▸ hs.le
@@ -152,8 +152,8 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
     let T := (q.fan.gram q.labels.size).toBilin'
     let sourceNumerical := p.numericalMonoid
     let targetNumerical := q.numericalMonoid
-    ∀ z, L z ∈ Lattice.positiveNumericalExceptionals S p.canonicalClass sourceNumerical ↔
-      z ∈ Lattice.positiveNumericalExceptionals T q.canonicalClass targetNumerical := by
+    ∀ z, L z ∈ LinearMap.BilinForm.positiveNumericalExceptionals S p.canonicalClass sourceNumerical ↔
+      z ∈ LinearMap.BilinForm.positiveNumericalExceptionals T q.canonicalClass targetNumerical := by
   let source := input.source
   let target := input.target
   let p := source.shape
@@ -172,7 +172,7 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
   intro z
   have canonical : L q.canonicalClass = p.canonicalClass := input.extendByExceptional_canonical exceptionals
   have pairingZ : S p.canonicalClass (L z) = T q.canonicalClass z := by rw [← canonical, pairing]
-  rw [Lattice.mem_positiveNumericalExceptionals, Lattice.mem_positiveNumericalExceptionals, pairing, pairingZ]
+  rw [LinearMap.BilinForm.mem_positiveNumericalExceptionals, LinearMap.BilinForm.mem_positiveNumericalExceptionals, pairing, pairingZ]
   refine and_congr_right (fun hs => and_congr_right (fun hc => ?_))
   have lhs := source.auxiliary_exceptional_sign (L z)
     ((pairing z z).trans hs) (pairingZ.trans hc)
@@ -221,9 +221,9 @@ theorem StructuralInput.Admissible.extendByExceptional {input : StructuralInput}
     let T := (q.fan.gram q.labels.size).toBilin'
     let sourceNumerical := p.numericalMonoid
     let targetNumerical := q.numericalMonoid
-    L '' Lattice.positiveCone T targetNumerical = Lattice.positiveCone S sourceNumerical ∧
-      L '' Lattice.positiveNumericalExceptionals T q.canonicalClass targetNumerical =
-        Lattice.positiveNumericalExceptionals S p.canonicalClass sourceNumerical := by
+    L '' LinearMap.BilinForm.positiveCone T targetNumerical = LinearMap.BilinForm.positiveCone S sourceNumerical ∧
+      L '' LinearMap.BilinForm.positiveNumericalExceptionals T q.canonicalClass targetNumerical =
+        LinearMap.BilinForm.positiveNumericalExceptionals S p.canonicalClass sourceNumerical := by
   let L := input.source.contracted.extendByExceptional input.target.contracted input.pullbackEquiv exceptionals
   exact ⟨L.toEquiv.image_eq_of_mem_iff (fun z => (valid.extendByExceptional_mem_cone exceptionals z).symm),
     L.toEquiv.image_eq_of_mem_iff (fun z => (valid.extendByExceptional_mem_exceptionals exceptionals z).symm)⟩

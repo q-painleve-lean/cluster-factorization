@@ -189,7 +189,7 @@ theorem coordinates_toricBoundary (r : ℕ) (i : Fin f.rays.size) :
   rw [f.toricBoundary_eq_reduce, e.coordinates_reduce]
   change g.reduce r ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (e.generatorIndex r))
     (Pi.single (.inl i) 1)) = _
-  rw [reindexGenerators_single, g.toricBoundary_eq_reduce]
+  rw [LinearEquiv.piCongrLeft'_single, g.toricBoundary_eq_reduce]
   rfl
 
 /-- Exceptional label classes retain their numbering. -/
@@ -198,7 +198,7 @@ theorem coordinates_label (r : ℕ) (i : Fin r) :
   rw [← f.reduce_exceptional_unit, e.coordinates_reduce]
   change g.reduce r ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (e.generatorIndex r))
     (Pi.single (.inr i) 1)) = _
-  rw [reindexGenerators_single]
+  rw [LinearEquiv.piCongrLeft'_single]
   exact g.reduce_exceptional_unit r i
 
 theorem coordinates_label_apply (r : ℕ) (x : f.Coordinates r) (i : Fin r) :

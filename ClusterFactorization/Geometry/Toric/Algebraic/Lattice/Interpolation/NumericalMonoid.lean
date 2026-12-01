@@ -55,7 +55,7 @@ private theorem chart_injective (u : Rays) :
     ((planeExponent_injective d).comp Subtype.val_injective) _ _ det _ _ adm
 
 /-- The nonzero terms of a leading slice are bounded by the adjacent shifted walls. -/
-private theorem boundary_slice_support_bounds {K : Type*} [Field K]
+private theorem boundary_slice_support_bounds {K : Type*} [CommRing K]
     (c : Exponents → K) (b : Rays → ℕ) (u : Rays)
     (wall : ∀ (v : Rays) (i : Exponents), c i ≠ 0 →
       0 ≤ a v - b v + rayDet (planeExponent i.val) p.fan.rays[v])
@@ -93,7 +93,7 @@ private theorem boundary_slice_support_bounds {K : Type*} [Field K]
 
 /-- After removing the leading normal power, the remaining label orders are bounded
 by the boundary intersection given by the two neighboring walls. -/
-private theorem boundary_slice_intersection_le {K : Type*} [Field K]
+private theorem boundary_slice_intersection_le {K : Type*} [CommRing K] [IsDomain K]
     (c : Exponents → K) (b : Rays → ℕ) (u : Rays) (m : Labels → ℤ) (point : Labels → K)
     (distinct : Function.Injective point) (point_ne : ∀ i, point i ≠ 0)
     (jets : ∀ i, labelJets p a d point (fun j => (m j).toNat) i c = 0)

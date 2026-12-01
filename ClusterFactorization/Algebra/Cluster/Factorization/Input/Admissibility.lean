@@ -47,8 +47,8 @@ theorem StructuralInput.admissible_of_numericalMonoid (input : StructuralInput)
   let t := input.target.contracted
   apply input.admissible_of_mem
   · intro x
-    change (0 < t.gram.toBilin' x x ∧ Lattice.positiveOrientation t.gram.toBilin' t.numericalMonoid x) ↔
-      (0 < s.gram.toBilin' (g x) (g x) ∧ Lattice.positiveOrientation s.gram.toBilin' s.numericalMonoid (g x))
+    change (0 < t.gram.toBilin' x x ∧ LinearMap.BilinForm.positiveOrientation t.gram.toBilin' t.numericalMonoid x) ↔
+      (0 < s.gram.toBilin' (g x) (g x) ∧ LinearMap.BilinForm.positiveOrientation s.gram.toBilin' s.numericalMonoid (g x))
     rw [input.preserves_pairing]
     refine and_congr_right (fun _ => ?_)
     constructor
@@ -76,9 +76,9 @@ nonnegative-square boundary classes. -/
 theorem StructuralInput.Admissible.preserves_positiveOrientation {input : StructuralInput}
     (admissible : input.Admissible) (x : Fin input.target.rank → ℤ)
     (square : 0 ≤ input.target.contracted.gram.toBilin' x x) :
-    Lattice.positiveOrientation input.target.contracted.gram.toBilin'
+    LinearMap.BilinForm.positiveOrientation input.target.contracted.gram.toBilin'
       (input.target.contracted.numericalMonoid) x ↔
-    Lattice.positiveOrientation input.source.contracted.gram.toBilin'
+    LinearMap.BilinForm.positiveOrientation input.source.contracted.gram.toBilin'
       (input.source.contracted.numericalMonoid) (input.pullbackEquiv x) := by
   let source := input.source
   let target := input.target
@@ -86,7 +86,7 @@ theorem StructuralInput.Admissible.preserves_positiveOrientation {input : Struct
   let t := target.contracted
   let g := input.pullbackEquiv
   obtain ⟨a, amem, asquare, _⟩ := t.exists_numericalClass_positiveSquare
-  have acone : a ∈ Lattice.positiveCone t.gram.toBilin' (t.numericalMonoid) :=
+  have acone : a ∈ LinearMap.BilinForm.positiveCone t.gram.toBilin' (t.numericalMonoid) :=
     ⟨asquare, a, amem, asquare, asquare⟩
   have gcone : g a ∈ source.positiveCone := by
     change input.pullbackEquiv a ∈ input.source.positiveCone

@@ -313,7 +313,7 @@ conditions and the computed degree. -/
 theorem positiveNumericalExceptionals_eq (p : ValidatedPresentation)
     :
     let B := p.contracted.gram.toBilin'
-    Lattice.positiveNumericalExceptionals B (-p.boundarySum) (p.contracted.numericalMonoid) =
+    LinearMap.BilinForm.positiveNumericalExceptionals B (-p.boundarySum) (p.contracted.numericalMonoid) =
       {x | B x x = -1 ∧ B (-p.boundarySum) x = -1 ∧ 0 ≤ p.commonPlaneDegree x} := by
   ext x
   change (_ ∧ _ ∧ x ∈ p.contracted.numericalMonoid) ↔ (_ ∧ _ ∧ 0 ≤ p.commonPlaneDegree x)

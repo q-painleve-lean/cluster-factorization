@@ -6,6 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
+public import ClusterFactorization.Combinatorics.Graph.Cycle.History.Rotation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Contraction
 
 /-! # Rotation of a marked fan -/

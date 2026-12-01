@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Combinatorics.Graph.Cycle.History
+public import ClusterFactorization.Combinatorics.Graph.Cycle.History.Basic
 
 import Mathlib.Data.List.InsertIdx
 import Mathlib.Data.List.Lex

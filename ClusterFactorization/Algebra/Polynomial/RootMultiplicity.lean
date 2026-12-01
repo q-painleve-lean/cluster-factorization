@@ -17,7 +17,7 @@ namespace Polynomial
 
 /-- The root multiplicities at distinct nonzero points are bounded by the width of the
 polynomial support. A possible root at zero consumes the trailing degree. -/
-theorem sum_rootMultiplicity_nonzero_le {K : Type*} [Field K] {I : Type*} [Fintype I]
+theorem sum_rootMultiplicity_nonzero_le {K : Type*} [CommRing K] [IsDomain K] {I : Type*} [Fintype I]
     (p : K[X]) (point : I → K) (distinct : Function.Injective point)
     (nonzero : ∀ i, point i ≠ 0) :
     (∑ i, p.rootMultiplicity (point i)) ≤ p.natDegree - p.natTrailingDegree := by

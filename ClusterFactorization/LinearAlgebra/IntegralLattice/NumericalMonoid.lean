@@ -14,7 +14,7 @@ import Mathlib.Algebra.Group.Submonoid.Membership
 
 public section
 
-namespace ClusterFactorization.Lattice
+namespace LinearMap.BilinForm
 
 variable {M N : Type*} [AddCommGroup M] [Module ℤ M] [AddCommGroup N] [Module ℤ N]
 
@@ -96,4 +96,4 @@ theorem numericalMonoid_map_equiv (B : LinearMap.BilinForm ℤ M) (C : LinearMap
         rw [← pairing, L.apply_symm_apply]) backward forward
     exact ⟨L.symm y, reverse ⟨y, hy, rfl⟩, L.apply_symm_apply y⟩
 
-end ClusterFactorization.Lattice
+end LinearMap.BilinForm

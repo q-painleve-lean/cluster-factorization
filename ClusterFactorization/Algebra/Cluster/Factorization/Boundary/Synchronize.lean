@@ -645,9 +645,9 @@ theorem AlignedSynchronization.pullback_admissible {input : StructuralInput} (sy
     let L := sync.pullback marking
     let S := (p.fan.gram p.labels.size).toBilin'
     let T := (q.fan.gram q.labels.size).toBilin'
-    L '' Lattice.positiveCone T q.numericalMonoid = Lattice.positiveCone S p.numericalMonoid ∧
-      L '' Lattice.positiveNumericalExceptionals T q.canonicalClass q.numericalMonoid =
-        Lattice.positiveNumericalExceptionals S p.canonicalClass p.numericalMonoid :=
+    L '' LinearMap.BilinForm.positiveCone T q.numericalMonoid = LinearMap.BilinForm.positiveCone S p.numericalMonoid ∧
+      L '' LinearMap.BilinForm.positiveNumericalExceptionals T q.canonicalClass q.numericalMonoid =
+        LinearMap.BilinForm.positiveNumericalExceptionals S p.canonicalClass p.numericalMonoid :=
   (sync.residual_admissible admissible).extendByExceptional (sync.extend marking).exceptionals
 
 private def alignmentDirection : Orientation → List Move

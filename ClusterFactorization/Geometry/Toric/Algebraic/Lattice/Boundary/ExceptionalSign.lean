@@ -31,9 +31,9 @@ theorem Boundary.ValidatedPresentation.auxiliary_exceptional_sign (p : Validated
     let x := s.projection z
     let a := (s.orthogonalCoordinates z).2
     z ∈ p.shape.numericalMonoid ↔
-      (a = 0 ∧ x ∈ Lattice.positiveNumericalExceptionals s.gram.toBilin' (-p.boundarySum) (s.numericalMonoid)) ∨
+      (a = 0 ∧ x ∈ LinearMap.BilinForm.positiveNumericalExceptionals s.gram.toBilin' (-p.boundarySum) (s.numericalMonoid)) ∨
         x = 0 ∨ (a ≠ 0 ∧ x ≠ 0 ∧ 0 ≤ s.gram.toBilin' x x ∧
-          Lattice.positiveOrientation s.gram.toBilin' (s.numericalMonoid) x) := by
+          LinearMap.BilinForm.positiveOrientation s.gram.toBilin' (s.numericalMonoid) x) := by
   classical
   let s := p.contracted
   let B := s.gram.toBilin'
@@ -65,21 +65,21 @@ theorem Boundary.ValidatedPresentation.auxiliary_exceptional_sign (p : Validated
     have bound : a i * a i ≤ ∑ j, a j * a j :=
       Finset.single_le_sum (fun j _ => mul_self_nonneg (a j)) (Finset.mem_univ i)
     omega
-  have orientation (nonzero : a ≠ 0) : Lattice.positiveOrientation B E₀ x ↔ 0 < B h x :=
+  have orientation (nonzero : a ≠ 0) : LinearMap.BilinForm.positiveOrientation B E₀ x ↔ 0 < B h x :=
     s.positiveOrientation_iff_pairing h x h_mem h_square nonnegative_h (square_nonneg nonzero)
   have positive_of_mem : z ∈ E → x ∈ E₀ := s.projection_mem_numericalMonoid
   constructor
   · intro mem
     by_cases empty : a = 0
     · simp only [empty, Pi.zero_apply, zero_mul, Finset.sum_const_zero, sub_zero] at old_square old_canonical
-      refine Or.inl ⟨empty, (Lattice.mem_positiveNumericalExceptionals B (-p.boundarySum) E₀ x).mpr ?_⟩
+      refine Or.inl ⟨empty, (LinearMap.BilinForm.mem_positiveNumericalExceptionals B (-p.boundarySum) E₀ x).mpr ?_⟩
       exact ⟨old_square, old_canonical, positive_of_mem mem⟩
     · by_cases zero : x = 0
       · exact Or.inr (Or.inl zero)
       · exact Or.inr (Or.inr ⟨empty, zero, square_nonneg empty, (orientation empty).mpr (s.pairing_pos_of_mem_numericalMonoid h x h_square (square_nonneg empty) zero
         (nonnegative_h x (positive_of_mem mem)))⟩)
   · rintro (⟨empty, exceptional⟩ | zero | ⟨nonzero, _, _, positive⟩)
-    · have mem := ((Lattice.mem_positiveNumericalExceptionals B (-p.boundarySum) E₀ x).mp exceptional).2.2
+    · have mem := ((LinearMap.BilinForm.mem_positiveNumericalExceptionals B (-p.boundarySum) E₀ x).mp exceptional).2.2
       have coefficients_zero : a = 0 := empty
       have eq : z = s.embedding x := by
         apply s.orthogonalCoordinates.injective
@@ -113,8 +113,8 @@ theorem Boundary.ValidatedPresentation.auxiliary_exceptional_sign (p : Validated
 /-- For nonnegative square, projection along the contracted directions detects the auxiliary orientation. -/
 theorem Boundary.ValidatedPresentation.auxiliary_orientation (p : ValidatedPresentation)
     (z : p.shape.LatticeCoordinates) (nonnegative : 0 ≤ (p.shape.fan.gram p.shape.labels.size).toBilin' z z) :
-    Lattice.positiveOrientation (p.shape.fan.gram p.shape.labels.size).toBilin' (p.shape.numericalMonoid) z ↔
-      Lattice.positiveOrientation p.contracted.gram.toBilin' (p.contracted.numericalMonoid)
+    LinearMap.BilinForm.positiveOrientation (p.shape.fan.gram p.shape.labels.size).toBilin' (p.shape.numericalMonoid) z ↔
+      LinearMap.BilinForm.positiveOrientation p.contracted.gram.toBilin' (p.contracted.numericalMonoid)
         (p.contracted.projection z) := by
   let s := p.contracted
   let B := s.gram.toBilin'
@@ -124,8 +124,8 @@ theorem Boundary.ValidatedPresentation.auxiliary_orientation (p : ValidatedPrese
   let a := s.embedding A
   have a_mem : a ∈ p.shape.numericalMonoid := (s.mem_numericalMonoid_iff_embedding A).mp A_mem
   have a_pos : 0 < Q a a := (s.pairing A A).symm ▸ A_pos
-  have aCone : A ∈ Lattice.positiveCone B (s.numericalMonoid) :=
-    (Lattice.mem_positiveCone B s.numericalMonoid A).mpr ⟨A_pos, A, A_mem, A_pos, A_pos⟩
+  have aCone : A ∈ LinearMap.BilinForm.positiveCone B (s.numericalMonoid) :=
+    (LinearMap.BilinForm.mem_positiveCone B s.numericalMonoid A).mpr ⟨A_pos, A, A_mem, A_pos, A_pos⟩
   have x_nonnegative : 0 ≤ B x x := nonnegative.trans (s.auxiliarySquare_le_projected z)
   obtain ⟨h, h_mem, h_square, nonnegative_h, _⟩ := p.shape.exists_numericalClass_positiveSquare
   have strict_a : 0 < Q h a := by
@@ -146,9 +146,9 @@ theorem Boundary.ValidatedPresentation.auxiliary_orientation (p : ValidatedPrese
 theorem Boundary.ValidatedPresentation.mem_positiveCone_iff_embedding (p : ValidatedPresentation)
     (x : Fin p.rank → ℤ) :
     x ∈ p.positiveCone ↔ p.contracted.embedding x ∈
-      Lattice.positiveCone (p.shape.fan.gram p.shape.labels.size).toBilin' p.shape.numericalMonoid := by
+      LinearMap.BilinForm.positiveCone (p.shape.fan.gram p.shape.labels.size).toBilin' p.shape.numericalMonoid := by
   let s := p.contracted
-  rw [Lattice.mem_positiveCone, Lattice.mem_positiveCone, s.pairing]
+  rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.mem_positiveCone, s.pairing]
   refine and_congr_right (fun hs => ?_)
   have lifted : 0 ≤ (p.shape.fan.gram p.shape.labels.size).toBilin' (s.embedding x) (s.embedding x) := by
     rw [s.pairing]
@@ -162,10 +162,10 @@ positive auxiliary numerical exceptionals in the orthogonal image. -/
 theorem Boundary.ValidatedPresentation.mem_positiveNumericalExceptionals_iff_embedding
     (p : ValidatedPresentation) (x : Fin p.rank → ℤ) :
     x ∈ p.positiveNumericalExceptionals ↔ p.contracted.embedding x ∈
-      Lattice.positiveNumericalExceptionals (p.shape.fan.gram p.shape.labels.size).toBilin'
+      LinearMap.BilinForm.positiveNumericalExceptionals (p.shape.fan.gram p.shape.labels.size).toBilin'
         p.shape.canonicalClass p.shape.numericalMonoid := by
   let s := p.contracted
-  rw [Lattice.mem_positiveNumericalExceptionals, Lattice.mem_positiveNumericalExceptionals,
+  rw [LinearMap.BilinForm.mem_positiveNumericalExceptionals, LinearMap.BilinForm.mem_positiveNumericalExceptionals,
     s.pairing, s.projection_pairing, p.projection_canonicalClass, s.mem_numericalMonoid_iff_embedding]
 
 end ClusterFactorization

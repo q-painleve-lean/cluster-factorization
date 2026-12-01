@@ -9,6 +9,7 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Coordinates
 public import TauCeti.LinearAlgebra.IntegralLattice.Gram
 
+import ClusterFactorization.LinearAlgebra.Pi
 import TauCeti.LinearAlgebra.IntegralLattice.StandardCoordinates
 
 /-!
@@ -165,7 +166,7 @@ theorem reindexCoordinates_pairing {f g : Fan} {r s : ℕ}
     apply LinearMap.BilinForm.ext_basis (Pi.basisFun ℤ _)
     intro i j
     simp only [G, LinearMap.BilinForm.comp_apply, Pi.basisFun_apply, LinearEquiv.coe_coe,
-      reindexGenerators_single, Matrix.toBilin'_single, entries]
+      LinearEquiv.piCongrLeft'_single, Matrix.toBilin'_single, entries]
   have hab := congrArg (fun B : LinearMap.BilinForm ℤ (f.Generators r) => B (f.expand r x) (f.expand r y)) h
   change (g.fullGram s).toBilin' (G (f.expand r x)) (G (f.expand r y)) =
     (f.fullGram r).toBilin' (f.expand r x) (f.expand r y) at hab

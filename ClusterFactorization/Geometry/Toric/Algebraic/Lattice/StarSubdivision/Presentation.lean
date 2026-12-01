@@ -315,14 +315,6 @@ theorem starProjection_exceptional (p : PresentationShape) (edge : Fin p.cycle.v
       (finCongr (p.starSubdivide_labelCount edge).symm i)) = p.exceptional i := by
   rw [← p.starSplitting_exceptional edge i, PresentationShape.starProjection_starSplitting]
 
-private theorem subdivide_sum {n : ℕ} (c : Boundary.Cycle n) (hn : n ≤ c.vertices.length)
-    (edge : Fin c.vertices.length) {A : Type*} [AddCommMonoid A]
-    (f : Fin (c.subdivide hn edge).vertices.length → A) :
-    (∑ i, f i) = f (c.subdivideInserted hn edge) + ∑ i, f (c.subdivideLift hn edge i) := by
-  let e := finCongr (c.length_subdivide hn edge).symm
-  rw [← e.sum_comp f, Fin.sum_univ_succAbove _ edge.succ]
-  rfl
-
 private theorem starSplitting_boundarySum (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (weights : Fin (p.starSubdivide edge).cycle.vertices.length → ℤ) :
     let old i := weights (p.cycle.subdivideLift p.history.minimal_le edge i)
@@ -344,7 +336,7 @@ private theorem starSplitting_boundarySum (p : PresentationShape) (edge : Fin p.
   have hn : term inserted = p.starSplitting edge new := by
     unfold term new
     rw [map_smul, p.starSplitting_marked_inserted]
-  have hs := subdivide_sum p.cycle p.history.minimal_le edge term
+  have hs := p.cycle.subdivide_sum p.history.minimal_le edge term
   change (∑ i : Fin q.cycle.vertices.length, term i) = term inserted + ∑ i, term (lift i) at hs
   change p.starSplitting edge (∑ i, weights (lift i) • p.boundaryClass (p.rayOfVertex i),
     weights inserted - (weights (lift edge) + weights (lift (finRotate _ edge)))) = ∑ i, term i

@@ -109,10 +109,10 @@ theorem numericalExceptional_mem_iff_fiber_nonneg (v : ℤ × ℤ)
 theorem mem_positiveCone_iff_fiber_pos (v : ℤ × ℤ)
     (pos neg : Fin p.fan.rays.size) (hp : p.fan.rays[pos] = v) (hn : p.fan.rays[neg] = -v)
     (x : p.LatticeCoordinates) :
-    x ∈ Lattice.positiveCone (Matrix.toBilin' (p.fan.gram p.labels.size)) p.numericalMonoid ↔ 0 < (Matrix.toBilin' (p.fan.gram p.labels.size)) x x ∧ 0 < (Matrix.toBilin' (p.fan.gram p.labels.size)) (p.fan.fiber p.labels.size v) x := by
+    x ∈ LinearMap.BilinForm.positiveCone (Matrix.toBilin' (p.fan.gram p.labels.size)) p.numericalMonoid ↔ 0 < (Matrix.toBilin' (p.fan.gram p.labels.size)) x x ∧ 0 < (Matrix.toBilin' (p.fan.gram p.labels.size)) (p.fan.fiber p.labels.size v) x := by
   let B := (p.fan.gram p.labels.size).toBilin'
   let F := p.fan.fiber p.labels.size v
-  change (0 < B x x ∧ Lattice.positiveOrientation B p.numericalMonoid x) ↔ _
+  change (0 < B x x ∧ LinearMap.BilinForm.positiveOrientation B p.numericalMonoid x) ↔ _
   refine and_congr_right (fun hs => ?_)
   obtain ⟨A, A_mem, A_square, nonnegative, _⟩ := p.exists_numericalClass_positiveSquare
   obtain ⟨F_square, _, F_ne⟩ := p.fiber_numerical_properties v pos neg hp hn

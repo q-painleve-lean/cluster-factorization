@@ -40,6 +40,8 @@ theorem twice_card_jets (order : ℕ) : 2 * Fintype.card (JetIndex order) = orde
   | zero => simp [JetIndex]
   | succ d => exact twice_card_monomials d
 
+section DimensionBound
+
 variable {K : Type*} [Field K]
 
 /-- Fewer scalar jet conditions than monomials leave a nonzero coefficient vector. -/
@@ -80,7 +82,13 @@ theorem exists_interpolation_solution {d : ℕ} {J : Type*} [Fintype J]
     funext ij
     exact congrFun hsys (.inr ⟨j, ij⟩)
 
+end DimensionBound
+
+section Charts
+
 open Polynomial
+
+variable {K : Type*} [CommRing K]
 
 /-- Write a finite coefficient vector in normal and tangent coordinates. -/
 noncomputable def chartPolynomial {I : Type*} [Fintype I] (normal tangent : I → ℕ) :
@@ -207,5 +215,7 @@ theorem order_le_slice_add_rootMultiplicity_of_chartJets_eq_zero
     chartExpansion_support_of_slice normal tangent point c n nonzero
   rw [← degree]
   exact chartExpansion_totalDegree_ge normal tangent point order c vanishing index in_support
+
+end Charts
 
 end ClusterFactorization.Descent

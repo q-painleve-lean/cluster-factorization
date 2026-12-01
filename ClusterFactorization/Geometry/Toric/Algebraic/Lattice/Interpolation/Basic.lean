@@ -16,7 +16,7 @@ public section
 namespace ClusterFactorization.Descent
 
 /-- The label jet maps in the chart given by a ray and its preceding ray. -/
-@[expose] noncomputable def labelJets {K : Type*} [Field K] (p : PresentationShape)
+@[expose] noncomputable def labelJets {K : Type*} [CommRing K] (p : PresentationShape)
     (a : Fin p.fan.rays.size → ℤ) (d : ℕ) (point : Fin p.labels.size → K)
     (orders : Fin p.labels.size → ℕ) (i : Fin p.labels.size) :
     ((admittedMonomials p.fan a d) → K) →ₗ[K] (JetIndex (orders i) → K) :=

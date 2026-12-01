@@ -29,8 +29,8 @@ private theorem MutationResult.axis_rays (r : MutationResult p k) :
 
 /-- Mutation preserves the positive component of the auxiliary positive cone. -/
 theorem MutationPullback.positiveCone_iff (I : MutationPullback r) (x : r.shape.LatticeCoordinates) :
-    x ∈ Lattice.positiveCone (r.shape.fan.gram r.shape.labels.size).toBilin' r.shape.numericalMonoid ↔
-      I.equivalence x ∈ Lattice.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
+    x ∈ LinearMap.BilinForm.positiveCone (r.shape.fan.gram r.shape.labels.size).toBilin' r.shape.numericalMonoid ↔
+      I.equivalence x ∈ LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
   obtain ⟨neg, hn, hpos', hneg'⟩ := r.axis_rays
   rw [r.shape.mem_positiveCone_iff_fiber_pos (p.charge k) _ _ hpos' hneg',
     p.mem_positiveCone_iff_fiber_pos (p.charge k) p.labels[k] neg rfl hn, I.pairing,
@@ -39,9 +39,9 @@ theorem MutationPullback.positiveCone_iff (I : MutationPullback r) (x : r.shape.
 /-- Mutation preserves the positive numerical exceptional classes of the auxiliary lattice. -/
 theorem MutationPullback.positiveNumericalExceptionals_iff (I : MutationPullback r)
     (x : r.shape.LatticeCoordinates) :
-    x ∈ Lattice.positiveNumericalExceptionals (r.shape.fan.gram r.shape.labels.size).toBilin'
+    x ∈ LinearMap.BilinForm.positiveNumericalExceptionals (r.shape.fan.gram r.shape.labels.size).toBilin'
       r.shape.canonicalClass r.shape.numericalMonoid ↔
-    I.equivalence x ∈ Lattice.positiveNumericalExceptionals (p.fan.gram p.labels.size).toBilin'
+    I.equivalence x ∈ LinearMap.BilinForm.positiveNumericalExceptionals (p.fan.gram p.labels.size).toBilin'
       p.canonicalClass p.numericalMonoid := by
   let q := r.shape
   let B := (p.fan.gram p.labels.size).toBilin'

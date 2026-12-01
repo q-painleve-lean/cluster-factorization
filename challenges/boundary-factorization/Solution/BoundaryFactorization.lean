@@ -1362,7 +1362,7 @@ private theorem Presentation.numericalMonoid_fromLattice (p : Presentation) (val
       exact p.fromLattice_pairing valid y (mark j)
     simp only [pair]
   change p.numericalMonoid (F x) ↔ x ∈ C.numericalMonoid
-  rw [Coordinates.numericalMonoid, Lattice.numericalMonoid, ← marks, AddSubmonoid.mem_sup]
+  rw [Coordinates.numericalMonoid, LinearMap.BilinForm.numericalMonoid, ← marks, AddSubmonoid.mem_sup]
   constructor
   · rintro ⟨_, y, n, fixed, nonnegative, formula⟩
     let coordinate := p.toLattice valid y
@@ -1842,7 +1842,7 @@ private theorem encodedAuxiliary_pairing (s : PresentationShape) (x y : (encodeS
     apply LinearMap.BilinForm.ext_basis (Pi.basisFun ℤ _)
     intro i j
     simp only [Presentation.pairing, LinearMap.BilinForm.comp_apply, Pi.basisFun_apply,
-      LinearEquiv.coe_coe, encodedGenerators, Fan.reindexGenerators_single, Matrix.toBilin'_single, encodedGram]
+      LinearEquiv.coe_coe, encodedGenerators, LinearEquiv.piCongrLeft'_single, Matrix.toBilin'_single, encodedGram]
   exact congrArg (fun B : LinearMap.BilinForm ℤ (encodeShape s).Free => B x y) forms
 
 private theorem encodedAuxiliary_strict (s : PresentationShape) (i : Fin s.fan.rays.size) :
@@ -2128,7 +2128,7 @@ private theorem encodedAux_unit (s : PresentationShape) (j : (encodeShape s).Ind
     encodedAuxiliary s (Pi.single j 1) =
       s.generator (((encodedRayIndex s).sumCongr (encodedLabelIndex s)) j) := by
   change s.fan.reduce s.labels.size (encodedGenerators s (Pi.single j 1)) = _
-  rw [encodedGenerators, Fan.reindexGenerators_single, s.generator_eq_reduce]
+  rw [encodedGenerators, LinearEquiv.piCongrLeft'_single, s.generator_eq_reduce]
 
 private theorem encodedAux_toric (s : PresentationShape) (i : Fin s.fan.rays.size) :
     encodedAuxiliary s ((encodeShape s).toric s.fan.rays[i]) = s.fan.toricBoundary s.labels.size i := by
@@ -2215,7 +2215,7 @@ private theorem transition_pullback_basis (S T : ValidatedPresentation) (mark : 
     change (encodedGenerators T.shape).symm (T.shape.fan.expand _ (Pi.single k 1)) = _
     rw [Fan.expand_single]
     apply (encodedGenerators T.shape).injective
-    rw [LinearEquiv.apply_symm_apply, encodedGenerators, Fan.reindexGenerators_single,
+    rw [LinearEquiv.apply_symm_apply, encodedGenerators, LinearEquiv.piCongrLeft'_single,
       Equiv.apply_symm_apply]
   have commuting : ((encodedAuxiliary S.shape).comp A.toLin').comp (encodedRepresentative T.shape) = L := by
     apply (Pi.basisFun ℤ _).ext

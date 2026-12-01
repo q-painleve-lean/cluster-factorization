@@ -7,6 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Logic.Equiv.Fin.Rotate
+public import Mathlib.Algebra.BigOperators.Fin
 
 import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Data.List.InsertIdx
@@ -182,6 +183,15 @@ theorem weight_pos {n : ℕ} (c : Cycle n) {v : Vertex} (hv : v ∈ c.vertices) 
 @[expose] def subdivideInserted {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) : Fin (c.subdivide hn edge).vertices.length :=
   finCongr (c.length_subdivide hn edge).symm edge.succ
+
+/-- Split a sum over a subdivided cycle into the inserted vertex and the lifted old vertices. -/
+theorem subdivide_sum {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
+    (edge : Fin c.vertices.length) {A : Type*} [AddCommMonoid A]
+    (f : Fin (c.subdivide hn edge).vertices.length → A) :
+    (∑ i, f i) = f (c.subdivideInserted hn edge) + ∑ i, f (c.subdivideLift hn edge i) := by
+  let e := finCongr (c.length_subdivide hn edge).symm
+  rw [← e.sum_comp f, Fin.sum_univ_succAbove _ edge.succ]
+  rfl
 
 /-- An old vertex retains its identifier and weight after subdivision. -/
 theorem subdivide_get_lift {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
