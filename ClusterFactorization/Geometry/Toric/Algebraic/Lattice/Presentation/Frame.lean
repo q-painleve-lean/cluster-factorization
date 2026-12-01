@@ -98,28 +98,17 @@ theorem inFrame_hasRankTwoCharges (p : PresentationShape) {f : Fan} (e : Fan.Fra
   have pair := congrArg₂ (fun i j : Fin p.fan.rays.size => rayDet p.fan.rays[i] p.fan.rays[j]) ha hb
   exact (pair.symm.trans h) ▸ independent
 
-private theorem castCoordinates_pairing (f : Fan) {m n : ℕ} (h : m = n) (x y : f.Coordinates m) :
-    let cast := LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h
-    (f.gram n).toBilin' (cast x) (cast y) = (f.gram m).toBilin' x y := by
-  subst n
-  rfl
-
-theorem castCoordinates_toric (f : Fan) {m n : ℕ} (h : m = n) (j : Fin f.rays.size) :
-    LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h (f.toricBoundary m j) = f.toricBoundary n j := by
-  subst n
-  rfl
-
-theorem castCoordinates_label (f : Fan) {m n : ℕ} (h : m = n) (i : Fin m) :
-    LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h (Pi.single (.inr i) 1) =
-      Pi.single (.inr (finCongr h i)) 1 := by
-  subst n
-  rfl
-
 /-- A fan frame change induces the corresponding pullback on the auxiliary lattice. -/
 def inFramePullback (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan) :
     (p.inFrame e).LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates :=
   (e.coordinates (p.inFrame e).labels.size).trans
     (LinearEquiv.cast (R := ℤ) (M := p.fan.Coordinates) (p.inFrame_labelCount e))
+
+theorem inFramePullback_apply (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
+    (x : (p.inFrame e).LatticeCoordinates) :
+    p.inFramePullback e x =
+      LinearEquiv.cast (R := ℤ) (M := p.fan.Coordinates) (p.inFrame_labelCount e)
+        (e.coordinates (p.inFrame e).labels.size x) := by rfl
 
 /-- A family of auxiliary classes defined at every label count transports
 at the common cardinality. -/
@@ -138,10 +127,8 @@ theorem inFramePullback_pairing (p : PresentationShape) {f : Fan} (e : Fan.Frame
     (x y : (p.inFrame e).LatticeCoordinates) :
     (p.fan.gram p.labels.size).toBilin' (p.inFramePullback e x) (p.inFramePullback e y) =
       (f.gram (p.inFrame e).labels.size).toBilin' x y := by
-  let r := (p.inFrame e).labels.size
-  let C := LinearEquiv.cast (R := ℤ) (M := p.fan.Coordinates) (p.inFrame_labelCount e)
-  change (p.fan.gram p.labels.size).toBilin' (C (e.coordinates r x)) (C (e.coordinates r y)) = _
-  exact (castCoordinates_pairing p.fan (p.inFrame_labelCount e) _ _).trans (e.coordinates_pairing r x y)
+  rw [inFramePullback_apply, inFramePullback_apply]
+  exact (p.fan.castCoordinates_pairing (p.inFrame_labelCount e) _ _).trans (e.coordinates_pairing _ x y)
 
 private theorem castCoordinates_reduce_coefficients {f g : Fan} (e : Fan.FrameChange f g)
     {r t : ℕ} (size : r = t) (a : Fin g.rays.size → ℤ) (b : Fin t → ℤ) :
@@ -164,20 +151,16 @@ theorem inFramePullback_exceptional (p : PresentationShape) {f : Fan} (e : Fan.F
     (i : Fin (p.inFrame e).labels.size) :
     p.inFramePullback e ((p.inFrame e).exceptional i) =
       p.exceptional (finCongr (p.inFrame_labelCount e) i) := by
-  let q := p.inFrame e
-  let C := LinearEquiv.cast (R := ℤ) (M := p.fan.Coordinates) (p.inFrame_labelCount e)
-  change C (e.coordinates q.labels.size (Pi.single (.inr i) 1)) = _
-  rw [e.coordinates_label]
-  exact castCoordinates_label p.fan (p.inFrame_labelCount e) i
+  -- The reframed presentation has the given fan, so its label coordinate has the same index type.
+  erw [inFramePullback_apply, exceptional, e.coordinates_label]
+  exact p.fan.castCoordinates_label (p.inFrame_labelCount e) i
 
 theorem inFramePullback_toric (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (u : Fin f.rays.size) :
     p.inFramePullback e (f.toricBoundary (p.inFrame e).labels.size u) = p.fan.toricBoundary p.labels.size (e.rays u) := by
-  let r := (p.inFrame e).labels.size
-  let C := LinearEquiv.cast (R := ℤ) (M := p.fan.Coordinates) (p.inFrame_labelCount e)
-  change C (e.coordinates r (f.toricBoundary r u)) = _
-  rw [e.coordinates_toricBoundary]
-  exact castCoordinates_toric p.fan (p.inFrame_labelCount e) (e.rays u)
+  -- Match the toric class indexed by the reframed fan before transporting the label count.
+  erw [inFramePullback_apply, e.coordinates_toricBoundary]
+  exact p.fan.castCoordinates_toric (p.inFrame_labelCount e) (e.rays u)
 
 theorem inFramePullback_boundary (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (u : Fin f.rays.size) :

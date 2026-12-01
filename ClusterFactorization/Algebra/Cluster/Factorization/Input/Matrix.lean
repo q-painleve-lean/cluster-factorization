@@ -66,7 +66,7 @@ def BoundaryPullback.ofLinearEquiv {d n : ℕ}
     exact boundary j⟩
 
 /-- Tabulation returns the standard matrix of the supplied equivalence. -/
-theorem BoundaryPullback.ofLinearEquiv_matrix {d n : ℕ}
+@[simp] theorem BoundaryPullback.ofLinearEquiv_matrix {d n : ℕ}
     {sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ}
     {sourceBoundary targetBoundary : Fin n → Fin d → ℤ}
     {L : (Fin d → ℤ) ≃ₗ[ℤ] (Fin d → ℤ)} {isometry boundary} :
@@ -74,7 +74,7 @@ theorem BoundaryPullback.ofLinearEquiv_matrix {d n : ℕ}
       L.toLinearMap.toMatrix' := by
   exact LinearMap.cachedMatrix_eq _
 
-theorem BoundaryPullback.ofLinearEquiv_equiv {d n : ℕ}
+@[simp] theorem BoundaryPullback.ofLinearEquiv_equiv {d n : ℕ}
     {sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ}
     {sourceBoundary targetBoundary : Fin n → Fin d → ℤ}
     {L : (Fin d → ℤ) ≃ₗ[ℤ] (Fin d → ℤ)} {isometry boundary} :
@@ -88,9 +88,9 @@ theorem BoundaryPullback.preserves_pairing {d n : ℕ}
     {sourceBoundary targetBoundary : Fin n → Fin d → ℤ} {A : Matrix (Fin d) (Fin d) ℤ}
     (pullback : BoundaryPullback sourceGram targetGram sourceBoundary targetBoundary A) (x y : Fin d → ℤ) :
     sourceGram.toBilin' (pullback.equiv x) (pullback.equiv y) = targetGram.toBilin' x y := by
-  change sourceGram.toBilin' (pullback.equiv.toLinearMap x) (pullback.equiv.toLinearMap y) = _
-  rw [pullback.equiv_eq]
-  change (sourceGram.toBilin'.comp A.toLin' A.toLin') x y = _
+  have applyMatrix (z : Fin d → ℤ) : pullback.equiv z = A.toLin' z :=
+    DFunLike.congr_fun pullback.equiv_eq z
+  rw [applyMatrix, applyMatrix, ← LinearMap.BilinForm.comp_apply]
   rw [Matrix.toBilin'_comp, pullback.gram_eq]
 
 theorem BoundaryPullback.equiv_boundary {d n : ℕ}
@@ -98,8 +98,9 @@ theorem BoundaryPullback.equiv_boundary {d n : ℕ}
     {sourceBoundary targetBoundary : Fin n → Fin d → ℤ} {A : Matrix (Fin d) (Fin d) ℤ}
     (pullback : BoundaryPullback sourceGram targetGram sourceBoundary targetBoundary A) (j : Fin n) :
     pullback.equiv (targetBoundary j) = sourceBoundary j := by
-  change pullback.equiv.toLinearMap (targetBoundary j) = _
-  rw [pullback.equiv_eq, Matrix.toLin'_apply, pullback.boundary_eq]
+  calc
+    _ = A.toLin' (targetBoundary j) := DFunLike.congr_fun pullback.equiv_eq _
+    _ = _ := by rw [Matrix.toLin'_apply, pullback.boundary_eq]
 
 @[expose] def BoundaryPullback.refl {d n : ℕ} (gram : Matrix (Fin d) (Fin d) ℤ)
     (boundary : Fin n → Fin d → ℤ) : BoundaryPullback gram gram boundary boundary 1 :=

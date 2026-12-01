@@ -15,63 +15,37 @@ public section
 
 namespace ClusterFactorization.PresentationShape
 
-private def reindexLabels (f : Fan) {r s : ℕ} (h : r = s) :
-    f.Coordinates r ≃ₗ[ℤ] f.Coordinates s :=
-  LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
-    (Equiv.sumCongr (Equiv.refl f.RemainingRay) (finCongr h))
-
-private theorem reindexLabels_refl (f : Fan) (r : ℕ) (x : f.Coordinates r) :
-    reindexLabels f rfl x = x := by
-  funext i
-  cases i <;> rfl
-
-private theorem reindexLabels_pairing (f : Fan) {r s : ℕ} (h : r = s)
-    (x y : f.Coordinates r) :
-    (f.gram s).toBilin' (reindexLabels f h x) (reindexLabels f h y) =
-      (f.gram r).toBilin' x y := by
-  subst s
-  simp only [reindexLabels_refl]
-
-private theorem reindexLabels_toric (f : Fan) {r s : ℕ} (h : r = s) (u : Fin f.rays.size) :
-    reindexLabels f h (f.toricBoundary r u) = f.toricBoundary s u := by
-  subst s
-  exact reindexLabels_refl f r _
-
-private theorem reindexLabels_single (f : Fan) {r s : ℕ} (h : r = s) (i : Fin r) :
-    reindexLabels f h (Pi.single (.inr i) 1) = Pi.single (.inr (finCongr h i)) 1 := by
-  subst s
-  exact reindexLabels_refl f r _
-
 private theorem reindexLabels_symm_pairing (f : Fan) {r s : ℕ} (h : r = s)
     (x y : f.Coordinates s) :
-    (f.gram r).toBilin' ((reindexLabels f h).symm x) ((reindexLabels f h).symm y) =
+    (f.gram r).toBilin' ((LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm x) ((LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm y) =
       (f.gram s).toBilin' x y := by
-  rw [← reindexLabels_pairing f h, LinearEquiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
+  rw [← f.castCoordinates_pairing h, LinearEquiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
 
 private theorem reindexLabels_symm_toric (f : Fan) {r s : ℕ} (h : r = s) (u : Fin f.rays.size) :
-    (reindexLabels f h).symm (f.toricBoundary s u) = f.toricBoundary r u :=
-  (LinearEquiv.symm_apply_eq _).mpr (reindexLabels_toric f h u).symm
+    (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (f.toricBoundary s u) = f.toricBoundary r u :=
+  (LinearEquiv.symm_apply_eq _).mpr (f.castCoordinates_toric h u).symm
 
 private theorem reindexLabels_symm_reduce (f : Fan) {r s : ℕ} (h : r = s)
     (a : Fin f.rays.size → ℤ) (b : Fin s → ℤ) :
-    (reindexLabels f h).symm (f.reduce s (Sum.elim a b)) =
+    (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (f.reduce s (Sum.elim a b)) =
       f.reduce r (Sum.elim a (b ∘ finCongr h)) := by
   subst s
   have unchanged : b ∘ finCongr (rfl : r = r) = b := by funext i; rfl
   rw [unchanged]
-  exact (LinearEquiv.symm_apply_eq _).mpr (reindexLabels_refl f r (f.reduce r (Sum.elim a b))).symm
+  exact rfl
 
 /-- The lattice after an actual decorated star splits into the old lattice and the new corner. -/
 def starSplitting (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     (p.LatticeCoordinates × ℤ) ≃ₗ[ℤ] (p.starSubdivide edge).LatticeCoordinates :=
   let j := p.rayOfVertex edge
   (p.fan.starCoordinatesEquiv j p.labels.size).trans
-    (reindexLabels (p.fan.starSubdivide j) (p.starSubdivide_labelCount edge)).symm
+    (LinearEquiv.cast (R := ℤ) (M := (p.fan.starSubdivide j).Coordinates) (p.starSubdivide_labelCount edge)).symm
 
 private theorem starSplitting_apply (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (x : p.LatticeCoordinates × ℤ) :
     p.starSplitting edge x =
-      (reindexLabels (p.fan.starSubdivide (p.rayOfVertex edge)) (p.starSubdivide_labelCount edge)).symm
+      (LinearEquiv.cast (R := ℤ) (M := (p.fan.starSubdivide (p.rayOfVertex edge)).Coordinates)
+        (p.starSubdivide_labelCount edge)).symm
         (p.fan.starCoordinatesEquiv (p.rayOfVertex edge) p.labels.size x) := by rfl
 
 /-- The decorated star splitting transports ray coefficients using the fan star
@@ -93,14 +67,14 @@ theorem starSplitting_exceptional (p : PresentationShape) (edge : Fin p.cycle.ve
   let j := p.rayOfVertex edge
   let f := p.fan.starSubdivide j
   let h := p.starSubdivide_labelCount edge
-  let e := reindexLabels f h
+  let e := LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h
   rw [starSplitting_apply, ← p.fan.starPullback_apply, exceptional, ← p.fan.reduce_exceptional_unit,
     p.fan.starPullback_label, f.reduce_exceptional_unit]
   apply e.injective
   rw [e.apply_symm_apply]
   change Pi.single (.inr i) 1 = e (Pi.single (.inr (finCongr h.symm i)) 1)
   have index : finCongr h (finCongr h.symm i) = i := Fin.ext rfl
-  rw [reindexLabels_single, index]
+  rw [Fan.castCoordinates_label, index]
 
 /-- The decorated star uses the orthogonal splitting with square minus one on its new direction. -/
 theorem starSplitting_pairing (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
@@ -160,7 +134,7 @@ theorem starSplitting_old_boundary (p : PresentationShape) (edge : Fin p.cycle.v
   let q := p.starSubdivide edge
   let f := q.fan
   let h := p.starSubdivide_labelCount edge
-  let e := reindexLabels f h
+  let e := LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h
   let index : Fin q.labels.size ≃ Fin p.labels.size := finCongr h
   let lift : Fin p.fan.rays.size → Fin q.fan.rays.size := p.fan.starSubdivideLift j
   let L := ∑ i with p.labels[i] = u, p.exceptional i
@@ -177,7 +151,7 @@ theorem starSplitting_old_boundary (p : PresentationShape) (edge : Fin p.cycle.v
     by_cases hi : p.labels[index i] = u
     · have he : q.labels[i] = lift u := hlabel.trans (congrArg lift hi)
       rw [ite_eq_left he, ite_eq_left hi]
-      exact reindexLabels_single f h i
+      exact f.castCoordinates_label h i
     · have he : q.labels[i] ≠ lift u := by
         intro he
         exact hi ((p.fan.starSubdivideLift_injective j) (hlabel.symm.trans he))
@@ -199,7 +173,7 @@ theorem starSplitting_old_boundary (p : PresentationShape) (edge : Fin p.cycle.v
     ∑ i with q.labels[i] = lift u, q.exceptional i)
   rw [map_sub, labels]
   change _ = e (f.toricBoundary q.labels.size (lift u)) - _
-  rw [reindexLabels_toric]
+  rw [Fan.castCoordinates_toric]
   have split :
       (p.boundaryClass u, -p.fan.starEndpointCoefficient j u) =
         (p.fan.toricBoundary p.labels.size u, -p.fan.starEndpointCoefficient j u) - (L, 0) := by
@@ -266,9 +240,9 @@ theorem starSplitting_family (p : PresentationShape) (edge : Fin p.cycle.vertice
       p.fan.starCoordinatesEquiv (p.rayOfVertex edge) (p.starSubdivide edge).labels.size (x _, a) := by
   let f := p.fan.starSubdivide (p.rayOfVertex edge)
   have href {r s : ℕ} (h : r = s) (v : (n : ℕ) → f.Coordinates n) :
-      (reindexLabels f h).symm (v s) = v r := by
+      (LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h).symm (v s) = v r := by
     cases h
-    exact (LinearEquiv.symm_apply_eq _).mpr (reindexLabels_refl f r _).symm
+    exact rfl
   exact href (p.starSubdivide_labelCount edge)
     (fun r => p.fan.starCoordinatesEquiv (p.rayOfVertex edge) r (x r, a))
 
@@ -484,13 +458,13 @@ private theorem unstarInclusion_of_star (p : PresentationShape) (edge : Fin p.cy
       · simp only [first, last, or_self, ite_false, add_zero, zero_smul]
   | inr k =>
     let g := f.starSubdivide j
-    let e := reindexLabels g count
+    let e := LinearEquiv.cast (R := ℤ) (M := g.Coordinates) count
     change x.exceptional (finCongr count.symm k) = e.symm (f.starCoordinatesEquiv j p.labels.size
       (Pi.single (.inr k) 1, 0))
     apply e.injective
     rw [LinearEquiv.apply_symm_apply]
-    change reindexLabels g count (Pi.single (.inr (finCongr count.symm k)) 1) = _
-    rw [reindexLabels_single]
+    change LinearEquiv.cast (R := ℤ) (M := g.Coordinates) count (Pi.single (.inr (finCongr count.symm k)) 1) = _
+    rw [Fan.castCoordinates_label]
     have same : finCongr count (finCongr count.symm k) = k := (finCongr count).apply_symm_apply k
     rw [same, ← f.starPullback_apply, ← f.reduce_exceptional_unit, f.starPullback_label,
       g.reduce_exceptional_unit]

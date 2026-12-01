@@ -313,6 +313,12 @@ theorem reduce_exceptional_unit (f : Fan) (r : ℕ) (i : Fin r) :
   funext j
   cases j <;> simp [reduce, Pi.single_apply]
 
+theorem castCoordinates_label (f : Fan) {m n : ℕ} (h : m = n) (i : Fin m) :
+    LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h (Pi.single (.inr i) 1) =
+      Pi.single (.inr (finCongr h i)) 1 := by
+  subst n
+  rfl
+
 end Fan
 
 end ClusterFactorization

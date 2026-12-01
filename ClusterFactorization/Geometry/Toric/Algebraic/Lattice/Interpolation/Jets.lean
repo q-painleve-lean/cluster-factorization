@@ -7,7 +7,6 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Boundary
-public import ClusterFactorization.Algebra.MvPolynomial.Fin.Two.Interpolation
 
 /-!
 # Ordinary polynomial charts for finite toric interpolation

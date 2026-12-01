@@ -6,6 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
+public import ClusterFactorization.Algebra.MvPolynomial.Fin.Two.Interpolation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Jets
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path
 

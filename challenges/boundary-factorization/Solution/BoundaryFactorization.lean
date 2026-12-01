@@ -1606,6 +1606,23 @@ private def SignedIsometry.translate :
     rw [checked] at ok
     exact Except.ok.inj ok ▸ property
 
+private theorem Translation.mem_iff {input : StructuralInput} (translated : Translation g hs ht input)
+    (sets : (v : ValidatedPresentation) → Set (Fin v.rank → ℤ))
+    (preserves : ∀ x, x ∈ sets (target.validated ht) ↔
+      g.toLatticeMap hs ht x ∈ sets (source.validated hs)) :
+    ∀ x, x ∈ sets input.target ↔ input.pullbackEquiv x ∈ sets input.source := by
+  have transport (T S : ValidatedPresentation) (e : (Fin T.rank → ℤ) ≃ₗ[ℤ] Fin S.rank → ℤ)
+      (target_eq : T = target.validated ht) (source_eq : S = source.validated hs)
+      (action : HEq e.toLinearMap (g.toLatticeMap hs ht)) (x : Fin T.rank → ℤ) :
+      x ∈ sets T ↔ e x ∈ sets S := by
+    subst T
+    subst S
+    have apply_eq : e x = g.toLatticeMap hs ht x := DFunLike.congr_fun (eq_of_heq action) x
+    rw [apply_eq]
+    exact preserves x
+  exact transport input.target input.source input.pullbackEquiv translated.target_eq translated.source_eq
+    translated.action_eq
+
 private theorem SignedIsometry.translated_admissibility (admissible : g.Admissible)
     {input : StructuralInput} (translated : Translation g hs ht input) : input.Admissible := by
   have acceptable (x : Fin (target.validated ht).rank → ℤ) :=
@@ -1619,31 +1636,9 @@ private theorem SignedIsometry.translated_admissibility (admissible : g.Admissib
         g.toLatticeMap hs ht x ∈ (source.validated hs).positiveNumericalExceptionals := by
     rw [← target.positiveExceptional_fromLattice ht, ← source.positiveExceptional_fromLattice hs, g.fromLattice_map]
     exact (acceptable x).2
-  apply StructuralInput.admissible_of_mem
-  · have forward : ∀ (T S : ValidatedPresentation)
-        (e : (Fin T.rank → ℤ) ≃ₗ[ℤ] Fin S.rank → ℤ),
-        T = target.validated ht → S = source.validated hs →
-         HEq e.toLinearMap (g.toLatticeMap hs ht) →
-          ∀ x, x ∈ T.positiveCone ↔ e x ∈ S.positiveCone := by
-      intro T S e ht hs aligned x
-      subst T
-      subst S
-      change _ ↔ e.toLinearMap x ∈ _
-      rw [eq_of_heq aligned]
-      exact cone x
-    exact forward input.target input.source input.pullbackEquiv translated.target_eq translated.source_eq translated.action_eq
-  · have forward : ∀ (T S : ValidatedPresentation)
-        (e : (Fin T.rank → ℤ) ≃ₗ[ℤ] Fin S.rank → ℤ),
-        T = target.validated ht → S = source.validated hs →
-         HEq e.toLinearMap (g.toLatticeMap hs ht) →
-          ∀ x, x ∈ T.positiveNumericalExceptionals ↔ e x ∈ S.positiveNumericalExceptionals := by
-      intro T S e ht hs aligned x
-      subst T
-      subst S
-      change _ ↔ e.toLinearMap x ∈ _
-      rw [eq_of_heq aligned]
-      exact exceptional x
-    exact forward input.target input.source input.pullbackEquiv translated.target_eq translated.source_eq translated.action_eq
+  exact input.admissible_of_mem
+    (Translation.mem_iff g hs ht translated ValidatedPresentation.positiveCone cone)
+    (Translation.mem_iff g hs ht translated ValidatedPresentation.positiveNumericalExceptionals exceptional)
 
 private def rayForId (s : PresentationShape) (id : ℕ) : Ray :=
   let entry := (List.finRange s.cycle.vertices.length).find? fun i => s.cycle.vertices[i].id == id

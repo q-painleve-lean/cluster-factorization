@@ -6,7 +6,6 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Polynomial.RootMultiplicity
 public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Determinant
 
 /-! # Bounding label orders on a one-variable boundary restriction -/

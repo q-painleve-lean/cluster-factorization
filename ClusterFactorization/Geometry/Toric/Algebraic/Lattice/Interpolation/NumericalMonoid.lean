@@ -9,6 +9,7 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalMonoid
 
+import ClusterFactorization.Algebra.Polynomial.RootMultiplicity
 import Mathlib.Data.Rat.Cast.Order
 
 /-! # Finite jets and the dual cone of the boundary and interior marks -/

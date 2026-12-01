@@ -98,7 +98,7 @@ theorem auxiliaryPullback_eq :
   | inl j =>
     change out.auxiliaryPullback (C (Pi.single (.inl j) 1)) =
       p.fan.reduce p.labels.size (Pi.single (.inl (e.rays j.val)) 1)
-    have cast := PresentationShape.castCoordinates_toric q.fan h.symm j.val
+    have cast := q.fan.castCoordinates_toric h.symm j.val
     rw [← q.fan.toricBoundary_remaining q.labels.size j, ← p.fan.toricBoundary_eq_reduce]
     calc
       _ = A (B (q.fan.toricBoundary t.labels.size j.val)) :=
@@ -111,7 +111,7 @@ theorem auxiliaryPullback_eq :
     rw [Fan.reduce_exceptional_unit]
     let k := finCongr h.symm j
     have cast : C (q.exceptional j) = t.exceptional k :=
-      PresentationShape.castCoordinates_label q.fan h.symm j
+      q.fan.castCoordinates_label h.symm j
     calc
       _ = A (B (t.exceptional k)) :=
         (composite _).trans (congrArg (fun x : t.LatticeCoordinates => A (B x)) cast)

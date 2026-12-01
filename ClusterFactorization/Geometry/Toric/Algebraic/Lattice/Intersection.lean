@@ -244,4 +244,15 @@ theorem quotientIntegralEquiv_preserves_pairing (f : Fan) (r : ℕ) (x y : f.Gen
   rw [TauCeti.IntegralLattice.form_ofGramMatrix_basisFun_intCast, ← dotProduct_mulVec,
     ← Matrix.toBilin'_apply', f.fullGram_toBilin'_reduce]
 
+theorem castCoordinates_pairing (f : Fan) {m n : ℕ} (h : m = n) (x y : f.Coordinates m) :
+    let cast := LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h
+    (f.gram n).toBilin' (cast x) (cast y) = (f.gram m).toBilin' x y := by
+  subst n
+  rfl
+
+theorem castCoordinates_toric (f : Fan) {m n : ℕ} (h : m = n) (j : Fin f.rays.size) :
+    LinearEquiv.cast (R := ℤ) (M := f.Coordinates) h (f.toricBoundary m j) = f.toricBoundary n j := by
+  subst n
+  rfl
+
 end ClusterFactorization.Fan
