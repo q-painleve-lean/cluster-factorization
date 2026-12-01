@@ -9,7 +9,6 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Comparison
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Frame
 
-import Mathlib.Tactic.LinearCombination
 
 /-!
 # Inserting a primitive ray by stars

@@ -11,6 +11,7 @@ public import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Cont
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Intersection
 public import Mathlib.Algebra.Group.Submonoid.Operations
 import Mathlib.Algebra.Order.Monoid.Submonoid
+import ClusterFactorization.Data.List.FinRange
 
 /-!
 # Integer coordinates along a boundary history
@@ -917,11 +918,6 @@ private theorem initialCoordinates_boundaryClasses (p : PresentationShape) :
   · change e.symm (Vector.ofFn (e (p.boundaryClass (p.rayOfVertex i)))).get = _
     rw [Vector.get_ofFn_eq, e.symm_apply_apply]
 
-private theorem finRange_cast {a b : ℕ} (h : a = b) :
-    (List.finRange a).map (finCongr h) = List.finRange b := by
-  cases h
-  exact List.map_id _
-
 private theorem Coordinates.boundaryClasses_cast {p : PresentationShape} {a b : ℕ} (h : a = b)
     (c : Coordinates p a) : (h ▸ c : Coordinates p b).boundaryClasses = c.boundaryClasses := by cases h; rfl
 
@@ -1225,7 +1221,7 @@ theorem coordinates_transport {p q : PresentationShape}
     rw [← isometry, L.apply_symm_apply, L.apply_symm_apply]
   have boundaries : p.markedBoundaryClasses.map (Prod.map id J) = q.markedBoundaryClasses := by
     rw [PresentationShape.markedBoundaryClasses, PresentationShape.markedBoundaryClasses,
-      ← finRange_cast (congrArg List.length vertices).symm, List.map_map, List.map_map]
+      ← List.map_finRange_finCongr (congrArg List.length vertices).symm, List.map_map, List.map_map]
     apply List.map_congr_left
     intro i _
     have hi : q.cycle.vertices[finCongr (congrArg List.length vertices).symm i] = p.cycle.vertices[i] :=

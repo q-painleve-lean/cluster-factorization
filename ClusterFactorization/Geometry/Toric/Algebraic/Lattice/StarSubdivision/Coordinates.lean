@@ -11,6 +11,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coo
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Presentation
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
+import ClusterFactorization.Data.List.InsertIdx
 
 /-! # Standard boundary coordinates under a star subdivision -/
 
@@ -68,24 +69,6 @@ private theorem markedBoundaryClasses_star (p : PresentationShape) (edge : Fin p
   simp only [hold]
   rfl
 
-private theorem findAndFilter_insert {A : Type*} (l : List A) (k : ℕ) (x : A)
-    (predicate : A → Bool) (hk : k ≤ l.length) (hx : predicate x = true)
-    (old : ∀ y ∈ l, predicate y = false) :
-    (l.insertIdx k x).find? predicate = some x ∧ (l.insertIdx k x).filter (fun y => !predicate y) = l := by
-  induction k generalizing l with
-  | zero =>
-    have hfilter : l.filter (fun y => !predicate y) = l :=
-      List.filter_eq_self.mpr fun y hy => by simp only [old y hy, Bool.not_false]
-    simp [hx, hfilter]
-  | succ k ih =>
-    cases l with
-    | nil => simp at hk
-    | cons head rest =>
-      have hh := old head (List.mem_cons_self ..)
-      have hrest : k ≤ rest.length := Nat.le_of_succ_le_succ hk
-      obtain ⟨hf, hg⟩ := ih rest hrest (fun y hy => old y (List.mem_cons_of_mem _ hy))
-      simp [hh, hf, hg]
-
 private theorem star_find_survivors (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     let ins := p.starInsertion edge
     let q := p.starSubdivide edge
@@ -111,8 +94,11 @@ private theorem star_find_survivors (p : PresentationShape) (edge : Fin p.cycle.
     exact beq_eq_false_iff_ne.mpr h'
   dsimp only
   rw [markedBoundaryClasses_star]
-  exact findAndFilter_insert original (edge.val + 1) (ins.insertedId, node) (fun v => v.1 == ins.insertedId)
-    hb (beq_self_eq_true _) hne
+  refine ⟨List.find?_insertIdx_of_unique original (edge.val + 1) (ins.insertedId, node)
+    (fun v => v.1 == ins.insertedId) hb (beq_self_eq_true _) hne, ?_⟩
+  simp only [bne]
+  rw [List.filter_insertIdx_of_false _ _ (by simp)]
+  exact List.filter_eq_self.mpr fun y hy => by rw [hne y hy, Bool.not_false]
 
 /-- Canonical contraction coordinates after subdividing an arbitrary checked presentation. -/
 theorem starCoordinates_insert (p : PresentationShape) (edge : Fin p.cycle.vertices.length)

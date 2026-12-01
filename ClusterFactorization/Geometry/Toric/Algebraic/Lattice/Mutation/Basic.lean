@@ -96,6 +96,41 @@ theorem MutationResult.generatorImage_toric {p : PresentationShape} {k : Fin p.l
       if i = p.labels[k] then D - E else if p.fan.rays[i] = -v then D + F - E else D := by
   simp only [MutationResult.generatorImage, Equiv.apply_symm_apply]
 
+/-- The toric image differs from the original generator by corrections supported
+on the two axis rays. -/
+theorem MutationResult.generatorImage_toric_additive {p : PresentationShape} {k : Fin p.labels.size}
+    (r : MutationResult p k) (b : Fin p.fan.rays.size) (hb : p.fan.rays[b] = -p.charge k)
+    (i : Fin p.fan.rays.size) :
+    let E := p.exceptional k
+    let F := p.fan.fiber p.labels.size (p.charge k)
+    r.generatorImage (.inl (r.rayIndex.symm i)) =
+      p.fan.toricBoundary p.labels.size i - (if i = p.labels[k] then E else 0) +
+        (if i = b then F - E else 0) := by
+  let a := p.labels[k]
+  let v := p.charge k
+  have ha : p.fan.rays[a] = v := rfl
+  have opposite : p.fan.rays[i] = -v ↔ i = b := hb ▸ p.fan.ray_index_injective.eq_iff
+  have distinct : a ≠ b := by
+    rintro rfl
+    have same := ha.symm.trans hb
+    apply p.charge_ne_zero k
+    apply Prod.ext
+    · have h : v.1 = -v.1 := congrArg Prod.fst same
+      change v.1 = 0
+      omega
+    · have h : v.2 = -v.2 := congrArg Prod.snd same
+      change v.2 = 0
+      omega
+  dsimp only
+  rw [r.generatorImage_toric i]
+  by_cases hi : i = a
+  · rw [ite_eq_left hi, ite_eq_left hi, ite_eq_right (hi.trans_ne distinct), add_zero]
+  · rw [ite_eq_right hi, ite_eq_right hi, sub_zero]
+    by_cases hj : i = b
+    · rw [ite_eq_left (opposite.mpr hj), ite_eq_left hj]
+      abel
+    · rw [ite_eq_right (fun h => hj (opposite.mp h)), ite_eq_right hj, add_zero]
+
 /-- The exceptional image at the position of an original label. -/
 theorem MutationResult.generatorImage_exceptional {p : PresentationShape} {k : Fin p.labels.size}
     (r : MutationResult p k) (i : Fin p.labels.size) :
@@ -142,22 +177,6 @@ private theorem MutationResult.piRing_generatorImage_character {p : Presentation
   let a := p.labels[k]
   let value (i : Fin p.fan.rays.size) := characterValue m (shearRay v p.fan.rays[i])
   obtain ⟨b, hb⟩ := r.exists_opposite
-  have haxis : v ≠ -v := by
-    intro h
-    apply p.charge_ne_zero k
-    apply Prod.ext
-    · have hx := congrArg Prod.fst h
-      change v.1 = -v.1 at hx
-      change v.1 = 0
-      omega
-    · have hy := congrArg Prod.snd h
-      change v.2 = -v.2 at hy
-      change v.2 = 0
-      omega
-  have ha : p.fan.rays[a] = v := rfl
-  have hab : a ≠ b := by
-    intro h
-    exact haxis (ha.symm.trans ((congrArg (fun j : Fin p.fan.rays.size => p.fan.rays[j.val]'j.isLt) h).trans hb))
   have hpos : shearRay v v = v := by
     have hd : rayDet v v = 0 := by simp [rayDet, Matrix.det_fin_two_of]
     simp only [shearRay, hd, posPart_zero, zero_smul, add_zero]
@@ -165,18 +184,6 @@ private theorem MutationResult.piRing_generatorImage_character {p : Presentation
   have hbVal : value b = -characterValue m v := by
     dsimp only [value]
     rw [hb, shearRay_opposite, characterValue_neg]
-  have himage (i : Fin p.fan.rays.size) :
-      r.generatorImage (.inl (r.rayIndex.symm i)) =
-        D i - (if i = a then E else 0) + (if i = b then F - E else 0) := by
-    have hnegative : (p.fan.rays[i] = -v) ↔ i = b :=
-      hb ▸ p.fan.ray_index_injective.eq_iff
-    simp only [MutationResult.generatorImage, Equiv.apply_symm_apply]
-    change (if i = a then D i - E else if p.fan.rays[i] = -v then D i + F - E else D i) = _
-    simp only [hnegative]
-    by_cases hi : i = a
-    · rw [ite_eq_left hi, ite_eq_left hi, ite_eq_right (hi.trans_ne hab), add_zero]
-    · rw [ite_eq_right hi, ite_eq_right hi, sub_zero]
-      split <;> abel
   have hsum : (∑ i : Fin p.fan.rays.size, value i • D i) = characterValue m v • F := by
     simp only [value, characterValue_shear, add_smul, Finset.sum_add_distrib]
     have hz : (∑ i : Fin p.fan.rays.size, characterValue m p.fan.rays[i] • D i) = 0 :=
@@ -193,7 +200,7 @@ private theorem MutationResult.piRing_generatorImage_character {p : Presentation
     characterValue m r.shape.fan.rays[i] • r.generatorImage (.inl i)) = 0
   rw [← r.rayIndex.symm.sum_comp (fun i : Fin r.shape.fan.rays.size =>
     characterValue m r.shape.fan.rays[i] • r.generatorImage (.inl i))]
-  simp only [r.shear_at, himage]
+  simp only [r.shear_at, r.generatorImage_toric_additive b hb]
   change (∑ i : Fin p.fan.rays.size,
     value i • (D i - (if i = a then E else 0) + (if i = b then F - E else 0))) = 0
   simp only [smul_add, smul_sub, Finset.sum_add_distrib, Finset.sum_sub_distrib,

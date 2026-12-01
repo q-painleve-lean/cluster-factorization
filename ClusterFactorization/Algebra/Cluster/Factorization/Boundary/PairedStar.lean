@@ -76,12 +76,8 @@ private theorem rootCoordinates_at_intact {p : PresentationShape} {base : Fan} (
   have transported := rest.pullback_toEndpoint hp r (base.starCoordinatesEquiv root r (x r, coeff))
   refine transported.trans ((congrArg (fun z => hp ▸ z) (pullback r)).trans ?_)
   rw [p.starSplitting_family edge (fun n => source.pullback n (x n))]
-  have castStar (i j : Fin p.fan.rays.size) (h : i = j) (r : ℕ) (v : p.fan.Coordinates r) :
-      (congrArg p.fan.starSubdivide h ▸ p.fan.starCoordinatesEquiv i r (v, coeff) :
-        (p.fan.starSubdivide j).Coordinates r) = p.fan.starCoordinatesEquiv j r (v, coeff) := by
-    subst j
-    rfl
-  exact castStar position _ (p.rayOfVertex.apply_symm_apply position).symm _ _
+  exact p.fan.starCoordinatesEquiv_cast_edge (p.rayOfVertex.apply_symm_apply position).symm r
+    (source.pullback r (x r), coeff)
 
 /-- Continue a checked word with the star at the specified edge of its terminal presentation. -/
 def ReplayedSide.appendStar {start : ValidatedPresentation} {finish : PresentationShape}
@@ -579,40 +575,16 @@ theorem prepareRoot_retainedCorners (marking : input.HasIdentityMarking) {source
     let f := finCongr (congrArg List.length (rest.toEndpoint actual).property.symm)
     refine ⟨e.trans f, ?_, ?_, ?_⟩
     · intro i j
-      have transport {b c d : Fan} (path : Fan.StarPath b c) (eq : c = d)
-          (i j : Fin path.edges.length) :
-          let f := finCongr (congrArg List.length (path.toEndpoint eq).property.symm)
-          (path.toEndpoint eq).val.cornerIncidence (f i) (f j) = path.cornerIncidence i j := by
-        subst d
-        rfl
-      exact (transport rest actual (e i) (e j)).trans (cornerInc i j)
+      exact (rest.cornerIncidence_toEndpoint actual (e i) (e j)).trans (cornerInc i j)
     · intro u j
-      have transport {b c d : Fan} (path : Fan.StarPath b c) (eq : c = d)
-          (v : Fin b.rays.size) (j : Fin path.edges.length) :
-          let f := finCongr (congrArg List.length (path.toEndpoint eq).property.symm)
-          (path.toEndpoint eq).val.rayIncidence v (f j) = path.rayIncidence v j := by
-        subst d
-        rfl
-      exact (transport rest actual _ (e j)).trans (rayInc u j)
+      exact (rest.rayIncidence_toEndpoint actual _ (e j)).trans (rayInc u j)
     · intro i y
       have hx : (rest.toEndpoint hp).val.cornerExceptional pp.labels.size
           (finCongr (congrArg List.length (rest.toEndpoint hp).property.symm) (e i)) =
           p.starInclusion edge (source.cornerExceptional p.labels.size i) := by
-        have transport {b c d : Fan} (path : Fan.StarPath b c) (eq : c = d) (r : ℕ)
-            (j : Fin path.edges.length) :
-            (path.toEndpoint eq).val.cornerExceptional r
-              (finCongr (congrArg List.length (path.toEndpoint eq).property.symm) j) =
-              (eq ▸ path.cornerExceptional r j : d.Coordinates r) := by
-          subst d
-          rfl
-        rw [transport, classes, p.starInclusion_apply,
+        rw [rest.cornerExceptional_toEndpoint, classes, p.starInclusion_apply,
           p.starSplitting_family edge (fun r => source.cornerExceptional r i), ← Fan.starPullback_apply]
-        have castStar (u v : Fin p.fan.rays.size) (h : u = v) (r : ℕ) (x : p.fan.Coordinates r) :
-            (congrArg p.fan.starSubdivide h ▸ p.fan.starPullback u r x : (p.fan.starSubdivide v).Coordinates r) =
-            p.fan.starPullback v r x := by
-          subst v
-          rfl
-        exact castStar pos (p.rayOfVertex edge) ray_eq _ _
+        exact p.fan.starPullback_cast_edge ray_eq pp.labels.size (source.cornerExceptional pp.labels.size i)
       change (w.source.action.val.target.shape.fan.gram
           w.source.action.val.target.shape.labels.size).toBilin'
         (w.pullback marking (((target.append star).toEndpoint

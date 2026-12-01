@@ -73,17 +73,7 @@ private theorem fiber_numerical_properties (v : ℤ × ℤ)
       rw [symm.eq]
       exact p.fan.exceptional_pairing_fiber p.labels.size v i
     simp only [exceptional, Finset.sum_const_zero, sub_zero]
-  refine ⟨?_, ?_, ?_⟩
-  · change B F F = 0
-    conv_lhs => arg 1; rw [show F = _ from p.fan.fiber_eq_sum p.labels.size v]
-    simp only [map_sum, LinearMap.sum_apply, map_smul, LinearMap.smul_apply, toric]
-    apply Finset.sum_eq_zero
-    intro u _
-    by_cases left : u = pos
-    · rw [left, hp, rayDet_self, posPart_zero, zero_smul]
-    by_cases right : u = neg
-    · rw [right, hn, ← neg_one_zsmul v, rayDet_smul_left, rayDet_self, mul_zero, posPart_zero, zero_smul]
-    · rw [ite_eq_right left, ite_eq_right right, zero_add, smul_zero]
+  refine ⟨p.fan.fiber_square_of_opposite_rays p.labels.size v pos neg hp hn, ?_, ?_⟩
   · change B F p.canonicalClass = -2
     rw [PresentationShape.canonicalClass, map_neg, map_sum]
     simp only [boundary, toric, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true]

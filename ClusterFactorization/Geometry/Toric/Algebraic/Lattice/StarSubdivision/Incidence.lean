@@ -413,6 +413,31 @@ theorem pullback_label {f g : Fan} (path : StarPath f g) (r : ℕ) (i : Fin r) :
     g.Coordinates r :=
   path.coordinates r (0, fun j => if j = i then 1 else 0)
 
+/-- Changing the endpoint by equality preserves the corner intersection entries. -/
+theorem cornerIncidence_toEndpoint {f g g' : Fan} (path : StarPath f g) (h : g = g')
+    (i j : Fin path.edges.length) :
+    let index := finCongr (congrArg List.length (path.toEndpoint h).property.symm)
+    (path.toEndpoint h).val.cornerIncidence (index i) (index j) = path.cornerIncidence i j := by
+  cases h
+  rfl
+
+/-- Changing the endpoint by equality preserves the ray-to-corner intersection entries. -/
+theorem rayIncidence_toEndpoint {f g g' : Fan} (path : StarPath f g) (h : g = g')
+    (i : Fin f.rays.size) (j : Fin path.edges.length) :
+    let index := finCongr (congrArg List.length (path.toEndpoint h).property.symm)
+    (path.toEndpoint h).val.rayIncidence i (index j) = path.rayIncidence i j := by
+  cases h
+  rfl
+
+/-- Changing the endpoint by equality transports the total-transform corner class. -/
+theorem cornerExceptional_toEndpoint {f g g' : Fan} (path : StarPath f g) (h : g = g')
+    (r : ℕ) (j : Fin path.edges.length) :
+    (path.toEndpoint h).val.cornerExceptional r
+      (finCongr (congrArg List.length (path.toEndpoint h).property.symm) j) =
+      (h ▸ path.cornerExceptional r j : g'.Coordinates r) := by
+  cases h
+  rfl
+
 /-- Pairing with a total-transform corner reads its negative coordinate. -/
 theorem pairing_cornerExceptional {f g : Fan} (path : StarPath f g) (r : ℕ)
     (x : g.Coordinates r) (i : Fin path.edges.length) :

@@ -72,7 +72,8 @@ theorem chargeMatrix_ker_eq {I : Type*} [Fintype I] [DecidableEq I] (charges : I
     let v := charges j
     have hu : rayDet w u = 0 := (chargeMatrix_mulVec_apply charges x i).symm.trans (congrFun hx i)
     have hv : rayDet w v = 0 := (chargeMatrix_mulVec_apply charges x j).symm.trans (congrFun hx j)
-    change w = 0
+    -- Each coordinate of the image vector is annihilated by the nonzero determinant.
+    show w = 0
     apply Prod.ext
     · have zero : rayDet u v * w.1 = 0 := by
         simp only [rayDet, Matrix.det_fin_two_of] at hu hv ⊢

@@ -11,13 +11,13 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coo
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Basic
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
 import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Signature
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Data.List.OfFn
 import Mathlib.RingTheory.PrincipalIdealDomain
 import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 
 /-! # Exceptional classes orthogonal to the total boundary -/
 
@@ -148,17 +148,14 @@ private theorem nodeClass_lt_totalBoundary (c : RankTenBoundaryCoordinates)
 translation along the total boundary in the contracted node basis. -/
 theorem corner_of_zero_weight (c : RankTenBoundaryCoordinates)
     {f : Fan} (path : Fan.StarPath f c.shape.fan) (i : Fin path.edges.length)
-    (sq : (c.shape.fan.gram c.shape.labels.size).toBilin'
-      (path.cornerExceptional c.shape.labels.size i) (path.cornerExceptional c.shape.labels.size i) = -1)
-    (canonical : (c.shape.fan.gram c.shape.labels.size).toBilin' c.shape.canonicalClass
-      (path.cornerExceptional c.shape.labels.size i) = -1)
     (zero : (c.shape.fan.gram c.shape.labels.size).toBilin' c.shape.weightedBoundary
       (path.cornerExceptional c.shape.labels.size i) = 0) :
     ∃ (entry : ℕ × c.shape.LatticeCoordinates) (_ : entry ∈ c.contracted.exceptional) (t : ℕ),
       path.cornerExceptional c.shape.labels.size i = entry.2 + (t : ℤ) • c.shape.weightedBoundary := by
   let p := c.shape
   let e := path.cornerExceptional p.labels.size i
-  obtain ⟨entry, hm, t, he⟩ := exceptional_of_zero_weight c e sq canonical zero
+  obtain ⟨entry, hm, t, he⟩ := exceptional_of_zero_weight c e
+    (path.cornerExceptional_square p.labels.size i) (p.canonicalClass_pair_corner path i) zero
   obtain ⟨L, htoric, hlabel⟩ := p.fan.exists_positive_toric_functional p.labels.size
   have hD (u : Fin p.fan.rays.size) : 0 < L (p.boundaryClass u) := by
     simpa only [PresentationShape.boundaryClass, PresentationShape.exceptional, map_sub, map_sum,

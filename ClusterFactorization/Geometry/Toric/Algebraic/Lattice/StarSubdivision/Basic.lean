@@ -223,6 +223,14 @@ def starCoordinatesEquiv (f : Fan) (j : Fin f.rays.size) (r : ℕ) :
       simp only [x, e.symm_apply_apply]
       exact Prod.ext (f.reduce_expand r y.1) rfl)
 
+/-- Reindexing the edge of a star subdivision transports its coordinate equivalence. -/
+theorem starCoordinatesEquiv_cast_edge (f : Fan) {i j : Fin f.rays.size} (h : i = j)
+    (r : ℕ) (x : f.Coordinates r × ℤ) :
+    (congrArg f.starSubdivide h ▸ f.starCoordinatesEquiv i r x :
+      (f.starSubdivide j).Coordinates r) = f.starCoordinatesEquiv j r x := by
+  cases h
+  rfl
+
 /-- Reducing the old coefficients commutes with the new coordinate equivalence. -/
 theorem starCoordinatesEquiv_reduce (f : Fan) (j : Fin f.rays.size) (r : ℕ)
     (x : f.Generators r × ℤ) :
@@ -249,6 +257,13 @@ def starPullback (f : Fan) (j : Fin f.rays.size) (r : ℕ) :
 theorem starPullback_apply (f : Fan) (j : Fin f.rays.size) (r : ℕ) (x : f.Coordinates r) :
     f.starPullback j r x = f.starCoordinatesEquiv j r (x, 0) := by
   rfl
+
+/-- Reindexing the edge of a star subdivision transports its lattice pullback. -/
+theorem starPullback_cast_edge (f : Fan) {i j : Fin f.rays.size} (h : i = j)
+    (r : ℕ) (x : f.Coordinates r) :
+    (congrArg f.starSubdivide h ▸ f.starPullback i r x :
+      (f.starSubdivide j).Coordinates r) = f.starPullback j r x := by
+  simpa only [starPullback_apply] using f.starCoordinatesEquiv_cast_edge h r (x, 0)
 
 /-- The pullback is injective even before equipping the coordinates with the intersection form. -/
 theorem starPullback_injective (f : Fan) (j : Fin f.rays.size) (r : ℕ) :

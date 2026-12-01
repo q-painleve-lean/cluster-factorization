@@ -235,6 +235,21 @@ theorem toricBoundary_pairing_fiber_eq (f : Fan) (r : ℕ) (v : ℤ × ℤ)
   · rw [posPart_eq_self.mpr (show 0 ≤ a by omega), posPart_eq_self.mpr (show 0 ≤ b by omega),
       posPart_eq_self.mpr positive.le, relation, sub_self]
 
+/-- The fiber has square zero when the fan contains both rays along its axis. -/
+theorem fiber_square_of_opposite_rays (f : Fan) (r : ℕ) (v : ℤ × ℤ)
+    (pos neg : Fin f.rays.size) (hp : f.rays[pos] = v) (hn : f.rays[neg] = -v) :
+    (f.gram r).toBilin' (f.fiber r v) (f.fiber r v) = 0 := by
+  conv_lhs => arg 1; rw [f.fiber_eq_sum r v]
+  simp only [map_sum, LinearMap.sum_apply, map_smul, LinearMap.smul_apply,
+    f.toricBoundary_pairing_fiber_eq r v pos neg hp hn]
+  apply Finset.sum_eq_zero
+  intro i _
+  by_cases left : i = pos
+  · rw [left, hp, rayDet_self, posPart_zero, zero_smul]
+  by_cases right : i = neg
+  · rw [right, hn, ← neg_one_zsmul v, rayDet_smul_left, rayDet_self, mul_zero, posPart_zero, zero_smul]
+  · rw [ite_eq_right left, ite_eq_right right, zero_add, smul_zero]
+
 /-- The fiber of a marked ray is transported by the oriented frame change. -/
 theorem FrameChange.coordinates_fiber {f g : Fan} (frame : FrameChange f g) (r : ℕ)
     (i : Fin f.rays.size) :

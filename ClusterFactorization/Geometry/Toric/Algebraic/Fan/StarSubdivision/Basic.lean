@@ -10,7 +10,6 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Winding
 public import Mathlib.Data.Fin.Tuple.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.SplitIfs
 import TauCeti.Data.Fin.Basic
 
 /-!

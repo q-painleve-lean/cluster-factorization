@@ -9,7 +9,7 @@ module
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
-import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.Order.Ring.Int
 import Mathlib.Tactic.Ring
 
 /-! # Numerical exceptional classes satisfy the interpolation count -/

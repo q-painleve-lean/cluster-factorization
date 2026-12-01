@@ -9,7 +9,6 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Intersection
 
-import Mathlib.Tactic.Ring
 
 /-! # Wall and fiber coefficients under a fan mutation -/
 

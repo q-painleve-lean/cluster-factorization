@@ -37,28 +37,26 @@ private theorem chargeMatrix_mutateCharges_finite {I : Type*} [DecidableEq I] [F
     ring
   have update : C charges * F = C (mutateCharges charges k) := by
     ext i j
-    change (C charges * TauCeti.matrixMutationRight row B k 1) i j = _
+    dsimp only [F]
     rw [TauCeti.mul_matrixMutationRight_apply]
-    simp only [B, chargeMatrix_apply]
-    change (if j = k then -(C charges i j) else
-      C charges i j + C charges i k * (1 * rayDet (charges j) (charges k))⁺) = _
+    simp only [row, Function.Embedding.refl_apply, B, chargeMatrix_apply]
     fin_cases i <;> by_cases h : j = k <;>
       simp [h, C, mutateCharges_apply, shearRay, mul_comm]
   have dual : F.transpose = E := by
     ext i j
-    change TauCeti.matrixMutationRight row B k 1 j i = TauCeti.matrixMutationLeft row B k 1 i j
-    simp only [TauCeti.matrixMutationRight_apply, TauCeti.matrixMutationLeft_apply, row,
+    simp only [Matrix.transpose_apply, F, E, TauCeti.matrixMutationRight_apply,
+      TauCeti.matrixMutationLeft_apply, row,
       Function.Embedding.refl_apply, one_mul, neg_one_mul, B, chargeMatrix_apply]
     by_cases h : j = k
     · subst j
       rw [rayDet_flip (charges k) (charges i), neg_neg]
       simp
     · simp [h, Matrix.one_apply, eq_comm]
-  change chargeMatrix (mutateCharges charges k) = TauCeti.matrixMutation row B k
   have diagonal : B k k = 0 := by
     simpa only [B, exchange, chargeExchangeMatrix_matrix, Function.Embedding.refl_apply] using exchange.matrix_row_self k
   rw [TauCeti.matrixMutation_eq_mul row B k 1 diagonal (Or.inl rfl)]
-  change chargeMatrix (mutateCharges charges k) = E * chargeMatrix charges * F
+  -- Name the mutation factors and expose the central charge matrix for the form formula.
+  change _ = E * chargeMatrix charges * F
   rw [form (mutateCharges charges k), ← update, Matrix.transpose_mul, dual, form charges]
   simp only [Matrix.mul_assoc]
 

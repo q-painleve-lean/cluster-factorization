@@ -10,6 +10,8 @@ import Mathlib.LinearAlgebra.Matrix.BilinearForm
 import Mathlib.Logic.Equiv.Fin.Rotate
 import Mathlib.Data.List.Rotate
 import ClusterFactorization.Control.Except
+import ClusterFactorization.Data.List.InsertIdx
+import ClusterFactorization.Data.List.Rotate
 
 /-!
 # Challenge: surjectivity of the signed boundary evaluation
@@ -819,17 +821,6 @@ private theorem namedVertices_insert (cycle : Cycle m) (lower : m ≤ cycle.vert
       (cycle.subdivide_get_lift lower edge i)
   rw [old, inserted_vertex_id]
 
-private theorem filter_insertIdx_of_false {A : Type*} (test : A → Bool) (x : A)
-    (no : test x = false) (values : List A) (i : ℕ) :
-    (values.insertIdx i x).filter test = values.filter test := by
-  induction i generalizing values with
-  | zero => simp [no]
-  | succ i ih =>
-    cases values with
-    | nil => simp
-    | cons y values =>
-      rw [List.insertIdx_succ_cons, List.filter_cons, ih, List.filter_cons]
-
 private theorem namedVertices_insert_filter (cycle : Cycle m) (lower : m ≤ cycle.vertices.length)
     (edge : Fin cycle.vertices.length) (name : Fin (cycle.subdivide lower edge).vertices.length ↪ Ray)
     (keep : ℕ × Ray → Bool)
@@ -837,7 +828,7 @@ private theorem namedVertices_insert_filter (cycle : Cycle m) (lower : m ≤ cyc
     (survives : ∀ i, keep ((cycle.vertices.get i).id, name (cycle.subdivideLift lower edge i)) = true) :
     (namedVertices (cycle.subdivide lower edge) name).filter keep =
       namedVertices cycle (nameBeforeInsert cycle lower edge name) := by
-  rw [namedVertices_insert, filter_insertIdx_of_false _ _ inserted]
+  rw [namedVertices_insert, List.filter_insertIdx_of_false _ _ inserted]
   apply List.filter_eq_self.mpr
   intro v mem
   obtain ⟨i, _, rfl⟩ := List.mem_map.mp mem
@@ -1105,22 +1096,6 @@ private theorem Presentation.initialClasses (p : Presentation) (valid : p.Valid)
   intro i _
   exact Prod.ext rfl (p.auxiliary_strict valid _)
 
-private theorem orthogonalFold_eq_sum {M : Type*} [AddCommGroup M] [Module ℤ M]
-    (B : LinearMap.BilinForm ℤ M) (list : List M)
-    (orthogonal : list.Pairwise fun x y => B x y = 0) (x : M) :
-    list.foldl (fun x c => x + B x c • c) x = x + (list.map (fun c => B x c • c)).sum := by
-  induction list generalizing x with
-  | nil => simp
-  | cons c tail ih =>
-    obtain ⟨head, pairs⟩ := List.pairwise_cons.mp orthogonal
-    rw [List.foldl_cons, ih pairs, List.map_cons, List.sum_cons, add_assoc]
-    simp only [add_right_inj]
-    congr 1
-    apply List.map_congr_left
-    intro q hq
-    simp only [map_add, LinearMap.add_apply, map_zsmul, LinearMap.smul_apply,
-      head q hq, smul_zero, add_zero]
-
 private theorem Presentation.coordinateWitness (p : Presentation) (valid : p.Valid) :
     let s := p.shape valid
     ∃ (d : ℕ) (C : Coordinates s d), coordinates s = .ok ⟨d, C⟩ ∧
@@ -1148,7 +1123,7 @@ private theorem Presentation.coordinateWitness (p : Presentation) (valid : p.Val
   have fold := execution.projected A B (p.auxiliary_pairing valid) x
   change A (p.contraction.1 x) =
     (centers.map A).foldl (fun x c => x + B x c • c) (A x) at fold
-  rw [← images, orthogonalFold_eq_sum B _ pairs] at fold
+  rw [← images, Lattice.foldl_add_pairing_smul B _ pairs] at fold
   rw [fold, C.decomposition, exceptions, List.map_reverse, List.sum_reverse, List.map_map]
   rfl
 
@@ -1222,29 +1197,6 @@ private theorem Presentation.fromLattice_injective (p : Presentation) (valid : p
   (show Function.LeftInverse (p.toLattice valid) (p.fromLattice valid) from
     p.toLattice_fromLattice valid).injective
 
-/-- Moving a retained vertex to the front commutes with erasing the other vertices. -/
-private theorem filter_rotate_anchor {A : Type*} [BEq A] [LawfulBEq A]
-    (l : List A) (a : A) (keep : A → Bool) (mem : a ∈ l) (kept : keep a = true) :
-    (l.rotate (l.idxOf a)).filter keep = (l.filter keep).rotate ((l.filter keep).idxOf a) := by
-  let k := l.idxOf a
-  let lead := l.take k
-  let suffix := l.drop (k + 1)
-  have bound : k < l.length := List.idxOf_lt_length_iff.mpr mem
-  have dropped : l.drop k = a :: suffix := by
-    rw [List.drop_eq_getElem_cons bound, List.getElem_idxOf bound]
-  have no : a ∉ lead := fun h => (Nat.lt_irrefl k) ((List.mem_take_iff_idxOf_lt mem).mp h)
-  have rotated : l.rotate k = (a :: suffix) ++ lead := by
-    rw [List.rotate_eq_drop_append_take bound.le, dropped]
-  have filtered : l.filter keep = lead.filter keep ++ a :: suffix.filter keep := by
-    have split : lead ++ l.drop k = l := List.take_append_drop k l
-    rw [← split, List.filter_append, dropped, List.filter_cons, kept]
-    rfl
-  have index : (l.filter keep).idxOf a = (lead.filter keep).length := by
-    have absent : a ∉ lead.filter keep := fun h => no (List.mem_filter.mp h).1
-    rw [filtered, List.idxOf_append_of_notMem absent, List.idxOf_cons_self, add_zero]
-  rw [rotated, List.filter_append, List.filter_cons, kept, index, filtered, List.rotate_append_length_eq]
-  rfl
-
 private theorem Presentation.names_eq_anchoredRays (p : Presentation) (valid : p.Valid) :
     (namedVertices (p.shape valid).cycle (p.vertexRay valid)).map Prod.snd = p.anchoredRays := by
   let cycle := (p.shape valid).cycle
@@ -1274,7 +1226,7 @@ private theorem Presentation.retainedNames (p : Presentation) (valid : p.Valid) 
     rw [← eq, List.filter_map]
     congr 2
   rw [filtered]
-  exact filter_rotate_anchor p.rays p.origin keep (p.origin_mem valid).1
+  exact List.filter_rotate_idxOf p.rays p.origin keep (p.origin_mem valid).1
     (by simpa [keep] using (p.origin_mem valid).2)
 
 private theorem Presentation.retainedCoordinates (p : Presentation) (valid : p.Valid) :
@@ -1943,7 +1895,7 @@ private theorem encodeShape_projection (v : ValidatedPresentation) :
   rw [← encodeShape_contractionsFromHistory s] at point
   change A (p.contraction.1 x) =
     (removed.map Prod.snd).foldl (fun x c => x + B x c • c) (A x) at point
-  rw [orthogonalFold_eq_sum B _ pairs] at point
+  rw [Lattice.foldl_add_pairing_smul B _ pairs] at point
   rw [point, v.contracted.decomposition, exceptions, List.map_reverse, List.sum_reverse, List.map_map]
   rfl
 
@@ -2829,17 +2781,6 @@ private theorem starTransition (S : ValidatedPresentation) (edge : Fin S.shape.c
     rw [show finCongr (p.starSubdivide_labelCount edge).symm k = i from index.symm_apply_apply i] at old
     exact (encodedAux_label p k).trans old.symm
 
-private theorem list_insertIdx_split {A : Type*} (l : List A) (a : A) (n : ℕ) (bound : n ≤ l.length) :
-    l.insertIdx n a = l.take n ++ a :: l.drop n := by
-  induction n generalizing l with
-  | zero => rfl
-  | succ n ih =>
-    cases l with
-    | nil => simp at bound
-    | cons h t =>
-      simp only [List.length_cons, Nat.succ_le_succ_iff] at bound
-      simp only [List.insertIdx_succ_cons, List.take_succ_cons, List.drop_succ_cons, ih t bound, List.cons_append]
-
 private theorem starStep_replay (S : ValidatedPresentation) (edge : Fin S.shape.cycle.vertices.length) :
     let p := S.shape
     let j := p.rayOfVertex edge
@@ -2878,7 +2819,7 @@ private theorem starStep_replay (S : ValidatedPresentation) (edge : Fin S.shape.
         contractions := new :: P.contractions } := by
     have shape := encodeStar p edge
     dsimp only at shape
-    rw [list_insertIdx_split _ _ _ (by exact Nat.succ_le_of_lt j.isLt)] at shape
+    rw [List.insertIdx_eq_take_cons_drop _ _ _ (by exact Nat.succ_le_of_lt j.isLt)] at shape
     exact shape
   apply replay_before_single
   change step P (.star u w) = some (encodedStep ⟨result.input, result.source_eq⟩)
@@ -3213,7 +3154,7 @@ private theorem retainedNamed_ids {n : ℕ} {c : Cycle n} (h : History n c)
       rw [List.getElem_map, List.getElem_finRange, List.getElem_range]
       rfl
   | @insert c previous lower edge ih =>
-    rw [namedVertices_insert c lower edge name, filter_insertIdx_of_false _ _ (by simp [Nat.not_lt.mpr lower])]
+    rw [namedVertices_insert c lower edge name, List.filter_insertIdx_of_false _ _ (by simp [Nat.not_lt.mpr lower])]
     exact ih (nameBeforeInsert c lower edge name)
 
 private theorem encodedBoundary_get (S : ValidatedPresentation) (j : Fin S.shape.n) :
@@ -3259,7 +3200,7 @@ private theorem encodedBoundary_get (S : ValidatedPresentation) (j : Fin S.shape
       · rw [decide_eq_true h, decide_eq_false (Nat.not_lt_of_ge h)]; rfl
       · rw [decide_eq_false h, decide_eq_true (Nat.lt_of_not_ge h)]; rfl
     rw [filtered]
-    exact filter_rotate_anchor P.rays P.origin keep (P.origin_mem (encodeShape_valid S)).1
+    exact List.filter_rotate_idxOf P.rays P.origin keep (P.origin_mem (encodeShape_valid S)).1
       (by simpa [keep] using (P.origin_mem (encodeShape_valid S)).2)
   have ids : nodes.map Prod.fst = List.range p.n := retainedNamed_ids p.history name
   have length : nodes.length = p.n := by simpa only [List.length_map, List.length_range] using congrArg List.length ids

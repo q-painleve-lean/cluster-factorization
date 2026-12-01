@@ -15,10 +15,6 @@ public section
 
 namespace ClusterFactorization.Descent
 
-private def restrictCoefficients {I K : Type*} [Field K] (allowed : Finset I) :
-    (I → K) →ₗ[K] (allowed → K) :=
-  LinearMap.pi fun i => LinearMap.proj i.val
-
 /-- The label jet maps in the chart given by a ray and its preceding ray. -/
 @[expose] noncomputable def labelJets {K : Type*} [Field K] (p : PresentationShape)
     (a : Fin p.fan.rays.size → ℤ) (d : ℕ) (point : Fin p.labels.size → K)
@@ -42,7 +38,7 @@ theorem exists_interpolation_coefficients {K : Type*} [Field K] (p : Presentatio
   classical
   let support := admittedMonomials p.fan a d
   obtain ⟨c, hc, excluded, jets⟩ := exists_interpolation_solution (Finset.univ \ support) orders
-    (fun j => (labelJets p a d point orders j).comp (restrictCoefficients support)) budget
+    (fun j => (labelJets p a d point orders j).comp (LinearMap.funLeft K K (Subtype.val : support → MonomialIndex d))) budget
   let supported : support → K := fun i => c i.val
   refine ⟨supported, ?_, jets⟩
   by_contra! h

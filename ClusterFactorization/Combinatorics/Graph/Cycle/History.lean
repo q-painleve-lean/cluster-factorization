@@ -13,6 +13,7 @@ import Mathlib.Data.List.InsertIdx
 import Mathlib.Data.List.Nodup
 import Mathlib.Data.List.Perm.Basic
 import Mathlib.Data.List.Rotate
+import ClusterFactorization.Data.List.FinRange
 
 /-!
 # Directed boundary subdivisions
@@ -223,30 +224,6 @@ theorem subdivide_inserted_id {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.len
     (c.subdivide hn edge).vertices[c.subdivideInserted hn edge].id = c.vertices.length := by
   rw [c.subdivide_get_inserted, c.insertedVertex_eq]
 
-private theorem finRange_insert_succAbove {n : ℕ} (k : Fin (n + 1)) :
-    List.finRange (n + 1) = ((List.finRange n).map k.succAbove).insertIdx k.val k := by
-  apply List.ext_getElem
-  · rw [List.length_insertIdx_of_le_length (by simpa using Nat.le_of_lt_succ k.isLt), List.length_map,
-      List.length_finRange, List.length_finRange]
-  · intro i hi hnew
-    have hi' : i < n + 1 := by simpa using hi
-    rcases lt_trichotomy i k.val with h | rfl | h
-    · rw [List.getElem_insertIdx_of_lt h, List.getElem_map, List.getElem_finRange, List.getElem_finRange]
-      have h' (j : Fin n) (hval : j.val = i) : j.castSucc < k := by
-        apply Fin.lt_def.mpr
-        change j.val < k.val
-        rw [hval]
-        exact h
-      rw [Fin.succAbove_of_castSucc_lt _ _ (h' _ rfl)]
-      exact Fin.ext rfl
-    · rw [List.getElem_insertIdx_self, List.getElem_finRange]
-      exact Fin.ext rfl
-    · rw [List.getElem_insertIdx_of_gt h, List.getElem_map, List.getElem_finRange, List.getElem_finRange]
-      rw [Fin.succAbove_of_le_castSucc _ _ (Fin.le_def.mpr (by change k.val ≤ i - 1; omega))]
-      apply Fin.ext
-      change i = i - 1 + 1
-      omega
-
 /-- Map a function over the refined vertex positions in cyclic order. -/
 theorem map_subdivide {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) {A : Type*}
@@ -255,10 +232,7 @@ theorem map_subdivide {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
       ((List.finRange c.vertices.length).map (fun i => f (c.subdivideLift hn edge i))).insertIdx
         (edge.val + 1) (f (c.subdivideInserted hn edge)) := by
   let h := (c.length_subdivide hn edge).symm
-  have he {a b : ℕ} (h : a = b) : (List.finRange a).map (finCongr h) = List.finRange b := by
-    cases h
-    exact List.map_id _
-  rw [← he h, finRange_insert_succAbove edge.succ]
+  rw [← List.map_finRange_finCongr h, List.finRange_insert_succAbove edge.succ]
   simp only [List.map_insertIdx, List.map_map]
   rfl
 
