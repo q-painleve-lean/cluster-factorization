@@ -21,6 +21,14 @@ namespace ClusterFactorization.Descent
     (Fin path.edges.length ⊕ Fin p.labels.size) → p.LatticeCoordinates :=
   Sum.elim (path.cornerExceptional p.labels.size) p.exceptional
 
+private theorem planeCenterClass_inl (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+    (i : Fin path.edges.length) :
+    planeCenterClass p path (.inl i) = path.cornerExceptional p.labels.size i := by rfl
+
+private theorem planeCenterClass_inr (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+    (i : Fin p.labels.size) :
+    planeCenterClass p path (.inr i) = p.exceptional i := by rfl
+
 private theorem planeCenterClass_coordinates (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (c : Fin path.edges.length ⊕ Fin p.labels.size) :
     planeCenterClass p path c = planePathClass p path 0
@@ -156,24 +164,23 @@ theorem planeCenterClass_boundary_nonnegative_iff (p : PresentationShape) (path 
     let B := (p.fan.gram p.labels.size).toBilin' (planeCenterClass p path (.inl i))
     have corners (j : Fin path.edges.length) :
         B (path.cornerExceptional p.labels.size j) = if j = i then -1 else 0 := by
-      change ((p.fan.gram p.labels.size).toBilin' (planeCenterClass p path (.inl i)))
-        (planeCenterClass p path (.inl j)) = _
-      simp only [planeCenterClass_pairing, Sum.inl.injEq, eq_comm]
+      simpa only [B, planeCenterClass_inl, Sum.inl.injEq, eq_comm] using
+        planeCenterClass_pairing p path (.inl i) (.inl j)
     have labels (j : Fin p.labels.size) : B (p.exceptional j) = 0 := by
-      change ((p.fan.gram p.labels.size).toBilin' (planeCenterClass p path (.inl i)))
-        (planeCenterClass p path (.inr j)) = _
-      rw [planeCenterClass_pairing, ite_eq_right (Sum.inl_ne_inr : (Sum.inl i : Fin path.edges.length ⊕ Fin p.labels.size) ≠ Sum.inr j)]
-    have intersection := p.pairing_boundary_at_corner path (planeCenterClass p path (.inl i)) i
-    change B (p.boundaryClass (path.cornerPosition i)) = B (path.cornerExceptional p.labels.size i) -
-      (∑ j, B (path.cornerExceptional p.labels.size j) * path.cornerIncidence i j) -
-        ∑ j with p.labels[j] = path.cornerPosition i, B (p.exceptional j) at intersection
+      simpa only [B, planeCenterClass_inr, reduceCtorEq, ite_false] using
+        planeCenterClass_pairing p path (.inl i) (.inr j)
+    -- Pair the strict boundary class against the selected total-transform corner.
+    have intersection : B (p.boundaryClass (path.cornerPosition i)) = B (path.cornerExceptional p.labels.size i) -
+        (∑ j, B (path.cornerExceptional p.labels.size j) * path.cornerIncidence i j) -
+          ∑ j with p.labels[j] = path.cornerPosition i, B (p.exceptional j) :=
+      p.pairing_boundary_at_corner path (planeCenterClass p path (.inl i)) i
     rw [corners, ite_eq_left rfl] at intersection
     simp only [corners, labels, ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true,
       path.cornerIncidence_eq_zero i i le_rfl, mul_zero, Finset.sum_const_zero, sub_zero] at intersection
     exact (by decide : ¬ (0 : ℤ) ≤ -1) (intersection ▸ nonnegative (path.cornerPosition i))
   | inr i =>
     refine ⟨fun _ => ⟨i, rfl⟩, fun _ u => ?_⟩
-    change 0 ≤ (p.fan.gram p.labels.size).toBilin' (p.exceptional i) (p.boundaryClass u)
+    rw [planeCenterClass_inr]
     have symmetric := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
     rw [symmetric.eq, p.boundaryClass_pairing_exceptional]
     split <;> decide
@@ -265,12 +272,12 @@ private def TerminalFrame.ofCenters {p q : PresentationShape}
     rw [Pi.basisFun_apply, Fan.reindexCoordinates_single]
     cases i with
     | inl j =>
-      change L (Pi.single (.inl j) 1) = p.fan.reduce p.labels.size (Pi.single (.inl (rays j.val)) 1)
+      simp only [LinearEquiv.coe_coe, Fan.basisIndex_inl, Equiv.sumCongr_apply, Sum.map_inl]
       rw [← q.fan.toricBoundary_remaining, ← p.fan.toricBoundary_eq_reduce]
       exact toric j.val
     | inr j =>
-      change L (Pi.single (.inr j) 1) = p.fan.reduce p.labels.size (Pi.single (.inr (labels j)) 1)
-      rw [Fan.reduce_exceptional_unit]
+      simp only [LinearEquiv.coe_coe, Fan.basisIndex_inr, Equiv.sumCongr_apply, Sum.map_inr,
+        Fan.reduce_exceptional_unit]
       exact exceptional j
 
 /-- Recover the decorated frame directly from the synchronized arbitrary-rank plane state. -/

@@ -578,6 +578,9 @@ private def contractHistory {p : PresentationShape} :
       let contracted ← state.contract insertion
       contractHistory remaining d contracted.tabulateMaps
 
+private theorem Coordinates.tabulateMaps_boundary {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.tabulateMaps.boundary = s.boundary := by rfl
+
 private theorem contractHistory_rank_and_ids {p : PresentationShape} (records : List Insertion)
     {d e : ℕ} {s : Coordinates p d} {t : Coordinates p e}
     (checked : contractHistory records d s = .ok ⟨e, t⟩) :
@@ -690,9 +693,8 @@ private theorem contractHistory_class_pairing {p : PresentationShape} (records :
           have earlierId := earlier r mem
           obtain ⟨v, vm, vi⟩ := retained r (List.mem_cons_of_mem _ mem) i bound
           have different : v.1 ≠ first.insertedId := by omega
-          change ∃ w ∈ (Coordinates.contractAt c).boundary, w.1 = p.cycle.vertices[i].id
-          change ∃ w : ℕ × (Fin d → ℤ), w ∈ (s.survivors first).map _ ∧
-            w.1 = p.cycle.vertices[i].id
+          dsimp only [next]
+          rw [Coordinates.tabulateMaps_boundary, Coordinates.contractAt_boundary]
           exact ⟨_, List.mem_map.mpr ⟨v, List.mem_filter.mpr ⟨vm, by simp [different]⟩, rfl⟩, vi⟩
         intro v mem
         rcases ih restOrdered (fun r hr => endpoints r (List.mem_cons_of_mem _ hr)) keeps tail v mem with old | new
@@ -704,9 +706,6 @@ private theorem contractHistory_class_pairing {p : PresentationShape} (records :
           · exact .inl old
         · obtain ⟨r, hr, id, formula⟩ := new
           exact .inr ⟨r, List.mem_cons_of_mem _ hr, id, formula⟩
-
-private theorem Coordinates.tabulateMaps_boundary {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
-    s.tabulateMaps.boundary = s.boundary := by rfl
 
 private theorem Coordinates.tabulateMaps_embedding {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
     s.tabulateMaps.embedding = s.embedding := by

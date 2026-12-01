@@ -94,7 +94,7 @@ theorem cycleIndices_first {n m : ℕ} (size : n = m) (origin : Fin m) (i : Fin 
 
 end Fin
 
-namespace ClusterFactorization.Fan
+namespace Equiv
 
 /-- A successor-preserving map between finite cycles is determined by its first value. -/
 theorem eq_cycleIndices {n m : ℕ} (e : Fin n ≃ Fin m) (first : Fin n) (hfirst : first.val = 0)
@@ -131,7 +131,7 @@ theorem eq_cycleIndices {n m : ℕ} (e : Fin n ≃ Fin m) (first : Fin n) (hfirs
       have ep := ih pred prev
       rw [← rotate, succ, hs, ep]
 
-end ClusterFactorization.Fan
+end Equiv
 
 namespace Fin
 

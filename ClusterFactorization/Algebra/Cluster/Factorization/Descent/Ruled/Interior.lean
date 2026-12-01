@@ -367,6 +367,7 @@ theorem totalMultiplicity_eq
     (squareOld) (canonicalOld)).2
   have newId := (hirzebruchPathCoefficients_identities new side.nextIndex pivot.sheared.marking
     (pivot.sourcePath source).val (pivot.goalClass H) square canonical).2
+  rw [← HirzebruchCoordinates.totalMultiplicity_def] at oldId newId
   change y.totalMultiplicity = 2 * y.fiberCoeff + (2 - k : ℤ) * y.sectionCoeff - 3 at oldId
   change z.totalMultiplicity = 2 * z.fiberCoeff + (2 - side.nextIndex : ℤ) * z.sectionCoeff - 3 at newId
   have hb : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq source H

@@ -25,8 +25,7 @@ and the positive numerical exceptional classes. -/
 /-- The identity on a validated presentation is admissible. -/
 theorem StructuralInput.admissible_refl (p : Boundary.ValidatedPresentation) :
     (StructuralInput.refl p).Admissible := by
-  change (StructuralInput.refl p).pullbackEquiv '' p.positiveCone = p.positiveCone ∧
-    (StructuralInput.refl p).pullbackEquiv '' p.positiveNumericalExceptionals = p.positiveNumericalExceptionals
+  unfold StructuralInput.Admissible
   rw [StructuralInput.refl_pullbackEquiv]
   exact ⟨Set.image_id _, Set.image_id _⟩
 
@@ -108,6 +107,7 @@ private theorem image_endpoint (sets : (p : Boundary.ValidatedPresentation) → 
 /-- The inverse of an admissible structural isometry is admissible. -/
 theorem StructuralInput.Admissible.symm {input : StructuralInput} (h : input.Admissible) :
     input.symm.Admissible := by
+  -- Inversion interchanges the endpoints, which index the two numerical sets.
   change input.symm.pullbackEquiv '' input.source.positiveCone = input.target.positiveCone ∧
     input.symm.pullbackEquiv '' input.source.positiveNumericalExceptionals = input.target.positiveNumericalExceptionals
   rw [input.symm_pullbackEquiv, ← h.1, ← h.2]
@@ -116,8 +116,7 @@ theorem StructuralInput.Admissible.symm {input : StructuralInput} (h : input.Adm
 /-- Composing matching admissible structural isometries preserves admissibility. -/
 theorem StructuralInput.Admissible.comp {first second : StructuralInput} (same : second.source = first.target)
     (a : first.Admissible) (b : second.Admissible) : (first.comp second same).Admissible := by
-  change (first.comp second same).pullbackEquiv '' second.target.positiveCone = first.source.positiveCone ∧
-    (first.comp second same).pullbackEquiv '' second.target.positiveNumericalExceptionals = first.source.positiveNumericalExceptionals
+  unfold StructuralInput.Admissible
   rw [first.comp_pullbackEquiv second same]
   have through (sets : (p : Boundary.ValidatedPresentation) → Set (Fin p.rank → ℤ))
       (firstImage : first.pullbackEquiv '' sets first.target = sets first.source)
@@ -126,8 +125,11 @@ theorem StructuralInput.Admissible.comp {first second : StructuralInput} (same :
         ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg Boundary.ValidatedPresentation.rank same))).trans
           first.pullbackEquiv)) '' sets second.target = sets first.source := by
     let bridge := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg Boundary.ValidatedPresentation.rank same))
-    change (first.pullbackEquiv ∘ (bridge ∘ second.pullbackEquiv)) '' sets second.target = sets first.source
-    rw [Set.image_comp, Set.image_comp, secondImage, image_endpoint sets same, firstImage]
+    have coe : ⇑(second.pullbackEquiv.trans (bridge.trans first.pullbackEquiv)) =
+        first.pullbackEquiv ∘ (bridge ∘ second.pullbackEquiv) := by
+      funext x
+      simp only [LinearEquiv.trans_apply, Function.comp_apply]
+    rw [coe, Set.image_comp, Set.image_comp, secondImage, image_endpoint sets same, firstImage]
   exact ⟨through Boundary.ValidatedPresentation.positiveCone a.1 b.1,
     through Boundary.ValidatedPresentation.positiveNumericalExceptionals a.2 b.2⟩
 

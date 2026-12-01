@@ -2022,9 +2022,8 @@ private theorem encodedRep_coordinates (v : ValidatedPresentation) (x : (encodeS
 private theorem encodedAux_representative (s : PresentationShape)
     (x : s.LatticeCoordinates) :
     encodedAuxiliary s (encodedRepresentative s x) = x := by
-  change s.fan.reduce s.labels.size
-    (encodedGenerators s ((encodedGenerators s).symm (s.fan.expand s.labels.size x))) = x
-  rw [LinearEquiv.apply_symm_apply, Fan.reduce_expand]
+  simp only [encodedAuxiliary, encodedRepresentative, LinearMap.comp_apply, LinearEquiv.coe_coe,
+    LinearEquiv.apply_symm_apply, Fan.reduce_expand]
 
 private def encodedToLattice (v : ValidatedPresentation) :
     (encodeShape v.shape).Free →ₗ[ℤ] (Fin v.rank → ℤ) :=
@@ -2036,13 +2035,12 @@ private def encodedFromLattice (v : ValidatedPresentation) :
 
 private theorem encodedToLattice_from (v : ValidatedPresentation) (x : Fin v.rank → ℤ) :
     encodedToLattice v (encodedFromLattice v x) = x := by
-  change v.contracted.projection (encodedAuxiliary v.shape
-    (encodedRepresentative v.shape (v.contracted.embedding x))) = x
-  rw [encodedAux_representative, v.contracted.project_embed]
+  simp only [encodedToLattice, encodedFromLattice, LinearMap.comp_apply, encodedAux_representative,
+    v.contracted.project_embed]
 
 private theorem encodedFromLattice_to (v : ValidatedPresentation) (x : (encodeShape v.shape).Free) :
     encodedFromLattice v (encodedToLattice v x) = (encodeShape v.shape).project x := by
-  change encodedRepresentative v.shape (v.contracted.embedding (v.contracted.projection (encodedAuxiliary v.shape x))) = _
+  simp only [encodedFromLattice, encodedToLattice, LinearMap.comp_apply]
   rw [← (encodeShape_projection v).2 x, encodedRep_coordinates]
   rfl
 
@@ -2101,11 +2099,12 @@ private theorem encodedAction_refl (S : ValidatedPresentation) :
 private theorem encodedAction_comp (S T U : ValidatedPresentation)
     (L : (Fin T.rank → ℤ) →ₗ[ℤ] Fin S.rank → ℤ) (R : (Fin U.rank → ℤ) →ₗ[ℤ] Fin T.rank → ℤ) :
     (encodedAction S T L).comp (encodedAction T U R) = encodedAction S U (L.comp R) := by
-  apply LinearMap.ext
-  intro x
-  change encodedFromLattice S (L (encodedToLattice T (encodedFromLattice T (R (encodedToLattice U x))))) =
-    encodedFromLattice S (L (R (encodedToLattice U x)))
-  rw [encodedToLattice_from]
+  have inverse : (encodedToLattice T).comp (encodedFromLattice T) = LinearMap.id :=
+    LinearMap.ext (encodedToLattice_from T)
+  simp only [encodedAction, LinearMap.comp_assoc]
+  have middle := congrArg (fun f => f.comp (R.comp (encodedToLattice U))) inverse
+  simp only [LinearMap.comp_assoc, LinearMap.id_comp] at middle
+  rw [middle]
 
 private def encodedTransition (input : StructuralInput) : Transition (encodeShape input.source.shape) :=
   ⟨encodeShape input.target.shape, encodedAction input.source input.target input.pullbackEquiv.toLinearMap,
@@ -3075,19 +3074,16 @@ private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.label
     -- On a toric generator the encoded transition uses the old ray found by the inverse shear.
     change encodedAuxiliary p (P.toric (unshear v r.shape.fan.rays[j]) + _) =
       r.auxiliaryPullback.equivalence (r.shape.generator (.inl j))
-    rw [h, unshear_shear, r.auxiliaryPullback.onGenerators, PresentationShape.MutationResult.generatorImage]
+    rw [h, unshear_shear, r.auxiliaryPullback.onGenerators]
+    have image := r.generatorImage_toric old
+    dsimp only at image
+    rw [show r.rayIndex.symm old = j from r.rayIndex.symm_apply_apply j] at image
+    rw [image]
     have axis : p.fan.rays[old] = v ↔ old = p.labels[k] := p.fan.ray_index_injective.eq_iff
-    -- Align the two tests for the shear axis before comparing the correction terms.
-    change encodedAuxiliary p (P.toric p.fan.rays[old] +
-      (if p.fan.rays[old] = v then -P.exceptional k.val
-        else if p.fan.rays[old] = -v then fiber P v - P.exceptional k.val else 0)) =
-      (if old = p.labels[k] then p.fan.toricBoundary p.labels.size old - p.exceptional k
-        else if p.fan.rays[old] = -v then p.fan.toricBoundary p.labels.size old + p.fan.fiber p.labels.size v -
-          p.exceptional k else p.fan.toricBoundary p.labels.size old)
     simp only [axis, map_add, P, encodedAux_toric]
     split
     · rw [map_neg, encodedAux_label, sub_eq_add_neg]
-    · split <;> simp [encodedAux_fiber, encodedAux_label, sub_eq_add_neg, add_assoc]
+    · split <;> simp [encodedAux_fiber, encodedAux_label, sub_eq_add_neg, add_assoc] <;> rfl
   · intro j
     let i := finCongr r.labels_size j
     have hj : finCongr r.labels_size.symm i = j := by apply Fin.ext; rfl

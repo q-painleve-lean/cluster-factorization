@@ -309,4 +309,21 @@ theorem exists_planeCenterClass_of_degree_zero (p : PresentationShape)
     · funext j
       simpa only [Sum.elim_inr, Sum.inr.injEq] using coordinate (.inr j)
 
+/-- At degree one, a square-one class has no component in the negative summand. -/
+theorem eq_planeLine_of_degree_one (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+    (x : p.LatticeCoordinates) (h : planeDegree p path x = 1)
+    (hs : (p.fan.gram p.labels.size).toBilin' x x = 1) :
+    x = planePathClass p path 1 (fun _ => 0) (fun _ => 0) := by
+  let a := planePathCoefficients p path x
+  have hr : planePathClass p path a.1 a.2.1 a.2.2 = x :=
+    planePathClass_coefficients p path _
+  have hd : a.1 = 1 := (planeDegree_eq_coefficient p path _).symm.trans h
+  rw [← hr, planePathClass_pairing, hd, one_mul, sub_eq_self] at hs
+  let m := Sum.elim a.2.1 a.2.2
+  have hzero : (∑ i, m i ^ 2) = 0 := by simpa only [m, pow_two] using hs
+  have he (i) : m i = 0 := (Finset.sum_sq_eq_zero_iff _ _).mp hzero i (Finset.mem_univ i)
+  rw [← hr, hd]
+  exact congrArg₂ (planePathClass p path 1)
+    (funext fun i => he (.inl i)) (funext fun i => he (.inr i))
+
 end ClusterFactorization.Descent

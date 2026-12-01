@@ -52,37 +52,6 @@ theorem planeLinePullback_canonical (L : q.LatticeCoordinates ≃ₗ[ℤ] p.Latt
   rw [planeLinePullback, ← canonical, pairing, canonicalClass_planePath _ target, planePathClass_pairing]
   simp
 
-/-- The total transform of the plane line lies in the numerical positive component. -/
-theorem planeLine_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath planeFan p.fan) :
-    planePathClass p path 1 (fun _ => 0) (fun _ => 0) ∈
-      LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
-  let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
-  have square : 0 < (p.fan.gram p.labels.size).toBilin' A A := by
-    change 0 < (p.fan.gram p.labels.size).toBilin'
-      (planePathClass p path 1 (fun _ => 0) (fun _ => 0))
-      (planePathClass p path 1 (fun _ => 0) (fun _ => 0))
-    rw [planePathClass_pairing]
-    simp
-  rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.positiveOrientation_def]
-  exact ⟨square, A, planeLine_mem_numericalMonoid p path, square, square⟩
-
-/-- A class in the chosen positive component has strictly positive degree in any plane basis. -/
-theorem planeDegree_pos_of_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (x : p.LatticeCoordinates) (hx : x ∈ LinearMap.BilinForm.positiveCone
-      (p.fan.gram p.labels.size).toBilin' p.numericalMonoid) :
-    0 < planeDegree p path x := by
-  let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
-  let B := (p.fan.gram p.labels.size).toBilin'
-  have ⟨square, orientation⟩ := (LinearMap.BilinForm.mem_positiveCone _ _ _).mp hx
-  have ⟨A_square, _⟩ :=
-    (LinearMap.BilinForm.mem_positiveCone _ _ _).mp (planeLine_mem_positiveCone p path)
-  have nonnegative (y : p.LatticeCoordinates) (hy : y ∈ p.numericalMonoid) : 0 ≤ B A y := by
-    rw [← planeDegree_apply p path y]
-    exact planeDegree_nonnegative_on_numericalMonoid p path hy
-  rw [planeDegree_apply]
-  exact (p.positiveOrientation_iff_pairing A x (planeLine_mem_numericalMonoid p path)
-    A_square nonnegative square.le).mp orientation
-
 /-- An admissible pullback of a target plane line has positive degree in the source plane basis. -/
 theorem planeDegree_pos_of_auxiliary_preserves_positiveCone
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
@@ -115,23 +84,6 @@ theorem planeLine_pairing_nonneg_of_auxiliary_preserves_exceptionals
     ((LinearMap.BilinForm.mem_positiveNumericalExceptionals _ _ _ _).mp before).2.2
   rw [planeLinePullback_pairing L pairing]
   exact planeDegree_nonnegative_on_numericalMonoid q target member
-
-/-- At degree one, a square-one class has no component in the negative summand. -/
-theorem eq_planeLine_of_degree_one (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (x : p.LatticeCoordinates) (h : planeDegree p path x = 1)
-    (hs : (p.fan.gram p.labels.size).toBilin' x x = 1) :
-    x = planePathClass p path 1 (fun _ => 0) (fun _ => 0) := by
-  let a := planePathCoefficients p path x
-  have hr : planePathClass p path a.1 a.2.1 a.2.2 = x :=
-    planePathClass_coefficients p path _
-  have hd : a.1 = 1 := (planeDegree_eq_coefficient p path _).symm.trans h
-  rw [← hr, planePathClass_pairing, hd, one_mul, sub_eq_self] at hs
-  let m := Sum.elim a.2.1 a.2.2
-  have hzero : (∑ i, m i ^ 2) = 0 := by simpa only [m, pow_two] using hs
-  have he (i) : m i = 0 := (Finset.sum_sq_eq_zero_iff _ _).mp hzero i (Finset.mem_univ i)
-  rw [← hr, hd]
-  exact congrArg₂ (planePathClass p path 1)
-    (funext fun i => he (.inl i)) (funext fun i => he (.inr i))
 
 end ClusterFactorization.Descent
 

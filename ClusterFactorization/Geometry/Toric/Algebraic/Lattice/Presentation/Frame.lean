@@ -42,7 +42,7 @@ retaining the marked cycle and all the label identities. -/
     exact h.trans (by rw [zero_add, Nat.mod_eq_of_lt (e.rays.symm p.offset).isLt])
   have base : mapped z = p.offset :=
     (congrArg e.rays start).trans (e.rays.apply_symm_apply p.offset)
-  have eq := Fan.eq_cycleIndices mapped z rfl hs
+  have eq := Equiv.eq_cycleIndices mapped z rfl hs
   dsimp only at eq
   rw [base] at eq
   have heq : mapped i = Fin.cycleIndices p.cycle_length p.offset i :=

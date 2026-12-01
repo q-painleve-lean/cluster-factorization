@@ -95,7 +95,8 @@ private def oppositeSectionStep (marking : input.HasIdentityMarking)
       (hirzebruchPathCoefficients_swap p (swap.trans s.frame) s.source H).1.trans
         (hirzebruchPathCoefficients_swap p s.frame s.source H).2
     have total : (rotated.coefficients marking).totalMultiplicity = (s.coefficients marking).totalMultiplicity := by
-      unfold RuledPreparation.coefficients HirzebruchCoordinates.totalMultiplicity
+      unfold RuledPreparation.coefficients
+      rw [HirzebruchCoordinates.totalMultiplicity_def, HirzebruchCoordinates.totalMultiplicity_def]
       rw [hirzebruchPathCoefficients_centers, hirzebruchPathCoefficients_centers]
     let next := rotated.sectionStep (.negative 0) marking c proper (ray.symm ▸ hit) (degree.symm ▸ high)
     exact ⟨next.val, next.property.1.trans degree, next.property.2.trans_eq total⟩
@@ -157,7 +158,8 @@ theorem totalMultiplicity_nonnegative (marked : input.HasIdentityMarking) (valid
   | plane p => exact Finset.sum_nonneg fun c _ => p.synchronized.centerMultiplicity_nonnegative marked valid p.target p.source c
   | ruled r =>
     change 0 ≤ (r.coefficients marked).totalMultiplicity
-    unfold RuledPreparation.coefficients HirzebruchCoordinates.totalMultiplicity
+    unfold RuledPreparation.coefficients
+    rw [HirzebruchCoordinates.totalMultiplicity_def]
     rw [hirzebruchPathCoefficients_centers]
     exact Finset.sum_nonneg fun c _ => r.synchronized.centerMultiplicity_nonnegative marked valid r.target r.source c
 

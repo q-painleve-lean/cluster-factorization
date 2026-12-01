@@ -60,6 +60,12 @@ def coordinateIndex (f : Fan) (r : ℕ) :
 @[expose] def basisIndex (f : Fan) (r : ℕ) : (f.RemainingRay ⊕ Fin r) → (Fin f.rays.size ⊕ Fin r) :=
   Sum.map Subtype.val id
 
+@[simp] theorem basisIndex_inl (f : Fan) (r : ℕ) (i : f.RemainingRay) :
+    f.basisIndex r (.inl i) = .inl i.val := by rfl
+
+@[simp] theorem basisIndex_inr (f : Fan) (r : ℕ) (i : Fin r) :
+    f.basisIndex r (.inr i) = .inr i := by rfl
+
 /-- Character relations, using the two standard coordinate characters of `ℤ²`. -/
 @[expose] def characterRelations (f : Fan) (r : ℕ) : (ℤ × ℤ) →ₗ[ℤ] f.Generators r where
   toFun m := Sum.elim (fun i => m.1 * f.rays[i].1 + m.2 * f.rays[i].2) (fun _ => 0)
@@ -229,8 +235,8 @@ theorem map_expand_reduce {M : Type*} [AddCommGroup M] [Module ℤ M] (f : Fan) 
 theorem reindexCoordinates_single {f g : Fan} {r s : ℕ}
     (e : (Fin f.rays.size ⊕ Fin r) ≃ (Fin g.rays.size ⊕ Fin s)) (i : f.RemainingRay ⊕ Fin r) :
     reindexCoordinates e (Pi.single i 1) = g.reduce s (Pi.single (e (f.basisIndex r i)) 1) := by
-  change g.reduce s ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e) (f.expand r (Pi.single i 1))) = _
-  rw [expand_single, LinearEquiv.piCongrLeft'_single]
+  simp only [reindexCoordinates, LinearMap.comp_apply, LinearEquiv.coe_coe, expand_single,
+    LinearEquiv.piCongrLeft'_single]
 
 theorem reindexCoordinates_reduce {f g : Fan} {r s : ℕ}
     (e : (Fin f.rays.size ⊕ Fin r) ≃ (Fin g.rays.size ⊕ Fin s))

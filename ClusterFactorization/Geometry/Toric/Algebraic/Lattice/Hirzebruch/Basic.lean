@@ -193,9 +193,13 @@ structure HirzebruchCoordinates (corners labels : ℕ) where
   labelMultiplicity : Fin labels → ℤ
 
 /-- The sum of the multiplicities in the marked ruled basis. -/
-@[expose] def HirzebruchCoordinates.totalMultiplicity {corners labels : ℕ}
+def HirzebruchCoordinates.totalMultiplicity {corners labels : ℕ}
     (x : HirzebruchCoordinates corners labels) : ℤ :=
   ∑ i, Sum.elim x.cornerMultiplicity x.labelMultiplicity i
+
+theorem HirzebruchCoordinates.totalMultiplicity_def {corners labels : ℕ}
+    (x : HirzebruchCoordinates corners labels) :
+    x.totalMultiplicity = ∑ i, Sum.elim x.cornerMultiplicity x.labelMultiplicity i := by rfl
 
 /-- The ruled coefficients come from the inverse of the integer splitting along the refinement. -/
 def hirzebruchPathCoefficients (p : PresentationShape) (k : ℕ)

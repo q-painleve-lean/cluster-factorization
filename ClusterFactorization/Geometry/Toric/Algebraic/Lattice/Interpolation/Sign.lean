@@ -115,6 +115,37 @@ theorem mem_numericalMonoid_iff_planeDegree_nonneg (p : PresentationShape) (path
   rw [planeDegree_class]
   exact fun hd => planePath_mem_numericalMonoid_of_square_eq_canonical p path d corners labels hd numerical
 
+/-- The total transform of the plane line lies in the numerical positive component. -/
+theorem planeLine_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath planeFan p.fan) :
+    planePathClass p path 1 (fun _ => 0) (fun _ => 0) ∈
+      LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
+  let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
+  have square : 0 < (p.fan.gram p.labels.size).toBilin' A A := by
+    change 0 < (p.fan.gram p.labels.size).toBilin'
+      (planePathClass p path 1 (fun _ => 0) (fun _ => 0))
+      (planePathClass p path 1 (fun _ => 0) (fun _ => 0))
+    rw [planePathClass_pairing]
+    simp
+  rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.positiveOrientation_def]
+  exact ⟨square, A, planeLine_mem_numericalMonoid p path, square, square⟩
+
+/-- A class in the chosen positive component has strictly positive degree in any plane basis. -/
+theorem planeDegree_pos_of_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+    (x : p.LatticeCoordinates) (hx : x ∈ LinearMap.BilinForm.positiveCone
+      (p.fan.gram p.labels.size).toBilin' p.numericalMonoid) :
+    0 < planeDegree p path x := by
+  let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
+  let B := (p.fan.gram p.labels.size).toBilin'
+  have ⟨square, orientation⟩ := (LinearMap.BilinForm.mem_positiveCone _ _ _).mp hx
+  have ⟨A_square, _⟩ :=
+    (LinearMap.BilinForm.mem_positiveCone _ _ _).mp (planeLine_mem_positiveCone p path)
+  have nonnegative (y : p.LatticeCoordinates) (hy : y ∈ p.numericalMonoid) : 0 ≤ B A y := by
+    rw [← planeDegree_apply p path y]
+    exact planeDegree_nonnegative_on_numericalMonoid p path hy
+  rw [planeDegree_apply]
+  exact (p.positiveOrientation_iff_pairing A x (planeLine_mem_numericalMonoid p path)
+    A_square nonnegative square.le).mp orientation
+
 end ClusterFactorization.Descent
 
 namespace ClusterFactorization.PresentationShape

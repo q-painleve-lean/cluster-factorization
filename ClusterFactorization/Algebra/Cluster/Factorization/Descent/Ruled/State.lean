@@ -43,12 +43,20 @@ theorem coefficients_bounds (marked : input.HasIdentityMarking) (valid : input.A
 end RuledPreparation
 
 /-- Compute the total of all center multiplicities on the actual presentation. -/
-@[expose] def RuledRefinement.totalMultiplicity {k : ℕ} {p : PresentationShape}
+def RuledRefinement.totalMultiplicity {k : ℕ} {p : PresentationShape}
     (next : RuledRefinement k p.fan) (x : p.LatticeCoordinates) : ℤ :=
   let L := (p.fan.gram p.labels.size).toBilin' x
   (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
     (next.view.path.cornerExceptional p.labels.size j))) +
     ∑ i : Fin p.labels.size, L (p.exceptional i)
+
+theorem RuledRefinement.totalMultiplicity_def {k : ℕ} {p : PresentationShape}
+    (next : RuledRefinement k p.fan) (x : p.LatticeCoordinates) :
+    let L := (p.fan.gram p.labels.size).toBilin' x
+    next.totalMultiplicity x =
+      (∑ j : Fin next.view.path.edges.length, L (next.view.frame.coordinates p.labels.size
+        (next.view.path.cornerExceptional p.labels.size j))) +
+        ∑ i : Fin p.labels.size, L (p.exceptional i) := by rfl
 
 /-- The normalized degrees and total multiplicity read the same classes on the original presentation. -/
 theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}
@@ -89,7 +97,7 @@ theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}
     (fun j => B (Pi.single (.inr j) 1))
   let indices := inFrameCenterIndex p e path
   change (hirzebruchPathCoefficients q k refinement.marking path H').totalMultiplicity = _
-  unfold HirzebruchCoordinates.totalMultiplicity
+  rw [HirzebruchCoordinates.totalMultiplicity_def]
   rw [hirzebruchPathCoefficients_centers q refinement.marking path H']
   have eq (c : Fin path.edges.length ⊕ Fin q.labels.size) :
       centerMultiplicity q path H' c = M (indices c) :=
@@ -98,7 +106,7 @@ theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}
     _ = ∑ c, M (indices c) := Finset.sum_congr rfl (fun c _ => eq c)
     _ = ∑ c, M c := Equiv.sum_comp indices M
     _ = refinement.totalMultiplicity H := by
-      unfold RuledRefinement.totalMultiplicity
+      rw [RuledRefinement.totalMultiplicity_def]
       exact Fintype.sum_sum_type M
 
 /-- Transport degrees and total multiplicity along a presentation equality. -/

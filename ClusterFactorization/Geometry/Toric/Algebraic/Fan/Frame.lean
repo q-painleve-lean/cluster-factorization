@@ -308,7 +308,7 @@ theorem FrameChange.rotated_rays_eq {f g : Fan} (e : FrameChange f g)
     (g.rotateRaysFrame (e.rays f.first)).rays i = e.rays (finCongr size i) := by
   let origin := e.rays f.first
   let r := g.rotateRays origin
-  have eq := Fan.eq_cycleIndices e.rays f.first rfl e.succ_eq
+  have eq := Equiv.eq_cycleIndices e.rays f.first rfl e.succ_eq
   change e.rays = Fin.cycleIndices _ origin at eq
   have point := congrArg (fun t : Fin f.rays.size ≃ Fin g.rays.size => t (finCongr size i)) eq
   rw [point]

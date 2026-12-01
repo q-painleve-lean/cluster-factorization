@@ -880,14 +880,16 @@ theorem ruledCorner_totalMultiplicity :
       ∑ j : Fin first.remaining.edges.length, y.cornerMultiplicity (first.remainingIndex j) := by
     rw [← Equiv.sum_comp e m, Fin.sum_univ_succ]
     simp only [hInv, hTail]
+  -- Keep the local coordinate record so the label sum can be rewritten by oldLabel.
   change new.totalMultiplicity x = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i
-  unfold RuledRefinement.totalMultiplicity HirzebruchCoordinates.totalMultiplicity
+  rw [RuledRefinement.totalMultiplicity_def, HirzebruchCoordinates.totalMultiplicity_def]
   simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, oldLabel]
-  change (∑ j, m j) + (∑ j, L (p.exceptional j)) =
-    ((∑ j, y.cornerMultiplicity j) + (∑ j, L (p.exceptional j))) +
-      y.sectionCoeff - 2 * y.cornerMultiplicity i
-  rw [oldSplit, hNew]
-  ring
+  have sums : (∑ j, m j) + (∑ j, L (p.exceptional j)) =
+      ((∑ j, y.cornerMultiplicity j) + (∑ j, L (p.exceptional j))) +
+        y.sectionCoeff - 2 * y.cornerMultiplicity i := by
+    rw [oldSplit, hNew]
+    ring
+  exact sums
 
 /-- Replay a proper corner pivot and compute the three updated coefficients. -/
 @[expose] def RuledPreparation.pivotAtCorner {input : StructuralInput} {k : ℕ} (state : RuledPreparation input k)
@@ -915,12 +917,14 @@ theorem ruledCorner_totalMultiplicity :
   have selected : y.cornerMultiplicity i = centerMultiplicity p state.source H (.inl i) :=
     congrFun (hirzebruchPathCoefficients_centers p state.frame state.source H) (.inl i)
   refine ⟨next, (congrArg Prod.fst actual).trans degrees.1, ?_, ?_⟩
-  · have eq := (congrArg (fun v => v.2.1) actual).trans degrees.2
-    change _ = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.cornerMultiplicity i at eq
-    rwa [selected] at eq
-  · have eq := (congrArg (fun v => v.2.2) actual).trans total
-    change _ = y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i at eq
-    rwa [selected] at eq
+  · have eq : (next.coefficients marking).fiberCoeff =
+        y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.cornerMultiplicity i :=
+      (congrArg (fun v => v.2.1) actual).trans degrees.2
+    exact eq.trans (congrArg (_ - ·) selected)
+  · have eq : (next.coefficients marking).totalMultiplicity =
+        y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i :=
+      (congrArg (fun v => v.2.2) actual).trans total
+    exact eq.trans (congrArg (fun m => y.totalMultiplicity + y.sectionCoeff - 2 * m) selected)
 
 section
 

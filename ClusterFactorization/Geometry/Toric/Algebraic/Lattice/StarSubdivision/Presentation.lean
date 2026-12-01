@@ -42,6 +42,16 @@ private theorem reindexLabels_single (f : Fan) {r s : ℕ} (h : r = s) (i : Fin 
   subst s
   exact reindexLabels_refl f r _
 
+private theorem reindexLabels_symm_pairing (f : Fan) {r s : ℕ} (h : r = s)
+    (x y : f.Coordinates s) :
+    (f.gram r).toBilin' ((reindexLabels f h).symm x) ((reindexLabels f h).symm y) =
+      (f.gram s).toBilin' x y := by
+  rw [← reindexLabels_pairing f h, LinearEquiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
+
+private theorem reindexLabels_symm_toric (f : Fan) {r s : ℕ} (h : r = s) (u : Fin f.rays.size) :
+    (reindexLabels f h).symm (f.toricBoundary s u) = f.toricBoundary r u :=
+  (LinearEquiv.symm_apply_eq _).mpr (reindexLabels_toric f h u).symm
+
 private theorem reindexLabels_symm_reduce (f : Fan) {r s : ℕ} (h : r = s)
     (a : Fin f.rays.size → ℤ) (b : Fin s → ℤ) :
     (reindexLabels f h).symm (f.reduce s (Sum.elim a b)) =
@@ -58,6 +68,12 @@ def starSplitting (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
   (p.fan.starCoordinatesEquiv j p.labels.size).trans
     (reindexLabels (p.fan.starSubdivide j) (p.starSubdivide_labelCount edge)).symm
 
+private theorem starSplitting_apply (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (x : p.LatticeCoordinates × ℤ) :
+    p.starSplitting edge x =
+      (reindexLabels (p.fan.starSubdivide (p.rayOfVertex edge)) (p.starSubdivide_labelCount edge)).symm
+        (p.fan.starCoordinatesEquiv (p.rayOfVertex edge) p.labels.size x) := by rfl
+
 /-- The decorated star splitting transports ray coefficients using the fan star
 and reindexes the unchanged label coefficients. -/
 theorem starSplitting_coefficients (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
@@ -66,10 +82,7 @@ theorem starSplitting_coefficients (p : PresentationShape) (edge : Fin p.cycle.v
     p.starSplitting edge (p.fan.reduce p.labels.size (Sum.elim a b), -m) =
       q.fan.reduce q.labels.size (Sum.elim (p.fan.starCoefficients (p.rayOfVertex edge) a m)
         (b ∘ finCongr (p.starSubdivide_labelCount edge))) := by
-  let j := p.rayOfVertex edge
-  change (reindexLabels (p.fan.starSubdivide j) (p.starSubdivide_labelCount edge)).symm
-    (p.fan.starCoordinatesEquiv j p.labels.size (p.fan.reduce p.labels.size (Sum.elim a b), -m)) = _
-  rw [p.fan.starCoordinatesEquiv_coefficients, reindexLabels_symm_reduce]
+  rw [starSplitting_apply, p.fan.starCoordinatesEquiv_coefficients, reindexLabels_symm_reduce]
   rfl
 
 /-- An interior exceptional generator moves to its reindexed label. -/
@@ -81,9 +94,8 @@ theorem starSplitting_exceptional (p : PresentationShape) (edge : Fin p.cycle.ve
   let f := p.fan.starSubdivide j
   let h := p.starSubdivide_labelCount edge
   let e := reindexLabels f h
-  change e.symm (p.fan.starCoordinatesEquiv j p.labels.size (p.exceptional i, 0)) = _
-  rw [← p.fan.starPullback_apply, exceptional, ← p.fan.reduce_exceptional_unit, p.fan.starPullback_label,
-    f.reduce_exceptional_unit]
+  rw [starSplitting_apply, ← p.fan.starPullback_apply, exceptional, ← p.fan.reduce_exceptional_unit,
+    p.fan.starPullback_label, f.reduce_exceptional_unit]
   apply e.injective
   rw [e.apply_symm_apply]
   change Pi.single (.inr i) 1 = e (Pi.single (.inr (finCongr h.symm i)) 1)
@@ -98,13 +110,28 @@ theorem starSplitting_pairing (p : PresentationShape) (edge : Fin p.cycle.vertic
       (p.fan.gram p.labels.size).toBilin' x.1 y.1 - x.2 * y.2 := by
   let j := p.rayOfVertex edge
   let f := p.fan.starSubdivide j
-  let h := p.starSubdivide_labelCount edge
-  let e := reindexLabels f h
-  let s := p.fan.starCoordinatesEquiv j p.labels.size
-  change (f.gram (p.starSubdivide edge).labels.size).toBilin' (e.symm (s x)) (e.symm (s y)) = _
-  rw [← reindexLabels_pairing f h]
-  change (f.gram p.labels.size).toBilin' (e (e.symm (s x))) (e (e.symm (s y))) = _
-  rw [e.apply_symm_apply, e.apply_symm_apply, Fan.starCoordinatesEquiv_pairing]
+  let A := p.fan.starCoordinatesEquiv j p.labels.size
+  rw [starSplitting_apply, starSplitting_apply]
+  exact (reindexLabels_symm_pairing f (p.starSubdivide_labelCount edge) (A x) (A y)).trans
+    (p.fan.starCoordinatesEquiv_pairing j p.labels.size x y)
+
+private theorem starSplitting_toricInserted (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    let q := p.starSubdivide edge
+    p.starSplitting edge (0, 1) =
+      q.fan.toricBoundary q.labels.size (p.fan.starSubdivideInserted (p.rayOfVertex edge)) := by
+  dsimp only
+  rw [starSplitting_apply, Fan.starCoordinatesEquiv_exceptional, reindexLabels_symm_toric]
+  rfl
+
+private theorem starSplitting_toricLift (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (u : Fin p.fan.rays.size) :
+    let q := p.starSubdivide edge
+    let j := p.rayOfVertex edge
+    p.starSplitting edge (p.fan.toricBoundary p.labels.size u, -p.fan.starEndpointCoefficient j u) =
+      q.fan.toricBoundary q.labels.size (p.fan.starSubdivideLift j u) := by
+  dsimp only
+  rw [starSplitting_apply, Fan.starCoordinatesEquiv_strictToricBoundary, reindexLabels_symm_toric]
+  rfl
 
 /-- The new strict boundary at the inserted ray is the new corner direction. -/
 theorem starSplitting_inserted_boundary (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
@@ -112,22 +139,16 @@ theorem starSplitting_inserted_boundary (p : PresentationShape) (edge : Fin p.cy
       (p.starSubdivide edge).boundaryClass (p.fan.starSubdivideInserted (p.rayOfVertex edge)) := by
   let j := p.rayOfVertex edge
   let q := p.starSubdivide edge
-  let f := q.fan
-  let e := reindexLabels f (p.starSubdivide_labelCount edge)
   let inserted : Fin q.fan.rays.size := p.fan.starSubdivideInserted j
   have noLabels : (Finset.univ.filter
       (fun i : Fin q.labels.size => q.labels[i] = inserted)) = ∅ := by
     apply Finset.eq_empty_iff_forall_notMem.mpr
     intro i hi
     exact p.starSubdivide_label_ne_inserted edge i (Finset.mem_filter.mp hi).2
+  -- The new ray has no interior label, so its strict boundary is its toric generator.
   change p.starSplitting edge (0, 1) = q.boundaryClass inserted
   rw [boundaryClass, noLabels, Finset.sum_empty, sub_zero]
-  apply e.injective
-  change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (0, 1))) =
-    e (f.toricBoundary q.labels.size inserted)
-  exact (e.apply_symm_apply _).trans
-    ((p.fan.starCoordinatesEquiv_exceptional j p.labels.size).trans
-      (reindexLabels_toric f (p.starSubdivide_labelCount edge) inserted).symm)
+  exact p.starSplitting_toricInserted edge
 
 /-- A strict boundary on an old ray has its old class and the negative of its incidence
 with the new corner in the decorated star splitting. -/
@@ -259,8 +280,8 @@ def starProjection (p : PresentationShape) (edge : Fin p.cycle.vertices.length) 
 @[simp] theorem starProjection_starSplitting (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (x : p.LatticeCoordinates) (a : ℤ) :
     p.starProjection edge (p.starSplitting edge (x, a)) = x := by
-  change ((p.starSplitting edge).symm (p.starSplitting edge (x, a))).1 = x
-  rw [LinearEquiv.symm_apply_apply]
+  simp only [starProjection, LinearMap.comp_apply, LinearEquiv.coe_coe, LinearEquiv.symm_apply_apply]
+  rfl
 
 @[simp] theorem starProjection_starInclusion (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (x : p.LatticeCoordinates) : p.starProjection edge (p.starInclusion edge x) = x := by
@@ -273,40 +294,18 @@ theorem starProjection_toricLift (p : PresentationShape) (edge : Fin p.cycle.ver
     let j := p.rayOfVertex edge
     p.starProjection edge (q.fan.toricBoundary q.labels.size (p.fan.starSubdivideLift j u)) =
       p.fan.toricBoundary p.labels.size u := by
-  let j := p.rayOfVertex edge
-  let q := p.starSubdivide edge
-  let f := p.fan.starSubdivide j
-  let e := PresentationShape.reindexLabels f (p.starSubdivide_labelCount edge)
-  let x := p.fan.toricBoundary p.labels.size u
-  let corner := -p.fan.starEndpointCoefficient j u
-  let lift := p.fan.starSubdivideLift j u
-  have split : p.starSplitting edge (x, corner) = f.toricBoundary q.labels.size lift := by
-    apply e.injective
-    change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (x, corner))) =
-      e (f.toricBoundary q.labels.size lift)
-    rw [e.apply_symm_apply, PresentationShape.reindexLabels_toric]
-    exact p.fan.starCoordinatesEquiv_strictToricBoundary j u p.labels.size
-  change p.starProjection edge (f.toricBoundary q.labels.size lift) = x
-  rw [← split, PresentationShape.starProjection_starSplitting]
+  dsimp only
+  exact (congrArg (p.starProjection edge) (p.starSplitting_toricLift edge u).symm).trans
+    (p.starProjection_starSplitting edge _ _)
 
 /-- The toric generator of the new corner vanishes under the star projection. -/
 theorem starProjection_toricInserted (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     let q := p.starSubdivide edge
     let j := p.rayOfVertex edge
     p.starProjection edge (q.fan.toricBoundary q.labels.size (p.fan.starSubdivideInserted j)) = 0 := by
-  let j := p.rayOfVertex edge
-  let q := p.starSubdivide edge
-  let f := p.fan.starSubdivide j
-  let e := PresentationShape.reindexLabels f (p.starSubdivide_labelCount edge)
-  let corner := p.fan.starSubdivideInserted j
-  have split : p.starSplitting edge (0, 1) = f.toricBoundary q.labels.size corner := by
-    apply e.injective
-    change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (0, 1))) =
-      e (f.toricBoundary q.labels.size corner)
-    rw [e.apply_symm_apply, PresentationShape.reindexLabels_toric]
-    exact p.fan.starCoordinatesEquiv_exceptional j p.labels.size
-  change p.starProjection edge (f.toricBoundary q.labels.size corner) = 0
-  rw [← split, PresentationShape.starProjection_starSplitting]
+  dsimp only
+  exact (congrArg (p.starProjection edge) (p.starSplitting_toricInserted edge).symm).trans
+    (p.starProjection_starSplitting edge 0 1)
 
 /-- Projection preserves the exceptional generator of each interior label. -/
 theorem starProjection_exceptional (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
