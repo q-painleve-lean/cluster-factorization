@@ -70,7 +70,7 @@ theorem rayDet_self (u : ℤ × ℤ) : rayDet u u = 0 := by
   simp [rayDet, Matrix.det_fin_two_of]
 
 /-- Negating the second vector negates the oriented determinant. -/
-@[simp] theorem rayDet_neg_right (a b : ℤ × ℤ) : rayDet a (-b) = -rayDet a b := by
+theorem rayDet_neg_right (a b : ℤ × ℤ) : rayDet a (-b) = -rayDet a b := by
   rw [← neg_one_zsmul b, rayDet_smul_right, neg_one_mul]
 
 /-- Adjacent determinant-one pairs give the wall relation for their shared ray. -/

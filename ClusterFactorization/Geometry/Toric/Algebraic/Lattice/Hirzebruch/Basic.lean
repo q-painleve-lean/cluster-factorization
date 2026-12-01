@@ -160,9 +160,13 @@ def hirzebruchPathClass (p : PresentationShape) (k : ℕ) {base : Fan} (frame : 
 
 /-- Coefficients of the two ruled generators and multiplicities of all centers. -/
 structure HirzebruchCoordinates (corners labels : ℕ) where
+  /-- The coefficient of the fiber class in the ruled basis. -/
   fiberCoeff : ℤ
+  /-- The coefficient of the section class in the ruled basis. -/
   sectionCoeff : ℤ
+  /-- The multiplicities along the total transforms of the corner blowups. -/
   cornerMultiplicity : Fin corners → ℤ
+  /-- The multiplicities of the labeled interior exceptional classes. -/
   labelMultiplicity : Fin labels → ℤ
 
 /-- The sum of the multiplicities in the marked ruled basis. -/

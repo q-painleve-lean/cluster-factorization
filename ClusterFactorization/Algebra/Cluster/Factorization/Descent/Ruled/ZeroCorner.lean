@@ -205,7 +205,7 @@ theorem ruledZeroCorner_inverseMultiplicity {input : StructuralInput} (s : Align
     let first := Fan.StarPath.CornerFirst.head root out.sourcePath
     let edge := Fan.StarPath.CornerFirst.head_edge root out.sourcePath
     let next := out.rebaseRuledCorner side marking
-    let inverse := side.rebaseCorner_inverseIndex .after marking first edge
+    let inverse := side.rebaseCornerInverseIndex .after marking first edge
     let p := out.source
     (p.fan.gram p.labels.size).toBilin' (out.synchronized.goalClass marked out.targetPath)
       (next.view.frame.coordinates p.labels.size (next.view.path.cornerExceptional p.labels.size inverse)) =

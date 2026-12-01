@@ -368,6 +368,7 @@ theorem MutationResult.auxiliaryEquivalence_onGenerators {p : PresentationShape}
 
 /-- A checked auxiliary pullback, including the formulas on the eliminated generators. -/
 structure MutationPullback {p : PresentationShape} {k : Fin p.labels.size} (r : MutationResult p k) where
+  /-- The integral pullback from the mutated auxiliary lattice to the original one. -/
   equivalence : r.shape.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates
   onGenerators : ∀ j, equivalence (generator r.shape j) = r.generatorImage j
   pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (equivalence x) (equivalence y) =

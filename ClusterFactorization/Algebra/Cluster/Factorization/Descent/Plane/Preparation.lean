@@ -22,8 +22,11 @@ open Boundary
 
 /-- A synchronized pair equipped with actual refinements of the plane on both sides. -/
 structure PlanePreparation (input : StructuralInput) where
+  /-- The synchronized pair with both fans presented as plane refinements. -/
   synchronized : AlignedSynchronization input
+  /-- The star-subdivision history from the plane fan to the synchronized source. -/
   source : Fan.StarPath planeFan synchronized.source.action.val.target.shape.fan
+  /-- The star-subdivision history from the plane fan to the synchronized target. -/
   target : Fan.StarPath planeFan synchronized.target.action.val.target.shape.fan
 
 /-- Normalize a marked plane basis by replaying its frame changes on the source. -/
@@ -32,7 +35,7 @@ def normalizePlane {input : StructuralInput} (sync : AlignedSynchronization inpu
     (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) : PlanePreparation input :=
   let out := sync.inSourceFrame r.frame
   let left := (r.path.toEndpoint out.property.1.symm).val
-  ⟨out.val, left, sync.inSourceFrame_targetPath r.frame target⟩
+  ⟨out.val, left, sync.targetPathInSourceFrame r.frame target⟩
 
 /-- The plane degree of the actual normalized source is the old intersection with the new line. -/
 theorem normalizePlane_degree {input : StructuralInput} (sync : AlignedSynchronization input)

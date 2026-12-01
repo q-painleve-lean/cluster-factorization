@@ -17,6 +17,7 @@ public section
 /-- A materialized matrix, storing its entries in row-major order. Keeping the array in a
 structure prevents a matrix-valued function from recomputing it at each application. -/
 structure Matrix.Cached (m n : ℕ) (α : Type*) where
+  /-- The flattened entries of the matrix in row-major order. -/
   entries : Array α
   size : entries.size = m * n
 

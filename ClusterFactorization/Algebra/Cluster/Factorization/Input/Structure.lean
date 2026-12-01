@@ -21,13 +21,19 @@ namespace ClusterFactorization
 
 /-- Finite candidate input, with matrix entries indexed first by row, then by column. -/
 structure RawInput where
+  /-- The raw decorated presentation at the domain of the proposed move word. -/
   source : RawPresentation
+  /-- The raw decorated presentation at the codomain of the proposed move word. -/
   target : RawPresentation
+  /-- The proposed integer pullback matrix, stored by rows. -/
   pullback : Array (Array ℤ)
+  /-- The proposed sign of the boundary orientation. -/
   orientation : ℤ
+  /-- The cyclic shift of the boundary origin. -/
   shift : ℕ
   deriving Repr
 
+/-- Validation errors for a serialized pair of presentations and its proposed pullback. -/
 inductive RawInput.DecodeError
   | badOrientation
   | shiftOutOfRange
@@ -71,12 +77,17 @@ theorem RawInput.decodePullback_serializes {raw : RawInput} {n d : ℕ}
 
 /-- Two validated presentations and an exact signed isometry between their specified lattices. -/
 structure StructuralInput where
+  /-- The validated source presentation of the factorization problem. -/
   source : Boundary.ValidatedPresentation
+  /-- The validated target presentation of the factorization problem. -/
   target : Boundary.ValidatedPresentation
   sameRank : target.rank = source.rank
   sameBoundarySize : target.shape.n = source.shape.n
+  /-- The orientation and cyclic shift relating the ordered boundaries. -/
   marking : BoundaryMarking source.shape.n
+  /-- The integral matrix of the prescribed pullback in the computed lattice bases. -/
   matrix : Matrix (Fin source.rank) (Fin source.rank) ℤ
+  /-- The certificate that the matrix defines the signed boundary pullback. -/
   pullback :
     let t : Boundary.Coordinates target.shape source.rank := sameRank ▸ target.contracted
     BoundaryPullback source.contracted.gram t.gram
@@ -215,6 +226,7 @@ structure StructuralInput.RestrictsAuxiliaryMap (a : StructuralInput)
 structure StructuralInput.AuxiliaryRestriction (source : Boundary.ValidatedPresentation)
     (q : PresentationShape) (L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates)
     (marking : BoundaryMarking source.shape.n) where
+  /-- The checked structural input obtained by restricting the auxiliary action. -/
   input : StructuralInput
   restriction : input.RestrictsAuxiliaryMap source q marking L.toLinearMap
 

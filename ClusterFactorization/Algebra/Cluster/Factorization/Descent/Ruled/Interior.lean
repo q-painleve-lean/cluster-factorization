@@ -24,7 +24,9 @@ open PresentationShape
 structure RuledInteriorMutation (p : PresentationShape) {k : ℕ} {base : Fan}
     (side : HirzebruchSection k) (frame : Fan.FrameChange (hirzebruchFan k) base)
     (i : Fin p.labels.size) where
+  /-- The ruled refinement transported through the mutation shear. -/
   sheared : side.Sheared frame
+  /-- The result of mutating the marked interior center. -/
   mutation : MutationResult p i
   mutation_eq : p.mutate i = .ok mutation
   charge_eq : p.charge i = base.rays[frame.rays side.ray]
@@ -549,7 +551,7 @@ theorem replay_positiveSection {input : StructuralInput} {k : ℕ} (s : RuledPre
   exact updated
 
 /-- Carry an old center into the path of the actual replayed mutation. -/
-def replay_retainedCenterIndex {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
+def replayRetainedCenterIndex {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
     {side : HirzebruchSection k} {i : Fin s.synchronized.source.action.val.target.shape.labels.size}
     (pivot : RuledInteriorMutation s.synchronized.source.action.val.target.shape side s.frame i)
     (c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size) :
@@ -567,7 +569,7 @@ theorem replay_retainedCenterData {input : StructuralInput} {k : ℕ} (s : Ruled
     (c : Fin s.source.edges.length ⊕ Fin s.synchronized.source.action.val.target.shape.labels.size)
     (proper : IsProperCenter _ s.source c) (hit : OnBaseRay _ s.source (s.frame.rays u) c) (distinct : c ≠ .inr i) :
     let out := pivot.replay s
-    let d := pivot.replay_retainedCenterIndex s c
+    let d := pivot.replayRetainedCenterIndex s c
     IsProperCenter _ out.source d ∧ OnBaseRay _ out.source (out.frame.rays u) d ∧
       centerMultiplicity _ out.source (out.synchronized.goalClass marked out.target) d =
         centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) c := by

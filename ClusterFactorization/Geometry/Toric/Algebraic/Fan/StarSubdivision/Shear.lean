@@ -99,7 +99,9 @@ theorem starSubdivide_shear_rays (f g : Fan) (v : ℤ × ℤ)
 
 /-- A transported refinement and its original list of edge positions. -/
 structure StarPath.Sheared {f g : Fan} (path : StarPath f g) (base : Fan) (v : ℤ × ℤ) where
+  /-- The endpoint fan after shearing the original refinement. -/
   fan : Fan
+  /-- The transported star-subdivision path over the sheared base. -/
   refinement : StarPath base fan
   rays_eq : fan.rays = g.rays.map (shearRay v)
   edges_eq : refinement.edges = path.edges

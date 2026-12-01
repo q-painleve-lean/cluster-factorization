@@ -19,6 +19,7 @@ namespace ClusterFactorization.Fan
 /-- An oriented identification of the ray cycles. Pairwise determinants record
 the unimodular frame change independently of a choice of matrix representation. -/
 structure FrameChange (f g : Fan) where
+  /-- The correspondence of rays from the source fan to the target fan. -/
   rays : Fin f.rays.size ≃ Fin g.rays.size
   succ_eq : ∀ i, rays (finRotate _ i) = finRotate _ (rays i)
   det_eq : ∀ i j, rayDet g.rays[rays i] g.rays[rays j] = rayDet f.rays[i] f.rays[j]

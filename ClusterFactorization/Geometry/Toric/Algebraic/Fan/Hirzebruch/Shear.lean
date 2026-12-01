@@ -43,7 +43,9 @@ private theorem sheared_point (side : HirzebruchSection k) (frame : FrameChange 
 
 /-- The sheared base and its new section and fiber marking, retaining cyclic positions. -/
 structure Sheared (side : HirzebruchSection k) (frame : FrameChange (hirzebruchFan k) base) where
+  /-- The ruled base after applying the section shear in the current frame. -/
   fan : Fan
+  /-- The identification from the standard Hirzebruch fan of the new index. -/
   marking : FrameChange (hirzebruchFan side.nextIndex) fan
   rays_eq : fan.rays = base.rays.map (shearRay base.rays[frame.rays side.ray])
   position_eq : ∀ i : Fin 4, (marking.rays i).val = (frame.rays i).val

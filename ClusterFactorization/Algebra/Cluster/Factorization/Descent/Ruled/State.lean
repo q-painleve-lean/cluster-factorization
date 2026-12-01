@@ -16,10 +16,15 @@ namespace ClusterFactorization.Descent
 
 /-- Actual ruled and plane refinements of a general synchronized pair. -/
 structure RuledPreparation (input : StructuralInput) (k : ℕ) where
+  /-- The synchronized pair underlying the ruled descent step. -/
   synchronized : Boundary.AlignedSynchronization input
+  /-- The framed Hirzebruch base of the source refinement. -/
   base : Fan
+  /-- The lattice and ray identification from the standard Hirzebruch fan to the source base. -/
   frame : Fan.FrameChange (hirzebruchFan k) base
+  /-- The refinement of the ruled base giving the current source fan. -/
   source : Fan.StarPath base synchronized.source.action.val.target.shape.fan
+  /-- The refinement of the plane fan giving the current target fan. -/
   target : Fan.StarPath planeFan synchronized.target.action.val.target.shape.fan
 
 namespace RuledPreparation
@@ -80,7 +85,7 @@ def normalizeRuled {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedS
     (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) : RuledPreparation input k :=
   let out := sync.inSourceFrame r.view.frame
   let path := (r.view.path.toEndpoint out.property.1.symm).val
-  ⟨out.val, r.base, r.marking, path, sync.inSourceFrame_targetPath r.view.frame target⟩
+  ⟨out.val, r.base, r.marking, path, sync.targetPathInSourceFrame r.view.frame target⟩
 
 /-- Read the degrees and total multiplicity after replaying the source frame changes. -/
 theorem normalizeRuled_coefficients {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
@@ -132,7 +137,7 @@ theorem normalizeRuled_sectionMultiplicities {input : StructuralInput} {k : ℕ}
     (sync.goalClass marking target) (refinement.marking.rays (hirzebruchPositiveSectionRay k)))
 
 /-- Identify a center in the reframed basis with the center in the actual replayed presentation. -/
-def normalizeRuled_centerIndex {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
+def normalizeRuledCenterIndex {input : StructuralInput} {k : ℕ} (sync : Boundary.AlignedSynchronization input)
     (r : RuledRefinement k sync.source.action.val.target.shape.fan)
     (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
     let p := sync.source.action.val.target.shape
@@ -154,7 +159,7 @@ theorem normalizeRuled_centerData {input : StructuralInput} {k : ℕ} (sync : Bo
     let e := r.view.frame
     let path := r.view.path
     let out := normalizeRuled sync r target
-    let d := normalizeRuled_centerIndex sync r target c
+    let d := normalizeRuledCenterIndex sync r target c
     let q := out.synchronized.source.action.val.target.shape
     IsProperCenter q out.source d ∧ OnBaseRay q out.source (out.frame.rays u) d ∧
       centerMultiplicity q out.source (out.synchronized.goalClass marking out.target) d =

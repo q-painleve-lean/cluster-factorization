@@ -276,7 +276,7 @@ private def pivotAtWithOppositeCenter (s : RuledPreparation input 0)
   | inr i =>
     let pivot := RuledInteriorMutation.compute p side s.frame s.source i hit.charge_eq
     let out := s.pivotAtInterior side marked i hit
-    let second := pivot.replay_retainedCenterIndex s d
+    let second := pivot.replayRetainedCenterIndex s d
     have distinct := oppositeSections_distinct p s.frame s.source (.inr i) d proper hit otherHit
     have data := pivot.replay_retainedCenterData s marked 2 d otherProper otherHit distinct.symm
     exact ⟨out.val, second, data.1, data.2.1, data.2.2, out.property.2.1⟩
@@ -286,7 +286,7 @@ private def pivotAtWithOppositeCenter (s : RuledPreparation input 0)
     let r := side.rebaseCorner neighbor.val s.frame first neighbor.property
     let retained := oppositeCenterAfterCorner p s.frame first neighbor.val neighbor.property d
     let out := s.pivotAtCorner side marked i proper hit
-    let second := normalizeRuled_centerIndex w r s.target retained
+    let second := normalizeRuledCenterIndex w r s.target retained
     rw [RuledPreparation.coefficients_def] at excess
     have a := oppositeCenterAfterCorner_data p s.frame H (w.centerMultiplicity_nonnegative marked valid s.target s.source)
       (w.goalClass_boundary_bounds marked s.target) first neighbor.val neighbor.property proper hit d otherProper otherHit excess

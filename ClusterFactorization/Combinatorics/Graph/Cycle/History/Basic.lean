@@ -427,7 +427,9 @@ theorem erase_reverseInsertions {n : ℕ} {c : Cycle n} (h : History n c) :
 
 /-- A history with all directed edges reflected and the final cycle length preserved. -/
 structure Reflection {n : ℕ} (c : Cycle n) where
+  /-- The cycle after reversing the boundary orientation. -/
   cycle : Cycle n
+  /-- The contraction history transported to the reflected cycle. -/
   history : History n cycle
   length_eq : cycle.vertices.length = c.vertices.length
 
@@ -716,7 +718,9 @@ def vertexAfterErase (removed : ℕ) (v : Vertex) : Vertex :=
 
 /-- The remaining cycle, with its weights and directed order certified. -/
 structure Erasure {n : ℕ} (c : Cycle n) (q : Fin c.vertices.length) where
+  /-- The cycle remaining after the selected vertex is erased. -/
   cycle : Cycle n
+  /-- The contraction history with the selected insertion removed. -/
   history : History n cycle
   vertices_eq : cycle.vertices =
     (c.vertices.eraseIdx q.val).map (vertexAfterErase c.vertices[q].id)

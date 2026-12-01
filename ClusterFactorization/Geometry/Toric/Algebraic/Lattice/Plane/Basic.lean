@@ -40,6 +40,7 @@ theorem plane_toricBoundary_eq_line (r : ℕ) (j : Fin planeFan.rays.size) :
     | inr i => simp [Fan.characterRelations]
   rw [Fan.toricBoundary_eq_reduce, planeClass, h, map_add, Fan.reduce_character, add_zero]
 
+/-- The coordinate position of the line class in the standard plane basis. -/
 def planeDegreeIndex : planeFan.RemainingRay := ⟨(2 : Fin 3), by decide⟩
 
 @[simp] theorem planeDegreeIndex_val : planeDegreeIndex.val.val = 2 :=

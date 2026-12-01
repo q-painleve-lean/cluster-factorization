@@ -30,7 +30,7 @@ def coordinates {f g : Fan} (path : StarPath f g) (r : ℕ) :
       (f.starCoordinatesEquiv edge r).prodCongr (LinearEquiv.refl ℤ tail) ≪≫ₗ
       rest.coordinates r
 
-@[simp] theorem coordinates_nil (f : Fan) (r : ℕ) (x : f.Coordinates r)
+theorem coordinates_nil (f : Fan) (r : ℕ) (x : f.Coordinates r)
     (c : Fin 0 → ℤ) : (StarPath.nil f).coordinates r (x, c) = x := by
   rfl
 

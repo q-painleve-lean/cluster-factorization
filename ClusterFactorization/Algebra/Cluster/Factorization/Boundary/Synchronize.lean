@@ -195,9 +195,13 @@ private def completeHistory (s t : PresentationShape) (size : s.n = t.n) : Histo
 
 /-- A pair of actual refinements with the same ordered abstract leaves. -/
 structure SynchronizedShapes (startSource startTarget : PresentationShape) where
+  /-- The source presentation after synchronizing the boundary histories. -/
   source : PresentationShape
+  /-- The target presentation after synchronizing the boundary histories. -/
   target : PresentationShape
+  /-- The source subdivisions used to realize the synchronized history. -/
   sourceWord : List Move
+  /-- The target subdivisions used to realize the synchronized history. -/
   targetWord : List Move
   same_splits : ∀ a, a ∈ source.history.addressed.splits.map Prod.fst ↔
     a ∈ target.history.addressed.splits.map Prod.fst
@@ -226,7 +230,9 @@ def synchronizeShapes (source target : PresentationShape) (size : source.n = tar
 
 /-- The accumulated admissible action at one side of a synchronized boundary. -/
 structure ReplayedSide (start : ValidatedPresentation) (finish : PresentationShape) where
+  /-- The moves replayed from the initial presentation to the prescribed shape. -/
   word : List Move
+  /-- The checked lattice action obtained by replaying the word. -/
   action : {a : StructuralInput // a.source = start}
   replayed : replayStructural start word = .ok action
   shape : action.val.target.shape = finish
@@ -404,10 +410,15 @@ theorem synchronizedResidual_appendTarget (input : StructuralInput)
 
 /-- Synchronization at arbitrary rank when the input's directed origins already match. -/
 structure AlignedSynchronization (input : StructuralInput) where
+  /-- The prescribed synchronized shape on the source side. -/
   sourceShape : PresentationShape
+  /-- The prescribed synchronized shape on the target side. -/
   targetShape : PresentationShape
+  /-- The replay from the original source to its synchronized shape. -/
   source : ReplayedSide input.source sourceShape
+  /-- The replay from the original target to its synchronized shape. -/
   target : ReplayedSide input.target targetShape
+  /-- Moves that undo the target preparation with its full lattice action. -/
   targetUndo : target.action.val.InverseReplay
   leaves : targetShape.history.addressed.leaves = sourceShape.history.addressed.leaves
   splits : ∀ a, a ∈ targetShape.history.addressed.splits.map Prod.fst ↔
@@ -469,19 +480,19 @@ theorem AlignedSynchronization.inSourceFrame_source_shape {input : StructuralInp
   (frameReplayStructural sync.source.action.val.target e).step.restriction.target_shape
 
 /-- The target refinement is retained by a source frame change. -/
-def AlignedSynchronization.inSourceFrame_targetPath {input : StructuralInput} (sync : AlignedSynchronization input)
+def AlignedSynchronization.targetPathInSourceFrame {input : StructuralInput} (sync : AlignedSynchronization input)
     {f base : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan)
     (path : Fan.StarPath base sync.target.action.val.target.shape.fan) :
     Fan.StarPath base (sync.inSourceFrame e).val.target.action.val.target.shape.fan :=
   let same := congrArg (fun step => step.val.target.shape.fan) (sync.inSourceFrame e).property.2
   (path.toEndpoint same.symm).val
 
-theorem AlignedSynchronization.inSourceFrame_targetPath_eq {input : StructuralInput} (sync : AlignedSynchronization input)
+theorem AlignedSynchronization.targetPathInSourceFrame_eq {input : StructuralInput} (sync : AlignedSynchronization input)
     {f base : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan)
     (path : Fan.StarPath base sync.target.action.val.target.shape.fan) :
     let same := congrArg (fun step => step.val.target.shape.fan) (sync.inSourceFrame e).property.2
-    sync.inSourceFrame_targetPath e path = (path.toEndpoint same.symm).val := by
-  unfold inSourceFrame_targetPath
+    sync.targetPathInSourceFrame e path = (path.toEndpoint same.symm).val := by
+  unfold targetPathInSourceFrame
   rfl
 
 /-- Reframe the target while keeping the synchronized source presentation. -/
@@ -490,7 +501,7 @@ def AlignedSynchronization.inTargetFrame {input : StructuralInput} (sync : Align
     {next : AlignedSynchronization input //
       next.target.action.val.target.shape.fan = f ∧ next.source.action = sync.source.action} := by
   let step := sync.target.inFrame e
-  let undo := sync.targetUndo.append (frameReplayStructural_inverse e)
+  let undo := sync.targetUndo.append (inverseFrameReplayStructural e)
     (frameReplayStructural sync.target.action.val.target e).step.restriction.source_eq
   let next : AlignedSynchronization input :=
     ⟨sync.sourceShape, _, sync.source, step, undo,
@@ -770,7 +781,9 @@ private theorem alignmentStructuralWord_succeeds (input : StructuralInput) :
 
 /-- The initial admissible word on the source and its effect on the boundary marking. -/
 structure SourceAlignment (input : StructuralInput) where
+  /-- The moves that bring the source boundary marking into alignment. -/
   word : List Move
+  /-- The checked pullback for the source alignment. -/
   action : {a : StructuralInput // a.source = input.source}
   replayed : replayStructural input.source word = .ok action
   admissible : action.val.Admissible

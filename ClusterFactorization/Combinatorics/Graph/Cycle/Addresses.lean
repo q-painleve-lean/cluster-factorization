@@ -25,7 +25,9 @@ namespace ClusterFactorization.Boundary
 
 /-- An edge of the minimal cycle and a path of left and right subdivisions. -/
 structure Address where
+  /-- The index of the edge in the original boundary cycle. -/
   root : ℕ
+  /-- The successive choices of child edges below the original edge. -/
   path : List Bool
   deriving DecidableEq, Repr
 
@@ -106,7 +108,9 @@ def Address.endpoints (a : Address) (n : ℕ) : Sum ℕ Address × Sum ℕ Addre
 
 /-- Addresses of current edges and a chronological association of split addresses to vertex IDs. -/
 structure Addressed {n : ℕ} (c : Cycle n) where
+  /-- The addresses of the current edges, in cyclic order. -/
   leaves : List Address
+  /-- The split edge addresses paired with the inserted vertex IDs, in insertion order. -/
   splits : List (Address × ℕ)
   length_eq : leaves.length = c.vertices.length
 

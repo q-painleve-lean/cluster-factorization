@@ -233,11 +233,13 @@ theorem rayIndexBeforeErase_def (q i : ℕ) : rayIndexBeforeErase q i = if i < q
 
 /-- A decorated inverse star result preserves the ray of each surviving boundary vertex. -/
 structure UnstarResult (p : PresentationShape) (q : Fin p.fan.rays.size) where
+  /-- The decorated presentation after the inverse star subdivision. -/
   shape : PresentationShape
   fan_ok : p.fan.unstarSubdivide q = .ok shape.fan
   labels_avoid : ∀ i : Fin p.labels.size, p.labels[i] ≠ q
   labels_size : shape.labels.size = p.labels.size
   n_eq : shape.n = p.n
+  /-- The deletion of the corresponding boundary vertex from the contraction history. -/
   erasure : Boundary.History.Erasure p.cycle (p.rayOfVertex.symm q)
   cycle_eq : shape.cycle.vertices = erasure.cycle.vertices
   alignment : ∀ i : Fin erasure.cycle.vertices.length,

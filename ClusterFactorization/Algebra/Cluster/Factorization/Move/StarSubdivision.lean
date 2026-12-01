@@ -21,6 +21,7 @@ namespace ClusterFactorization.PresentationShape
 /-- The recomputed pullback of a star subdivision at arbitrary contracted rank. -/
 structure StructuralStarStep (source : Boundary.ValidatedPresentation)
     (edge : Fin source.shape.cycle.vertices.length) where
+  /-- The checked structural pullback for the star subdivision. -/
   input : StructuralInput
   source_eq : input.source = source
   target_shape : input.target.shape = source.shape.starSubdivide edge

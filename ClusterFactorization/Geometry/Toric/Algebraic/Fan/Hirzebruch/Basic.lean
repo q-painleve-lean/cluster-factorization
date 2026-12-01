@@ -51,9 +51,11 @@ namespace ClusterFactorization.Descent
       change (Finset.univ.filter crossing).card = 1
       decide⟩
 
+/-- The index of the reference fiber ray in the standard Hirzebruch fan. -/
 abbrev hirzebruchFiberRay (k : ℕ) : Fin (hirzebruchFan k).rays.size :=
   ⟨3, by change 3 < 4; decide⟩
 
+/-- The index of the negative section ray in the standard Hirzebruch fan. -/
 abbrev hirzebruchSectionRay (k : ℕ) : Fin (hirzebruchFan k).rays.size :=
   ⟨0, by change 0 < 4; decide⟩
 

@@ -24,11 +24,11 @@ theorem planeOppositeEdge_def (axis : Fin planeFan.rays.size) : planeOppositeEdg
   unfold planeOppositeEdge
   rfl
 
-@[simp] theorem planeOppositeEdge_symm (axis : Fin planeFan.rays.size) :
+theorem planeOppositeEdge_symm (axis : Fin planeFan.rays.size) :
     (finRotate _).symm (planeOppositeEdge axis) = axis := by
   rw [planeOppositeEdge_def, Equiv.symm_apply_apply]
 
-@[simp] theorem planeOppositeEdge_pred (edge : Fin planeFan.rays.size) :
+theorem planeOppositeEdge_pred (edge : Fin planeFan.rays.size) :
     planeOppositeEdge ((finRotate _).symm edge) = edge := by
   rw [planeOppositeEdge_def, Equiv.apply_symm_apply]
 

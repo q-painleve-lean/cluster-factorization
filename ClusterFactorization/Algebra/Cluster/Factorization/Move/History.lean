@@ -29,7 +29,9 @@ inductive HistoryOrderError
 
 /-- A new insertion history with the same ordered boundary addresses. -/
 structure HistoryOrder (p : PresentationShape) where
+  /-- The boundary cycle obtained in the new insertion order. -/
   cycle : Cycle p.n
+  /-- The contraction history of the reordered cycle. -/
   history : History p.n cycle
   leaves : history.addressed.leaves = p.history.addressed.leaves
 

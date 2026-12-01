@@ -106,10 +106,10 @@ private def chargeKernelToQuotientDual :
   exact (LinearEquiv.ofEq _ _ ker).trans
     ((e.ofSubmodule' annihilator).trans p.chargeDual.range.dualQuotEquivDualAnnihilator.symm)
 
-private theorem chargeKernelToQuotientDual_mkQ (x : (chargeMap p.charge).ker) (a : p.LabelCoordinates) :
-    p.chargeKernelToQuotientDual x (p.chargeDual.range.mkQ a) = ∑ i, a i * x.val i := by
+private theorem chargeKernelToQuotientDual_mk (x : (chargeMap p.charge).ker) (a : p.LabelCoordinates) :
+    p.chargeKernelToQuotientDual x (Submodule.Quotient.mk a) = ∑ i, a i * x.val i := by
   unfold chargeKernelToQuotientDual
-  rw [LinearEquiv.trans_apply, LinearEquiv.trans_apply, Submodule.mkQ_apply,
+  rw [LinearEquiv.trans_apply, LinearEquiv.trans_apply,
     Submodule.dualQuotEquivDualAnnihilator_symm_apply_mk]
   change (((LinearEquiv.piRing ℤ ℤ _ ℤ).symm x.val : Module.Dual ℤ p.LabelCoordinates) a) = _
   exact LinearEquiv.piRing_symm_apply ℤ _ _
@@ -196,8 +196,8 @@ def boundaryQuotientEquiv :
       rfl)
 
 @[simp] theorem boundaryQuotientEquiv_exceptional (i : Fin p.labels.size) :
-    p.boundaryQuotientEquiv (p.boundarySpan.mkQ (p.exceptional i)) =
-      p.chargeDual.range.mkQ (Pi.single i 1) :=
+    p.boundaryQuotientEquiv (Submodule.Quotient.mk (p.exceptional i)) =
+      Submodule.Quotient.mk (Pi.single i 1) :=
   p.toChargeQuotient_exceptional i
 
 end PresentationShape
@@ -212,9 +212,9 @@ noncomputable def Boundary.Coordinates.boundaryQuotientEquivCharge {p : Presenta
 @[simp] theorem Boundary.Coordinates.boundaryQuotientEquivCharge_exceptional {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}
     (checked : Boundary.coordinates p = .ok ⟨d, data⟩)
     (i : Fin p.labels.size) :
-    Boundary.Coordinates.boundaryQuotientEquivCharge checked (data.boundarySpan.mkQ
+    Boundary.Coordinates.boundaryQuotientEquivCharge checked (Submodule.Quotient.mk
       (data.projection (p.exceptional i))) =
-      p.chargeDual.range.mkQ (Pi.single i 1) := by
+      Submodule.Quotient.mk (Pi.single i 1) := by
   rw [← Boundary.Coordinates.boundaryQuotientEquiv_mkQ checked, boundaryQuotientEquivCharge,
     LinearEquiv.trans_apply, LinearEquiv.symm_apply_apply, p.boundaryQuotientEquiv_exceptional]
 
@@ -259,8 +259,8 @@ theorem Boundary.Coordinates.chargeKernelEquiv_pair_exceptional {p : Presentatio
   rw [symm.eq, data.projection_pairing, ← boundaryOrthogonalToQuotientDual_mkQ (data := data)]
   unfold chargeKernelEquiv
   rw [LinearEquiv.trans_apply, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply,
-    LinearEquiv.dualMap_apply, Boundary.Coordinates.boundaryQuotientEquivCharge_exceptional checked,
-    p.chargeKernelToQuotientDual_mkQ]
+    LinearEquiv.dualMap_apply, Submodule.mkQ_apply,
+    Boundary.Coordinates.boundaryQuotientEquivCharge_exceptional checked, p.chargeKernelToQuotientDual_mk]
   simp [Pi.single_apply]
 
 @[simp] theorem Boundary.Coordinates.chargeKernelEquiv_symm_apply {p : PresentationShape} {d : ℕ} {data : Boundary.Coordinates p d}

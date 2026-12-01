@@ -236,15 +236,15 @@ theorem neg_reflected_succAbove {n : ℕ} [NeZero n] (j i : Fin n) :
     split <;> split <;> omega
 
 /-- Reverse an indexed cycle while fixing the origin. -/
-@[expose] def reflectIndices {n m : ℕ} (size : n = m) [NeZero n] : Fin n ≃ Fin m :=
+@[expose] def reflectIndices {n m : ℕ} (size : n = m) : Fin n ≃ Fin m :=
   (Equiv.neg (Fin n)).trans (finCongr size)
 
-theorem finCongr_neg {n m : ℕ} [NeZero n] [NeZero m] (size : n = m) (i : Fin n) :
+theorem finCongr_neg {n m : ℕ} (size : n = m) (i : Fin n) :
     finCongr size (-i) = -(finCongr size i) := by
   subst m
   rfl
 
-theorem reflectIndices_apply {n m : ℕ} (size : n = m) [NeZero n] [NeZero m] (i : Fin n) :
+theorem reflectIndices_apply {n m : ℕ} (size : n = m) (i : Fin n) :
     reflectIndices size i = -(finCongr size i) :=
   finCongr_neg size i
 
@@ -258,25 +258,25 @@ theorem val_reflectIndices {n m : ℕ} [NeZero n] (size : n = m) (i : Fin n) :
   · rw [ite_eq_right zero, ite_eq_right (fun h => zero (congrArg Fin.val h))]
 
 /-- Cast to the target size before reflecting, or reflect directly across the size equality. -/
-theorem reflectIndices_finCongr {n m : ℕ} [NeZero n] [NeZero m] (size : n = m) (i : Fin n) :
+theorem reflectIndices_finCongr {n m : ℕ} (size : n = m) (i : Fin n) :
     reflectIndices rfl (finCongr size i) = reflectIndices size i := by
   subst m
   rfl
 
-theorem reflectIndices_succ {n m : ℕ} (size : n = m) [NeZero n] [NeZero m] (i : Fin n) :
+theorem reflectIndices_succ {n m : ℕ} (size : n = m) [NeZero m] (i : Fin n) :
     reflectIndices size (finRotate _ i) = (finRotate _).symm (reflectIndices size i) := by
   subst m
   change -(finRotate n i) = (finRotate n).symm (-i)
   apply (finRotate n).injective
   rw [Equiv.apply_symm_apply, finRotate_apply, finRotate_apply, neg_add, add_assoc, neg_add_cancel, add_zero]
 
-theorem reflectIndices_rev {n m : ℕ} (size : n = m) [NeZero n] [NeZero m] (i : Fin m) :
+theorem reflectIndices_rev {n m : ℕ} (size : n = m) [NeZero m] (i : Fin m) :
     reflectIndices size (finCongr size.symm i.rev) = finRotate _ i := by
   subst m
   change -i.rev = finRotate n i
   rw [← neg_rotate_eq_rev i, neg_neg]
 
-theorem reflectIndices_succAbove {n m : ℕ} (size : n = m) [NeZero n] [NeZero m]
+theorem reflectIndices_succAbove {n m : ℕ} (size : n = m) [NeZero m]
     (j : Fin m) (i : Fin n) :
     reflectIndices (congrArg (· + 1) size) ((finCongr size.symm j.rev).succ.succAbove i) =
       j.succ.succAbove (reflectIndices size i) := by
@@ -289,14 +289,14 @@ theorem reflectIndices_inserted {n m : ℕ} (size : n = m) (j : Fin m) :
   subst m
   exact neg_reflected_inserted j
 
-theorem reflectIndices_cast {n m n' m' : ℕ} [NeZero n] [NeZero n']
+theorem reflectIndices_cast {n m n' m' : ℕ}
     (s : n = m) (e : n = n') (f : m = m') (i : Fin n) :
     finCongr f (reflectIndices s i) = reflectIndices (e.symm.trans (s.trans f)) (finCongr e i) := by
   subst m n' m'
   rfl
 
 /-- A reflection from one cyclic index type to another has the reflected inverse. -/
-theorem reflectIndices_symm {n m : ℕ} [NeZero n] [NeZero m] (size : n = m) :
+theorem reflectIndices_symm {n m : ℕ} (size : n = m) :
     (reflectIndices size).symm = reflectIndices size.symm := by
   subst m
   ext i
@@ -304,7 +304,7 @@ theorem reflectIndices_symm {n m : ℕ} [NeZero n] [NeZero m] (size : n = m) :
 
 /-- Reflecting an origin and translating is equivalent to reflecting the translated
 original position. -/
-theorem reflectIndices_cycleIndices {a b c d : ℕ} [NeZero b] [NeZero c]
+theorem reflectIndices_cycleIndices {a b c d : ℕ} [NeZero c]
     (src : a = b) (tgt : c = d) (rays : b = d) (vertices : c = a) (u : Fin b) (i : Fin c) :
     cycleIndices tgt (reflectIndices rays u) i =
       reflectIndices rays (cycleIndices src u (reflectIndices vertices i)) := by

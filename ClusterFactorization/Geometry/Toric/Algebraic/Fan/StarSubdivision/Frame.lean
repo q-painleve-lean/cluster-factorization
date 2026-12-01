@@ -86,16 +86,22 @@ namespace ClusterFactorization.Fan
 
 /-- A star path ending in a chosen frame of the actual fan. -/
 structure FramedPath (base actual : Fan) where
+  /-- The final refinement fan before changing its lattice frame. -/
   fan : Fan
+  /-- The subdivision history from the base fan to the final refinement fan. -/
   path : StarPath base fan
+  /-- The identification of the final refinement fan with the actual fan. -/
   frame : FrameChange fan actual
 
 namespace StarPath
 
 /-- The same subdivision path based on an identified ray cycle. -/
 structure Reindexed {f g : Fan} (path : StarPath f g) (base : Fan) where
+  /-- The final fan after carrying the subdivision path through the frame. -/
   fan : Fan
+  /-- The transported path from the new base to the reindexed fan. -/
   refinement : StarPath base fan
+  /-- The induced frame from the original endpoint to the reindexed endpoint. -/
   frame : FrameChange g fan
   length_eq : refinement.edges.length = path.edges.length
 

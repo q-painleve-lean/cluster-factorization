@@ -24,7 +24,9 @@ inductive Orientation
 
 /-- A signed cyclic boundary identification. -/
 structure BoundaryMarking (n : ℕ) where
+  /-- Whether the correspondence preserves or reverses the cyclic orientation. -/
   orientation : Orientation
+  /-- The position of the marked origin in the resulting cyclic order. -/
   shift : Fin n
   deriving DecidableEq, Repr
 
@@ -204,6 +206,7 @@ theorem Orientation.sign_of_ofSign {sign : ℤ} {orientation : Orientation}
       exact neg.symm
     · cases h
 
+/-- Transport a boundary marking along an equality of boundary sizes. -/
 @[expose] def BoundaryMarking.transport {n m : ℕ} (h : n = m) (marking : BoundaryMarking n) :
     BoundaryMarking m := ⟨marking.orientation, finCongr h marking.shift⟩
 
