@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Mutation
+public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Subdivision
 

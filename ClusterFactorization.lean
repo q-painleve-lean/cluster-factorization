@@ -14,7 +14,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.F
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.SectionBlock
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.TrackedExit
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Complete
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Mutation
+public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Refinement
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Comparison
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Generators

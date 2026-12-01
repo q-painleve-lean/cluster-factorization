@@ -6,20 +6,13 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import Init.Data.Vector.OfFn
+public import ClusterFactorization.Data.Vector.OfFn
 public import Mathlib.LinearAlgebra.Matrix.Array
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 
 /-! # Materializing finite matrices and linear maps -/
 
 public section
-
-/-- Reading a materialized vector gives back the generator function. -/
-@[simp] theorem Vector.get_ofFn_eq {n : ℕ} {α : Type*} (f : Fin n → α) :
-    (Vector.ofFn f).get = f := by
-  funext i
-  change (Vector.ofFn f)[i.val] = f i
-  exact Vector.getElem_ofFn i.isLt
 
 /-- A materialized matrix, storing its entries in row-major order. Keeping the array in a
 structure prevents a matrix-valued function from recomputing it at each application. -/
@@ -43,12 +36,12 @@ def Matrix.Cached.toMatrix {m n : ℕ} {α : Type*} (A : Matrix.Cached m n α) :
   exact A.ofArray_toArray
 
 /-- Materialize the image of each basis vector once, keeping it as a column. -/
-@[noinline] def LinearMap.cachedMatrix {m n : ℕ} (f : (Fin n → ℤ) →ₗ[ℤ] Fin m → ℤ) :
-    Matrix.Cached m n ℤ :=
+@[noinline] def LinearMap.cachedMatrix {R : Type*} [CommSemiring R] {m n : ℕ} (f : (Fin n → R) →ₗ[R] Fin m → R) :
+    Matrix.Cached m n R :=
   let columns := Vector.ofFn fun j => Vector.ofFn (f (Pi.single j 1))
   Matrix.cache (Matrix.of fun i j => (columns.get j).get i)
 
-@[simp] theorem LinearMap.cachedMatrix_eq {m n : ℕ} (f : (Fin n → ℤ) →ₗ[ℤ] Fin m → ℤ) :
+@[simp] theorem LinearMap.cachedMatrix_eq {R : Type*} [CommSemiring R] {m n : ℕ} (f : (Fin n → R) →ₗ[R] Fin m → R) :
     f.cachedMatrix.toMatrix = f.toMatrix' := by
   unfold LinearMap.cachedMatrix
   dsimp only
@@ -57,15 +50,15 @@ def Matrix.Cached.toMatrix {m n : ℕ} {α : Type*} (A : Matrix.Cached m n α) :
   simp only [Matrix.of_apply, Vector.get_ofFn_eq, LinearMap.toMatrix'_apply]
 
 /-- Cache the matrix of a linear map upon its first application. -/
-def LinearMap.cache {m n : ℕ} (f : (Fin n → ℤ) →ₗ[ℤ] Fin m → ℤ) :
-    (Fin n → ℤ) →ₗ[ℤ] Fin m → ℤ :=
+def LinearMap.cache {R : Type*} [CommSemiring R] {m n : ℕ} (f : (Fin n → R) →ₗ[R] Fin m → R) :
+    (Fin n → R) →ₗ[R] Fin m → R :=
   let entries := Thunk.mk fun _ => f.cachedMatrix
   let map := fun _ : Unit => entries.get.toMatrix.toLin'
   { toFun := fun x => map () x
     map_add' := fun x y => (map ()).map_add x y
     map_smul' := fun a x => (map ()).map_smul a x }
 
-@[simp] theorem LinearMap.cache_eq {m n : ℕ} (f : (Fin n → ℤ) →ₗ[ℤ] Fin m → ℤ) :
+@[simp] theorem LinearMap.cache_eq {R : Type*} [CommSemiring R] {m n : ℕ} (f : (Fin n → R) →ₗ[R] Fin m → R) :
     f.cache = f := by
   apply LinearMap.ext
   intro x
@@ -73,30 +66,30 @@ def LinearMap.cache {m n : ℕ} (f : (Fin n → ℤ) →ₗ[ℤ] Fin m → ℤ) 
   rw [LinearMap.cachedMatrix_eq, Matrix.toLin'_toMatrix']
 
 /-- Cache a coordinate linear map using the supplied orderings of its indices. -/
-def LinearMap.cacheReindexed {ι κ : Type*} {m n : ℕ} (source : ι ≃ Fin n) (target : κ ≃ Fin m)
-    (f : (ι → ℤ) →ₗ[ℤ] κ → ℤ) : (ι → ℤ) →ₗ[ℤ] κ → ℤ :=
-  let e := LinearEquiv.piCongrLeft' ℤ (fun _ : ι => ℤ) source
-  let g := LinearEquiv.piCongrLeft' ℤ (fun _ : κ => ℤ) target
+def LinearMap.cacheReindexed {R : Type*} [CommSemiring R] {ι κ : Type*} {m n : ℕ} (source : ι ≃ Fin n) (target : κ ≃ Fin m)
+    (f : (ι → R) →ₗ[R] κ → R) : (ι → R) →ₗ[R] κ → R :=
+  let e := LinearEquiv.piCongrLeft' R (fun _ : ι => R) source
+  let g := LinearEquiv.piCongrLeft' R (fun _ : κ => R) target
   let tabulated := LinearMap.cache (g.toLinearMap.comp (f.comp e.symm.toLinearMap))
   g.symm.toLinearMap.comp (tabulated.comp e.toLinearMap)
 
-@[simp] theorem LinearMap.cacheReindexed_eq {ι κ : Type*} {m n : ℕ}
-    (source : ι ≃ Fin n) (target : κ ≃ Fin m) (f : (ι → ℤ) →ₗ[ℤ] κ → ℤ) :
+@[simp] theorem LinearMap.cacheReindexed_eq {R : Type*} [CommSemiring R] {ι κ : Type*} {m n : ℕ}
+    (source : ι ≃ Fin n) (target : κ ≃ Fin m) (f : (ι → R) →ₗ[R] κ → R) :
     f.cacheReindexed source target = f := by
   ext x i
   simp only [LinearMap.cacheReindexed, LinearMap.cache_eq, LinearMap.comp_apply, LinearEquiv.coe_coe,
     LinearEquiv.symm_apply_apply]
 
 /-- Cache both directions of a coordinate equivalence in the supplied index orderings. -/
-def LinearEquiv.cacheReindexed {ι κ : Type*} {m n : ℕ} (e : (ι → ℤ) ≃ₗ[ℤ] (κ → ℤ))
-    (source : ι ≃ Fin n) (target : κ ≃ Fin m) : (ι → ℤ) ≃ₗ[ℤ] (κ → ℤ) :=
+def LinearEquiv.cacheReindexed {R : Type*} [CommSemiring R] {ι κ : Type*} {m n : ℕ} (e : (ι → R) ≃ₗ[R] (κ → R))
+    (source : ι ≃ Fin n) (target : κ ≃ Fin m) : (ι → R) ≃ₗ[R] (κ → R) :=
   LinearEquiv.ofLinearMap (e.toLinearMap.cacheReindexed source target)
     (e.symm.toLinearMap.cacheReindexed target source)
     (by simp only [LinearMap.cacheReindexed_eq, e.comp_symm])
     (by simp only [LinearMap.cacheReindexed_eq, e.symm_comp])
 
-@[simp] theorem LinearEquiv.cacheReindexed_eq {ι κ : Type*} {m n : ℕ}
-    (e : (ι → ℤ) ≃ₗ[ℤ] (κ → ℤ)) (source : ι ≃ Fin n) (target : κ ≃ Fin m) :
+@[simp] theorem LinearEquiv.cacheReindexed_eq {R : Type*} [CommSemiring R] {ι κ : Type*} {m n : ℕ}
+    (e : (ι → R) ≃ₗ[R] (κ → R)) (source : ι ≃ Fin n) (target : κ ≃ Fin m) :
     e.cacheReindexed source target = e := by
   apply LinearEquiv.toLinearMap_injective
   change e.toLinearMap.cacheReindexed source target = e.toLinearMap

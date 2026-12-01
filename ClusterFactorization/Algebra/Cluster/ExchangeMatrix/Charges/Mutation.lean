@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.ExchangeMatrix.Charges.Basic
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Mutation
+public import ClusterFactorization.Algebra.Cluster.ExchangeMatrix.Charges.Shear
 public import TauCeti.Algebra.Cluster.ExchangeMatrix.Factorization
 
 import Mathlib.Tactic.FinCases

@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Hom
+public import ClusterFactorization.Algebra.Cluster.ExchangeMatrix.Charges.Hom
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Quotient
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Unimodular
 public import Mathlib.LinearAlgebra.BilinearForm.Orthogonal

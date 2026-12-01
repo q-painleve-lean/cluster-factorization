@@ -19,8 +19,36 @@ namespace ClusterFactorization.Lattice
 variable {M N : Type*} [AddCommGroup M] [Module ℤ M] [AddCommGroup N] [Module ℤ N]
 
 /-- Add the nonnegative integer combinations of the marks to their integral dual cone. -/
-@[expose] def numericalMonoid (B : LinearMap.BilinForm ℤ M) (marks : Set M) : AddSubmonoid M :=
+def numericalMonoid (B : LinearMap.BilinForm ℤ M) (marks : Set M) : AddSubmonoid M :=
   AddSubmonoid.closure marks ⊔ (PointedCone.dual B.flip marks).toAddSubmonoid
+
+theorem numericalMonoid_def (B : LinearMap.BilinForm ℤ M) (marks : Set M) :
+    numericalMonoid B marks =
+      AddSubmonoid.closure marks ⊔ (PointedCone.dual B.flip marks).toAddSubmonoid := by
+  rfl
+
+/-- Every element is a sum of a combination of marks and a class in their dual cone. -/
+theorem mem_numericalMonoid_iff {B : LinearMap.BilinForm ℤ M} {marks : Set M} {x : M} :
+    x ∈ numericalMonoid B marks ↔
+      ∃ a ∈ AddSubmonoid.closure marks, ∃ d, (∀ y ∈ marks, 0 ≤ B d y) ∧ a + d = x := by
+  rw [numericalMonoid_def, AddSubmonoid.mem_sup]
+  rfl
+
+theorem mem_numericalMonoid_of_mem_closure {B : LinearMap.BilinForm ℤ M} {marks : Set M} {x : M}
+    (hx : x ∈ AddSubmonoid.closure marks) : x ∈ numericalMonoid B marks :=
+  AddSubmonoid.mem_sup_left hx
+
+theorem mem_numericalMonoid_of_pairing_nonneg {B : LinearMap.BilinForm ℤ M} {marks : Set M} {x : M}
+    (hx : ∀ y ∈ marks, 0 ≤ B x y) : x ∈ numericalMonoid B marks :=
+  AddSubmonoid.mem_sup_right hx
+
+/-- A functional nonnegative on the marks and on their dual is nonnegative on the numerical monoid. -/
+theorem numericalMonoid_le_nonneg {B : LinearMap.BilinForm ℤ M} {marks : Set M} (L : M →ₗ[ℤ] ℤ)
+    (mark : ∀ x ∈ marks, 0 ≤ L x)
+    (dual : ∀ x, (∀ y ∈ marks, 0 ≤ B x y) → 0 ≤ L x) :
+    numericalMonoid B marks ≤ (AddSubmonoid.nonneg ℤ).comap L.toAddMonoidHom := by
+  rw [numericalMonoid_def]
+  exact sup_le (AddSubmonoid.closure_le.mpr mark) fun x hx => dual x hx
 
 /-- An adjoint pair transports the numerical monoids when each map sends the
 opposite marks to nonnegative sums of marks. -/

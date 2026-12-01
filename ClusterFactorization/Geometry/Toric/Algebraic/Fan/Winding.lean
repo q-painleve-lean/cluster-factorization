@@ -115,19 +115,6 @@ theorem existsUnique_windingCut (f : Fan) :
   simpa only [Finset.mem_filter, Finset.mem_univ, true_and] using
     Finset.card_eq_one_iff_existsUnique.mp f.smoothCycle.winding
 
-private theorem rotate_strictMono {α : Type*} [Preorder α] {n : ℕ} (g : Fin n → α)
-    (h : ∀ i : Fin n, (i : ℕ) + 1 < n → g i < g (finRotate n i)) : StrictMono g := by
-  cases n with
-  | zero => exact fun {i} => i.elim0
-  | succ n =>
-    apply Fin.strictMono_iff_lt_succ.mpr
-    intro i
-    have heq : finRotate (n + 1) i.castSucc = i.succ := by
-      apply Fin.val_injective
-      rw [coe_finRotate_of_ne_last (by simpa [Fin.ext_iff] using i.isLt.ne)]
-      rfl
-    simpa only [heq] using h i.castSucc (Nat.succ_lt_succ i.isLt)
-
 /-- A sequence with adjacent determinant one and a single winding can be
 rotated at its cut to put the direction keys in strict order. -/
 theorem exists_strictMono_direction_of_det_winding (rays : Array (ℤ × ℤ))
@@ -140,7 +127,7 @@ theorem exists_strictMono_direction_of_det_winding (rays : Array (ℤ × ℤ))
         let u := rays[finCycle (finRotate _ cut) i]
         directionKey ((u.1 : 𝕜), (u.2 : 𝕜))) := by
   obtain ⟨cut, _, unique⟩ := Finset.card_eq_one_iff_existsUnique.mp winding
-  refine ⟨cut, rotate_strictMono _ fun i hi => ?_⟩
+  refine ⟨cut, Fin.strictMono_of_lt_finRotate _ fun i hi => ?_⟩
   have := cut.neZero
   let j := finCycle (finRotate _ cut) i
   have hj : j ≠ cut := by

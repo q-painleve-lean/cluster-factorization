@@ -8,7 +8,6 @@ import ClusterFactorization
 import ClusterFactorization.Combinatorics.Graph.Cycle.Erasure
 import Mathlib.LinearAlgebra.Matrix.BilinearForm
 import Mathlib.Logic.Equiv.Fin.Rotate
-import Mathlib.Data.List.Rotate
 import ClusterFactorization.Control.Except
 import ClusterFactorization.Data.List.InsertIdx
 import ClusterFactorization.Data.List.Rotate
@@ -847,13 +846,6 @@ private theorem lift_cyclic_intersection (cycle : Cycle m) (lower : m ≤ cycle.
     (cyclePairing_subdivide_inserted edge i)
 
 
-private theorem orthogonalStep_pairing {M : Type*} [AddCommGroup M] [Module ℤ M]
-    (B : LinearMap.BilinForm ℤ M) (symmetry : B.IsSymm) (c x y : M) (square : B c c = -1) :
-    B (x + B x c • c) (y + B y c • c) = B x y + B x c * B y c := by
-  simp only [map_add, map_zsmul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul,
-    symmetry.eq c y, square]
-  ring
-
 private theorem contractStep_named_pairing (p : Presentation) (symmetry : p.pairing.IsSymm)
     (cycle : Cycle m) (lower : m ≤ cycle.vertices.length) (edge : Fin cycle.vertices.length)
     (name : Fin (cycle.subdivide lower edge).vertices.length ↪ Ray)
@@ -873,7 +865,7 @@ private theorem contractStep_named_pairing (p : Presentation) (symmetry : p.pair
     (incidence _ _ (fun eq => different (resize.injective eq))).trans
       (cyclePairing_cast (cycle.length_subdivide lower edge).symm i j)
   dsimp only [Presentation.removeBoundary, nameBeforeInsert, Function.Embedding.coeFn_mk]
-  rw [orthogonalStep_pairing _ symmetry _ _ _ square]
+  rw [Lattice.pairing_add_pairing_smul _ symmetry _ _ _ square]
   change p.pairing (P (p.strict (name (resize (edge.succ.succAbove i)))))
       (P (p.strict (name (resize (edge.succ.succAbove j))))) +
       p.pairing (P (p.strict (name (resize (edge.succ.succAbove i))))) (P (p.strict (name (resize edge.succ)))) *
@@ -1226,7 +1218,7 @@ private theorem Presentation.retainedNames (p : Presentation) (valid : p.Valid) 
     rw [← eq, List.filter_map]
     congr 2
   rw [filtered]
-  exact List.filter_rotate_idxOf p.rays p.origin keep (p.origin_mem valid).1
+  exact List.filter_rotate_idxOf p.rays p.origin keep
     (by simpa [keep] using (p.origin_mem valid).2)
 
 private theorem Presentation.retainedCoordinates (p : Presentation) (valid : p.Valid) :
@@ -3034,8 +3026,10 @@ private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.label
     apply List.contains_iff_mem.mpr
     rw [← neg]
     exact encodedRay_mem p j
+  -- The mutation branch uses the encoded presentation for both finite lookups.
   change exchange P k.val = _
   simp only [exchange, found, bind, Option.bind, opposite, Bool.not_true, Bool.false_eq_true, ite_false]
+  -- Name the target record so that the coordinate encoding can be rewritten as a presentation.
   change some (transition P {q with labels := q.labels.set k.val (-v)} Marking.identity
     (fun u => let old := unshear v u
       P.toric old + if old = v then -P.exceptional k.val
@@ -3049,10 +3043,12 @@ private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.label
     let old := r.rayIndex j
     have h : r.shape.fan.rays[j] = shearRay v p.fan.rays[old] := by
       simpa only [Equiv.symm_apply_apply, old, v] using r.shear_at old
+    -- On a toric generator the encoded transition uses the old ray found by the inverse shear.
     change encodedAuxiliary p (P.toric (unshear v r.shape.fan.rays[j]) + _) =
       r.auxiliaryPullback.equivalence (r.shape.generator (.inl j))
     rw [h, unshear_shear, r.auxiliaryPullback.onGenerators, PresentationShape.MutationResult.generatorImage]
     have axis : p.fan.rays[old] = v ↔ old = p.labels[k] := p.fan.ray_index_injective.eq_iff
+    -- Align the two tests for the shear axis before comparing the correction terms.
     change encodedAuxiliary p (P.toric p.fan.rays[old] +
       (if p.fan.rays[old] = v then -P.exceptional k.val
         else if p.fan.rays[old] = -v then fiber P v - P.exceptional k.val else 0)) =
@@ -3066,11 +3062,13 @@ private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.label
   · intro j
     let i := finCongr r.labels_size j
     have hj : finCongr r.labels_size.symm i = j := by apply Fin.ext; rfl
+    -- The exceptional generator uses its label position, preserved by the size cast.
     change encodedAuxiliary p (if j.val = k.val then fiber P v - P.exceptional k.val
       else P.exceptional j.val) = r.auxiliaryPullback.equivalence (r.shape.generator (.inr j))
     rw [r.auxiliaryPullback.onGenerators, ← hj, r.generatorImage_exceptional i]
     have same : (finCongr r.labels_size.symm i).val = i.val := rfl
     rw [same]
+    -- The standalone presentation tests natural indices, while the lattice formula tests Fin.
     change encodedAuxiliary p (if i.val = k.val then fiber (encodeShape p) v - (encodeShape p).exceptional k.val
       else (encodeShape p).exceptional i.val) = if i = k then p.fan.fiber p.labels.size v - p.exceptional k
         else p.exceptional i
@@ -3200,7 +3198,7 @@ private theorem encodedBoundary_get (S : ValidatedPresentation) (j : Fin S.shape
       · rw [decide_eq_true h, decide_eq_false (Nat.not_lt_of_ge h)]; rfl
       · rw [decide_eq_false h, decide_eq_true (Nat.lt_of_not_ge h)]; rfl
     rw [filtered]
-    exact List.filter_rotate_idxOf P.rays P.origin keep (P.origin_mem (encodeShape_valid S)).1
+    exact List.filter_rotate_idxOf P.rays P.origin keep
       (by simpa [keep] using (P.origin_mem (encodeShape_valid S)).2)
   have ids : nodes.map Prod.fst = List.range p.n := retainedNamed_ids p.history name
   have length : nodes.length = p.n := by simpa only [List.length_map, List.length_range] using congrArg List.length ids

@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Contraction
+public import ClusterFactorization.Algebra.Cluster.ExchangeMatrix.Charges.Shear
 
 /-!
 # Mutation of a decorated fan

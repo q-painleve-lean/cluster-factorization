@@ -172,11 +172,36 @@ theorem reindexCoordinates_pairing {f g : Fan} {r s : ℕ}
   rw [g.fullGram_toBilin'_reduce, f.fullGram_toBilin'_reduce, f.reduce_expand, f.reduce_expand] at hab
   exact hab
 
+/-- The intersection form of the reduced fan coordinates is symmetric. -/
+theorem gram_toBilin'_isSymm (f : Fan) (r : ℕ) : (f.gram r).toBilin'.IsSymm :=
+  Matrix.isSymm_toBilin'_iff_isSymm.mpr (f.gram_isSymm r)
+
+/-- The toric classes pair by the corresponding entries of the full Gram matrix. -/
+theorem toricBoundary_pairing_toricBoundary (f : Fan) (r : ℕ) (i j : Fin f.rays.size) :
+    (f.gram r).toBilin' (f.toricBoundary r i) (f.toricBoundary r j) =
+      f.fullGram r (.inl i) (.inl j) := by
+  rw [toricBoundary_eq_reduce, toricBoundary_eq_reduce, ← fullGram_toBilin'_reduce, Matrix.toBilin'_single]
+
+/-- Every toric class is orthogonal to the interior exceptional generators. -/
+theorem toricBoundary_pairing_exceptional (f : Fan) (r : ℕ) (i : Fin f.rays.size) (j : Fin r) :
+    (f.gram r).toBilin' (f.toricBoundary r i) (Pi.single (.inr j) 1) = 0 := by
+  rw [toricBoundary_eq_reduce, ← f.reduce_exceptional_unit r j, ← fullGram_toBilin'_reduce,
+    Matrix.toBilin'_single]
+  rfl
+
+/-- The interior exceptional generators are orthogonal with square minus one. -/
+theorem exceptional_pairing_exceptional (f : Fan) (r : ℕ) (i j : Fin r) :
+    (f.gram r).toBilin' (Pi.single (.inr i) 1) (Pi.single (.inr j) 1) =
+      if i = j then -1 else 0 := by
+  rw [← f.reduce_exceptional_unit r i, ← f.reduce_exceptional_unit r j,
+    ← fullGram_toBilin'_reduce, Matrix.toBilin'_single]
+  rfl
+
 /-- The negative wall coefficient is the square of the toric boundary class. -/
 theorem toricBoundary_square (f : Fan) (r : ℕ) (i : Fin f.rays.size) :
     (f.gram r).toBilin' (f.toricBoundary r i) (f.toricBoundary r i) = -f.wallCoefficient i := by
   have prev : i ≠ (finRotate _).symm i := (Equiv.eq_symm_apply _).not.mpr (f.finRotate_ne_self i)
-  rw [toricBoundary_eq_reduce, ← fullGram_toBilin'_reduce, Matrix.toBilin'_single]
+  rw [f.toricBoundary_pairing_toricBoundary]
   simp only [fullGram, prev, (f.finRotate_ne_self i).symm, ite_false, ite_true, zero_add, zero_sub]
 
 /-- The integral lattice represented by the computed Gram matrix. -/

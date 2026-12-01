@@ -454,15 +454,6 @@ private theorem Coordinates.boundaryClasses_find {p : PresentationShape} {d : �
   rw [Coordinates.boundaryClasses, List.find?_map]
   rfl
 
-private theorem eq_of_key_eq {α β : Type*} {key : α → β} {entries : List α}
-    (distinct : (entries.map key).Nodup) {a b : α}
-    (ha : a ∈ entries) (hb : b ∈ entries) (agree : key a = key b) : a = b := by
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hb
-  have same : i = j := distinct.eq_of_getElem_eq (by simp [hi]) (by simp [hj]) (by simpa using agree)
-  subst j
-  rfl
-
 private theorem Coordinates.Corresponds.center {p q : PresentationShape} {d : ℕ}
     {rename : Equiv.Perm ℕ} {L : p.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates}
     {s : Coordinates p d} {t : Coordinates q d}
@@ -489,7 +480,7 @@ private theorem Coordinates.Corresponds.center {p q : PresentationShape} {d : �
   have bId : b.1 = next.insertedId := beq_iff_eq.mp
     (List.find?_some (p := fun v : ℕ × (Fin d → ℤ) => v.1 == next.insertedId) (a := b) targetFound)
   have he : L (s.embedding c.node.2) = t.embedding b.2 := by
-    rw [← eq_of_key_eq t.distinct_boundary_ids entryMem (List.mem_of_find?_eq_some hnode) (entryId.trans bId.symm)]
+    rw [← List.inj_on_of_nodup_map t.distinct_boundary_ids entryMem (List.mem_of_find?_eq_some hnode) (entryId.trans bId.symm)]
     exact (congrArg Prod.snd entryEq).symm
   have hbSquare : t.gram.toBilin' b.2 b.2 = -1 := by
     rw [← t.pairing, ← he, isometry, s.pairing, c.square]
@@ -969,7 +960,7 @@ private theorem Coordinates.center_of_auxiliary {p : PresentationShape} {d : ℕ
     | some w =>
       have hw := List.mem_of_find?_eq_some hfind
       have wid : w.1 = ins.insertedId := by simpa only [beq_iff_eq] using List.find?_some hfind
-      exact congrArg some (eq_of_key_eq s.distinct_boundary_ids hw hv (wid.trans hid.symm))
+      exact congrArg some (List.inj_on_of_nodup_map s.distinct_boundary_ids hw hv (wid.trans hid.symm))
   refine ⟨⟨v, found, ?_, ?_⟩, hq⟩
   · rw [← s.pairing, hq]
     exact square
@@ -1161,7 +1152,7 @@ private theorem Coordinates.orderedBoundary_eq {p q : PresentationShape} {d : �
     simpa only [Coordinates.boundaryClasses, List.map_map, Function.comp_def, Prod.map_fst, id_eq] using target
   refine List.Perm.eq_of_pairwise (le := fun a b => a.1 ≤ b.1) ?_ ?_ ?_ rel
   · intro a b ha hb ab ba
-    exact eq_of_key_eq (entries := t.boundaryClasses) (key := Prod.fst)
+    exact List.inj_on_of_nodup_map (l := t.boundaryClasses) (f := Prod.fst)
       (targetIds.symm ▸ List.nodup_range) (rel.subset ha) hb (Nat.le_antisymm ab ba)
   · exact List.pairwise_map.mp (sourceIds.symm ▸ List.pairwise_le_range)
   · exact List.pairwise_map.mp (targetIds.symm ▸ List.pairwise_le_range)

@@ -69,7 +69,7 @@ theorem shear_pullback_toric_add {f g : Fan} (path : StarPath f g) (base : Fan) 
     have hright : (e u = finRotate _ j' ↔ u = finRotate _ j) := by
       rw [← Fin.finCongr_rotate (show f.rays.size = base.rays.size by rw [h, Array.size_map]) j]
       exact e.apply_eq_iff_eq
-    have hq := f.starSubdivide_inserted_off_axis base v hv h j
+    have hq := f.starSubdivide_inserted_off_axis v hv j (f.shear_adjacent_det base v h j)
     have hl := ih next hr data rfl I C hC hI' (f.starSubdivideLift j u)
     have hq' := ih next hr data rfl I C hC hI' (f.starSubdivideInserted j)
     have hzero : C (tail.rayPosition (f.starSubdivideInserted j)) = 0 :=
@@ -136,7 +136,7 @@ theorem shear_cornerExceptional {f g : Fan} (path : StarPath f g) (base : Fan) (
       change I ((StarPath.cons j' data.refinement).cornerExceptional s 0) =
         (StarPath.cons j tail).cornerExceptional r 0
       rw [cornerExceptional_cons_zero, cornerExceptional_cons_zero]
-      have hq := f.starSubdivide_inserted_off_axis base v hv h j
+      have hq := f.starSubdivide_inserted_off_axis v hv j (f.shear_adjacent_det base v h j)
       have he := tail.shear_pullback_toric next v hv hr r s data rfl I hI' (f.starSubdivideInserted j) hq
       have hins :
           (finCongr (show (f.starSubdivide j).rays.size = next.rays.size by rw [hr, Array.size_map]))

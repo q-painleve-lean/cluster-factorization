@@ -32,12 +32,17 @@ def latticeMark : Fin p.fan.rays.size ⊕ Fin p.labels.size → p.LatticeCoordin
     p.latticeMark (.inr i) = p.exceptional i := (rfl)
 
 /-- Nonnegative sums of marks, plus classes nonnegative on all marks. -/
-@[expose] def numericalMonoid : AddSubmonoid p.LatticeCoordinates :=
+def numericalMonoid : AddSubmonoid p.LatticeCoordinates :=
   Lattice.numericalMonoid (p.fan.gram p.labels.size).toBilin' (Set.range p.latticeMark)
+
+theorem numericalMonoid_def :
+    p.numericalMonoid = Lattice.numericalMonoid (p.fan.gram p.labels.size).toBilin'
+      (Set.range p.latticeMark) := by
+  rfl
 
 theorem latticeMark_mem_numericalMonoid (j : Fin p.fan.rays.size ⊕ Fin p.labels.size) :
     p.latticeMark j ∈ p.numericalMonoid :=
-  AddSubmonoid.mem_sup_left (AddSubmonoid.subset_closure (Set.mem_range_self j))
+  Lattice.mem_numericalMonoid_of_mem_closure (AddSubmonoid.subset_closure (Set.mem_range_self j))
 
 theorem boundaryClass_mem_numericalMonoid (u : Fin p.fan.rays.size) :
     p.boundaryClass u ∈ p.numericalMonoid := (p.latticeMark_mem_numericalMonoid (.inl u))
@@ -48,17 +53,19 @@ theorem exceptional_mem_numericalMonoid (i : Fin p.labels.size) :
 theorem mem_numericalMonoid_of_pairing_nonneg (x : p.LatticeCoordinates)
     (hx : ∀ j, 0 ≤ (p.fan.gram p.labels.size).toBilin' x (p.latticeMark j)) :
     x ∈ p.numericalMonoid :=
-  AddSubmonoid.mem_sup_right (by rintro _ ⟨j, rfl⟩; exact hx j)
+  Lattice.mem_numericalMonoid_of_pairing_nonneg (by rintro _ ⟨j, rfl⟩; exact hx j)
 
 /-- A functional nonnegative on the marks and on their dual is nonnegative on their sum. -/
 theorem numericalMonoid_le_nonneg (L : p.LatticeCoordinates →ₗ[ℤ] ℤ)
     (marks : ∀ j, 0 ≤ L (p.latticeMark j))
     (dual : ∀ x, (∀ j, 0 ≤ (p.fan.gram p.labels.size).toBilin' x (p.latticeMark j)) → 0 ≤ L x) :
     p.numericalMonoid ≤ (AddSubmonoid.nonneg ℤ).comap L.toAddMonoidHom := by
-  apply sup_le
-  · exact AddSubmonoid.closure_le.mpr (by rintro _ ⟨j, rfl⟩; exact marks j)
+  rw [p.numericalMonoid_def]
+  apply Lattice.numericalMonoid_le_nonneg L
+  · rintro _ ⟨j, rfl⟩
+    exact marks j
   · intro x member
-    exact dual x (fun j => member (Set.mem_range_self j))
+    exact dual x (fun j => member _ (Set.mem_range_self j))
 
 theorem toricBoundary_mem_numericalMonoid (u : Fin p.fan.rays.size) :
     p.fan.toricBoundary p.labels.size u ∈ p.numericalMonoid := by
@@ -77,13 +84,17 @@ def latticeMark : Fin s.boundary.length ⊕ Fin p.labels.size → (Fin d → ℤ
   Sum.elim (fun i => s.boundary[i].2) (fun i => s.projection (p.exceptional i))
 
 /-- The numerical monoid is defined directly by the marks on the specified lattice. -/
-@[expose] def numericalMonoid : AddSubmonoid (Fin d → ℤ) :=
+def numericalMonoid : AddSubmonoid (Fin d → ℤ) :=
   Lattice.numericalMonoid s.gram.toBilin' (Set.range s.latticeMark)
+
+theorem numericalMonoid_def :
+    s.numericalMonoid = Lattice.numericalMonoid s.gram.toBilin' (Set.range s.latticeMark) := by
+  rfl
 
 theorem boundary_mem_numericalMonoid {entry : ℕ × (Fin d → ℤ)} (mem : entry ∈ s.boundary) :
     entry.2 ∈ s.numericalMonoid := by
   obtain ⟨i, rfl⟩ := List.mem_iff_get.mp mem
-  exact AddSubmonoid.mem_sup_left (AddSubmonoid.subset_closure ⟨.inl i, rfl⟩)
+  exact Lattice.mem_numericalMonoid_of_mem_closure (AddSubmonoid.subset_closure ⟨.inl i, rfl⟩)
 
 theorem exceptional_mem_numericalMonoid {entry : ℕ × p.LatticeCoordinates} (mem : entry ∈ s.exceptional) :
     entry.2 ∈ p.numericalMonoid :=
@@ -142,6 +153,7 @@ theorem numericalMonoid_map_embedding_le :
   let B := (p.fan.gram p.labels.size).toBilin'
   let Q := s.gram.toBilin'
   have symm : B.IsSymm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm _)
+  rw [s.numericalMonoid_def, p.numericalMonoid_def]
   exact Lattice.numericalMonoid_map_le Q B _ _ s.embedding s.projection
     (fun x y => by rw [symm.eq, s.projection_pairing, s.pairing_isSymm.eq])
     s.embedding_mark_mem_closure s.projection_mark_mem_closure
@@ -150,7 +162,8 @@ theorem numericalMonoid_map_embedding_le :
 theorem numericalMonoid_map_projection :
     p.numericalMonoid.map s.projection.toAddMonoidHom = s.numericalMonoid := by
   apply le_antisymm
-  · exact Lattice.numericalMonoid_map_le (p.fan.gram p.labels.size).toBilin' s.gram.toBilin' _ _
+  · rw [p.numericalMonoid_def, s.numericalMonoid_def]
+    exact Lattice.numericalMonoid_map_le (p.fan.gram p.labels.size).toBilin' s.gram.toBilin' _ _
       s.projection s.embedding (fun x y => (s.projection_pairing x y).symm)
       s.projection_mark_mem_closure s.embedding_mark_mem_closure
   · intro x hx

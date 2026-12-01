@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Basic
-import Mathlib.Order.Interval.Finset.Fin
+import ClusterFactorization.Algebra.BigOperators.Fin.Rotate
 
 /-! # The intersection square of a class in the charge kernel -/
 
@@ -16,31 +16,6 @@ public section
 namespace ClusterFactorization.Fan
 
 open scoped Matrix
-
-private theorem sum_Iio_finRotate {n : ℕ} {M : Type*} [AddCommMonoid M]
-    (c : Fin n → M) (balanced : ∑ i, c i = 0) (i : Fin n) :
-    (∑ j ∈ Finset.Iio (finRotate n i), c j) = (∑ j ∈ Finset.Iio i, c j) + c i := by
-  cases n with
-  | zero => exact i.elim0
-  | succ n =>
-    by_cases last : i = Fin.last n
-    · subst i
-      rw [finRotate_last]
-      have start : Finset.Iio (0 : Fin n.succ) = ∅ := by ext j; simp
-      rw [start, Finset.sum_empty]
-      have split : (Finset.univ : Finset (Fin n.succ)) = insert (Fin.last n) (Finset.Iio (Fin.last n)) := by
-        ext j
-        simp only [Finset.mem_univ, Finset.mem_insert, Finset.mem_Iio, true_iff]
-        exact eq_or_lt_of_le (Fin.le_last j)
-      rw [split, Finset.sum_insert (by simp), add_comm] at balanced
-      exact balanced.symm
-    · have split : Finset.Iio (finRotate n.succ i) = insert i (Finset.Iio i) := by
-        ext j
-        simp only [Finset.mem_insert, Finset.mem_Iio]
-        change j.val < (finRotate n.succ i).val ↔ j = i ∨ j.val < i.val
-        rw [coe_finRotate_of_ne_last last, ← Fin.val_inj]
-        omega
-      rw [split, Finset.sum_insert (by simp), add_comm]
 
 private def beta (f : Fan) (a : Fin f.rays.size → ℤ) (i : Fin f.rays.size) : ℤ :=
   rayDet (∑ j ∈ Finset.Iio i, a j • f.rays[j]) f.rays[i]
@@ -53,9 +28,9 @@ private theorem beta_wall (f : Fan) (a : Fin f.rays.size → ℤ)
   let prev := next.symm i
   let t (j : Fin f.rays.size) := ∑ k ∈ Finset.Iio j, a k • f.rays[k]
   have succSum : t (next i) = t i + a i • f.rays[i] :=
-    sum_Iio_finRotate (fun j => a j • f.rays[j]) balanced i
+    Fin.sum_Iio_finRotate (fun j => a j • f.rays[j]) balanced i
   have prevSum : t i = t prev + a prev • f.rays[prev] := by
-    have h := sum_Iio_finRotate (fun j => a j • f.rays[j]) balanced prev
+    have h := Fin.sum_Iio_finRotate (fun j => a j • f.rays[j]) balanced prev
     change t (next prev) = _
       at h
     rwa [next.apply_symm_apply] at h

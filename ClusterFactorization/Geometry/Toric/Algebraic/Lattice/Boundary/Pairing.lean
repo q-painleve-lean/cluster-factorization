@@ -80,9 +80,7 @@ theorem boundaryClass_pairing_exceptional (p : PresentationShape) (u : Fin p.fan
 /-- Every interior exceptional generator has square minus one. -/
 theorem exceptional_square (p : PresentationShape) (i : Fin p.labels.size) :
     (p.fan.gram p.labels.size).toBilin' (p.exceptional i) (p.exceptional i) = -1 := by
-  simp only [exceptional]
-  rw [← p.fan.reduce_exceptional_unit, ← p.fan.fullGram_toBilin'_reduce, Matrix.toBilin'_single]
-  simp [Fan.fullGram]
+  simpa only [exceptional, ite_true] using p.fan.exceptional_pairing_exceptional p.labels.size i i
 
 /-- The canonical class has coefficient minus one on every toric generator and
 coefficient one on every interior exceptional generator. -/

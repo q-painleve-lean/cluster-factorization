@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Basic
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Intersection
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
 /-! # Pullbacks on the minimal lattice along star moves -/
 
@@ -683,3 +683,69 @@ theorem pairedStar_preservesBoundary
 end PairedStar
 
 end ClusterFactorization.PresentationShape
+
+namespace ClusterFactorization
+
+/-- The pullback along a fan path commutes with transport of its terminal presentation. -/
+theorem Fan.StarPath.pullback_cast_presentation {base endFan : Fan}
+    (path : Fan.StarPath base endFan) {p q : PresentationShape} (h : p = q) (he : endFan = q.fan)
+    (x : (r : ℕ) → base.Coordinates r) :
+    (h ▸ (path.toEndpoint (he.trans (congrArg PresentationShape.fan h).symm)).val.pullback p.labels.size (x _) :
+      q.LatticeCoordinates) = (path.toEndpoint he).val.pullback q.labels.size (x _) := by
+  cases h
+  rfl
+
+/-- Appending a subdivision pulls back by including the old path pullback. -/
+theorem PresentationShape.pullback_append_starSubdivide {base : Fan} (q : PresentationShape)
+    (path : Fan.StarPath base q.fan) (edge : Fin q.cycle.vertices.length)
+    (y : (r : ℕ) → base.Coordinates r) :
+    let q' := q.starSubdivide edge
+    let star : Fan.StarPath q.fan q'.fan := .cons (q.rayOfVertex edge) (.nil q'.fan)
+    ((path.append star).toEndpoint (rfl : q'.fan = q'.fan)).val.pullback q'.labels.size (y _) =
+      q.starInclusion edge (path.pullback q.labels.size (y _)) := by
+  let q' := q.starSubdivide edge
+  let terminal := q.fan.starSubdivide (q.rayOfVertex edge)
+  let star : Fan.StarPath q.fan terminal := .cons (q.rayOfVertex edge) (.nil terminal)
+  change (path.append star).pullback q'.labels.size (y _) = _
+  rw [Fan.StarPath.pullback_append, q.starInclusion_apply,
+    q.starSplitting_family edge (fun r => path.pullback r (y r)), ← Fan.starPullback_apply]
+  let value := path.pullback q'.labels.size (y _)
+  exact (Fan.StarPath.pullback_cons (q.rayOfVertex edge) (.nil terminal) q'.labels.size value).trans
+    (Fan.StarPath.pullback_nil terminal _ _)
+
+/-- A total-transform corner commutes with transport of the terminal presentation. -/
+theorem Fan.StarPath.cornerExceptional_cast_presentation {base endFan : Fan} (path : Fan.StarPath base endFan)
+    {p q : PresentationShape} (hs : p = q) (he : endFan = q.fan)
+    (i : Fin path.edges.length) :
+    (hs ▸ (path.toEndpoint (he.trans (congrArg PresentationShape.fan hs).symm)).val.cornerExceptional p.labels.size
+      (finCongr (congrArg List.length
+        (path.toEndpoint (he.trans (congrArg PresentationShape.fan hs).symm)).property.symm) i) :
+      q.LatticeCoordinates) =
+    (path.toEndpoint he).val.cornerExceptional q.labels.size
+      (finCongr (congrArg List.length (path.toEndpoint he).property.symm) i) := by
+  cases hs
+  rfl
+
+/-- A commuting subdivision of the base gives the presentation star splitting at the endpoint. -/
+theorem PresentationShape.pullback_eq_starSplitting_of_commutes {p : PresentationShape} {base : Fan} (root : Fin base.rays.size)
+    (source : Fan.StarPath base p.fan) (position : Fin p.fan.rays.size)
+    (rest : Fan.StarPath (base.starSubdivide root) (p.fan.starSubdivide position))
+    (x : ∀ r, base.Coordinates r) (coeff : ℤ)
+    (pullback : ∀ r, rest.pullback r (base.starCoordinatesEquiv root r (x r, coeff)) =
+      p.fan.starCoordinatesEquiv position r (source.pullback r (x r), coeff)) :
+    let edge := p.rayOfVertex.symm position
+    let pp := p.starSubdivide edge
+    let hp : p.fan.starSubdivide position = pp.fan :=
+      congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply position).symm
+    (rest.toEndpoint hp).val.pullback pp.labels.size (base.starCoordinatesEquiv root _ (x _, coeff)) =
+      p.starSplitting edge (source.pullback p.labels.size (x _), coeff) := by
+  let edge := p.rayOfVertex.symm position
+  let r := (p.starSubdivide edge).labels.size
+  let hp := congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply position).symm
+  have transported := rest.pullback_toEndpoint hp r (base.starCoordinatesEquiv root r (x r, coeff))
+  refine transported.trans ((congrArg (fun z => hp ▸ z) (pullback r)).trans ?_)
+  rw [p.starSplitting_family edge (fun n => source.pullback n (x n))]
+  exact p.fan.starCoordinatesEquiv_cast_edge (p.rayOfVertex.apply_symm_apply position).symm r
+    (source.pullback r (x r), coeff)
+
+end ClusterFactorization

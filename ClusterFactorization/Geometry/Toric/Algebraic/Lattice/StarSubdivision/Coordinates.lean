@@ -94,8 +94,8 @@ private theorem star_find_survivors (p : PresentationShape) (edge : Fin p.cycle.
     exact beq_eq_false_iff_ne.mpr h'
   dsimp only
   rw [markedBoundaryClasses_star]
-  refine ⟨List.find?_insertIdx_of_unique original (edge.val + 1) (ins.insertedId, node)
-    (fun v => v.1 == ins.insertedId) hb (beq_self_eq_true _) hne, ?_⟩
+  refine ⟨List.find?_insertIdx_of_no_match_before original (edge.val + 1) (ins.insertedId, node)
+    (fun v => v.1 == ins.insertedId) hb (beq_self_eq_true _) (fun y hy => hne y (List.mem_of_mem_take hy)), ?_⟩
   simp only [bne]
   rw [List.filter_insertIdx_of_false _ _ (by simp)]
   exact List.filter_eq_self.mpr fun y hy => by rw [hne y hy, Bool.not_false]

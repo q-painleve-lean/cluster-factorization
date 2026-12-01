@@ -83,12 +83,8 @@ theorem toricBoundary_pairing_fiber (f : Fan) (r : ℕ) (v : ℤ × ℤ) (i : Fi
     let coef (j : Fin f.rays.size) := (rayDet f.rays[j] v)⁺
     (f.gram r).toBilin' (f.toricBoundary r i) (f.fiber r v) =
       coef ((finRotate _).symm i) + coef (finRotate _ i) - f.wallCoefficient i * coef i := by
-  have pair (j : Fin f.rays.size) :
-      (f.gram r).toBilin' (f.toricBoundary r i) (f.toricBoundary r j) = f.fullGram r (.inl i) (.inl j) := by
-    rw [f.toricBoundary_eq_reduce, f.toricBoundary_eq_reduce, ← f.fullGram_toBilin'_reduce,
-      Matrix.toBilin'_single]
   rw [f.fiber_eq_sum, map_sum]
-  simp only [map_smul, pair, Fan.fullGram, smul_eq_mul, mul_sub, mul_add, mul_ite, mul_one, mul_zero,
+  simp only [map_smul, f.toricBoundary_pairing_toricBoundary, Fan.fullGram, smul_eq_mul, mul_sub, mul_add, mul_ite, mul_one, mul_zero,
     Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
   ring
 
@@ -96,12 +92,15 @@ theorem toricBoundary_pairing_fiber (f : Fan) (r : ℕ) (v : ℤ × ℤ) (i : Fi
 theorem exceptional_pairing_fiber (f : Fan) (r : ℕ) (v : ℤ × ℤ) (i : Fin r) :
     (f.gram r).toBilin' (Pi.single (.inr i) 1) (f.fiber r v) = 0 := by
   have pair (j : Fin f.rays.size) :
-      (f.gram r).toBilin' (Pi.single (.inr i) 1) (f.toricBoundary r j) = 0 := by
-    rw [← f.reduce_exceptional_unit r i, f.toricBoundary_eq_reduce, ← f.fullGram_toBilin'_reduce,
-      Matrix.toBilin'_single]
-    rfl
+      (f.gram r).toBilin' (Pi.single (.inr i) 1) (f.toricBoundary r j) = 0 :=
+    ((f.gram_toBilin'_isSymm r).eq _ _).trans (f.toricBoundary_pairing_exceptional r j i)
   rw [f.fiber_eq_sum, map_sum]
   simp only [map_smul, pair, smul_zero, Finset.sum_const_zero]
+
+/-- The fiber is orthogonal to the interior exceptional generators. -/
+theorem fiber_pairing_exceptional (f : Fan) (r : ℕ) (v : ℤ × ℤ) (i : Fin r) :
+    (f.gram r).toBilin' (f.fiber r v) (Pi.single (.inr i) 1) = 0 :=
+  ((f.gram_toBilin'_isSymm r).eq _ _).trans (f.exceptional_pairing_fiber r v i)
 
 /-- The positive-part fiber expression pairs nonnegatively with each toric ray class. -/
 theorem toricBoundary_pairing_fiber_nonneg (f : Fan) (r : ℕ) (v : ℤ × ℤ) (i : Fin f.rays.size) :
@@ -236,7 +235,7 @@ theorem toricBoundary_pairing_fiber_eq (f : Fan) (r : ℕ) (v : ℤ × ℤ)
       posPart_eq_self.mpr positive.le, relation, sub_self]
 
 /-- The fiber has square zero when the fan contains both rays along its axis. -/
-theorem fiber_square_of_opposite_rays (f : Fan) (r : ℕ) (v : ℤ × ℤ)
+theorem fiber_square_eq_zero_of_opposite_rays (f : Fan) (r : ℕ) (v : ℤ × ℤ)
     (pos neg : Fin f.rays.size) (hp : f.rays[pos] = v) (hn : f.rays[neg] = -v) :
     (f.gram r).toBilin' (f.fiber r v) (f.fiber r v) = 0 := by
   conv_lhs => arg 1; rw [f.fiber_eq_sum r v]
@@ -260,9 +259,10 @@ theorem FrameChange.coordinates_fiber {f g : Fan} (frame : FrameChange f g) (r :
   rw [← Equiv.sum_comp frame.rays term]
   simp only [term, map_smul, frame.det_eq, frame.coordinates_toricBoundary]
 
-/-- Total transform preserves the fiber class when the star is transported by the shear. -/
-theorem starPullback_fiber (f g : Fan) (v : ℤ × ℤ)
-    (h : g.rays = f.rays.map (shearRay v)) (r : ℕ) (j : Fin f.rays.size) :
+/-- Total transform preserves the fiber class at an edge whose determinant is preserved by shear. -/
+theorem starPullback_fiber_of_adjacent_det_eq (f : Fan) (v : ℤ × ℤ) (r : ℕ) (j : Fin f.rays.size)
+    (det : rayDet (shearRay v f.rays[j]) (shearRay v f.rays[finRotate _ j]) =
+      rayDet f.rays[j] f.rays[finRotate _ j]) :
     f.starPullback j r (f.fiber r v) = (f.starSubdivide j).fiber r v := by
   let a := fiberCoefficients f r v true
   have hcoeff : f.starGeneratorEquiv j r (a, 0) =
@@ -276,7 +276,7 @@ theorem starPullback_fiber (f g : Fan) (v : ℤ × ℤ)
         change (rayDet f.rays[j] v)⁺ + (rayDet f.rays[finRotate _ j] v)⁺ + 0 =
           (rayDet (f.starSubdivide j).rays[f.starSubdivideInserted j] v)⁺
         rw [add_zero, f.starSubdivide_get_inserted,
-          shear_fiber_coefficient_add v _ _ (f.shear_adjacent_det g v h j)]
+          shear_fiber_coefficient_add v _ _ det]
       · subst q
         rw [f.starGeneratorEquiv_lift]
         change (rayDet f.rays[l] v)⁺ =
@@ -300,7 +300,7 @@ theorem StarPath.pullback_fiber {f g : Fan} (path : StarPath f g) (base : Fan) (
   | nil f => rw [pullback_apply, coordinates_nil]
   | @cons f g j tail ih =>
     let j' : Fin base.rays.size := finCongr (by rw [h, Array.size_map]) j
-    rw [pullback_cons, f.starPullback_fiber base v h r j]
+    rw [pullback_cons, f.starPullback_fiber_of_adjacent_det_eq v r j (f.shear_adjacent_det base v h j)]
     exact ih (base.starSubdivide j') (f.starSubdivide_shear_rays base v h j)
 
 end ClusterFactorization.Fan

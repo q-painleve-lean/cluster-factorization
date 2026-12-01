@@ -16,6 +16,7 @@ import Mathlib.Data.Multiset.MapFold
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ClusterFactorization.Algebra.Order.BigOperators.Finset.SumSquares
 
 /-!
 # Numerical comparisons in the degree descent
@@ -109,15 +110,6 @@ private theorem exists_topSelection_cut {I : Type*} [DecidableEq I] (J : Finset 
   · obtain ⟨i, hi, hmin⟩ := U.exists_min_image m h
     exact ⟨m i, nonneg i (hU hi), low i (hU hi), sum, by rw [full], hmin, fun j hj hjU => order i hi j hj hjU⟩
 
-private theorem sum_mul_bound {I : Type*} [Fintype I] (m : I → ℤ) (c b : ℤ)
-    (nonneg : ∀ i, 0 ≤ m i) (h : ∀ i, c * m i ≤ b) :
-    c * (∑ i, m i ^ 2) ≤ b * (∑ i, m i) := by
-  rw [Finset.mul_sum, Finset.mul_sum]
-  apply Finset.sum_le_sum
-  intro i _
-  have bound := mul_le_mul_of_nonneg_right (h i) (nonneg i)
-  simpa only [pow_two, mul_assoc] using bound
-
 /-- A plane degree greater than one has a center of multiplicity greater than one third
 of the degree. The proper-center reduction uses incidence separately. -/
 theorem exists_plane_high {I : Type*} [Fintype I] (m : I → ℤ) (d : ℤ)
@@ -125,7 +117,7 @@ theorem exists_plane_high {I : Type*} [Fintype I] (m : I → ℤ) (d : ℤ)
     (hsq : ∑ i, m i ^ 2 = d ^ 2 - 1) (hsum : ∑ i, m i = 3 * d - 3) :
     ∃ i, d < 3 * m i := by
   by_contra! h
-  have bound := sum_mul_bound m 3 d nonneg h
+  have bound := Finset.mul_sum_sq_le_mul_sum m 3 d nonneg h
   rw [hsq, hsum] at bound
   nlinarith
 
@@ -151,7 +143,7 @@ theorem hirzebruch_no_high {I : Type*} [Fintype I] (m : I → ℤ) (a b k : ℤ)
     (hsq : ∑ i, m i ^ 2 = 2 * a * b - k * b ^ 2 - 1)
     (hsum : ∑ i, m i = 2 * a + (2 - k) * b - 3) :
     (k = 0 ∧ a < b) ∨ (k = 1 ∧ 2 * a < 3 * b) := by
-  have bound := sum_mul_bound m 2 b nonneg low
+  have bound := Finset.mul_sum_sq_le_mul_sum m 2 b nonneg low
   rw [hsq, hsum] at bound
   have hb1 : 1 ≤ b := by omega
   have hcorrection : -3 * b + 2 < 0 := by omega
@@ -206,13 +198,6 @@ theorem sum_section_deficit {I : Type*} [DecidableEq I] (J U : Finset I) (m : I 
   rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hdiscount] at h
   exact h
 
-/-- The positive contribution of a high center is bounded by its multiplicity and
-the upper bound given by the fiber incidence. -/
-theorem high_contribution (b m : ℤ) (hhigh : b < 2 * m) (hfiber : m ≤ b) :
-    m * (2 * m - b) ≤ 2 * b * m - b ^ 2 := by
-  have h := mul_nonneg (sub_nonneg.mpr hfiber) (sub_nonneg.mpr hhigh.le)
-  nlinarith
-
 /-- Combine the deficit on the positive section with the high-center bound. -/
 theorem hirzebruch_exit_from_deficit (a b k W H Δ r t : ℤ)
     (hb : 2 ≤ b) (ht : 0 ≤ t)
@@ -231,34 +216,6 @@ high center and Hirzebruch index zero. -/
 theorem hirzebruch_unit_fiber (a k h : ℤ) (ha : a ≤ 1) (hk : 0 ≤ k)
     (high : 0 < h) (hsq : h = 2 * a - k - 1) : a = 1 ∧ k = 0 ∧ h = 1 := by
   omega
-
-/-- The upper bound on the sum of squares after charging the deficit of the section. -/
-private theorem square_le_of_sections {I : Type*} [Fintype I] [DecidableEq I]
-    (J A : Finset I) (m : I → ℤ) (b : ℤ) (apart : Disjoint J A)
-    (nonneg : ∀ i, 0 ≤ m i) (low : ∀ i ∉ A, 2 * m i ≤ b)
-    (high : ∀ i ∈ A, b < 2 * m i ∧ m i ≤ b) :
-    2 * (∑ i, m i ^ 2) ≤ b * (∑ i, m i) + 2 * b * (∑ i ∈ A, m i) -
-      (A.card : ℤ) * b ^ 2 - ∑ i ∈ J, m i * (b - 2 * m i) := by
-  have each (i : I) (_ : i ∈ (Finset.univ : Finset I)) :
-      2 * m i ^ 2 ≤ b * m i + (if i ∈ A then 2 * b * m i - b ^ 2 else 0) -
-        (if i ∈ J then m i * (b - 2 * m i) else 0) := by
-    by_cases hi : i ∈ A
-    · have hj : i ∉ J := fun h => Finset.disjoint_left.mp apart h hi
-      rw [ite_eq_left hi, ite_eq_right hj, sub_zero]
-      have h := high_contribution b (m i) (high i hi).1 (high i hi).2
-      nlinarith only [h]
-    · rw [ite_eq_right hi, add_zero]
-      by_cases hj : i ∈ J
-      · rw [ite_eq_left hj]
-        ring_nf
-        exact le_rfl
-      · rw [ite_eq_right hj, sub_zero]
-        have h := mul_le_mul_of_nonneg_right (low i hi) (nonneg i)
-        nlinarith only [h]
-  have total := Finset.sum_le_sum each
-  simp only [Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_filter,
-    Finset.filter_mem_eq_inter, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul] at total
-  simpa only [add_sub_assoc] using total
 
 /-- The initial high fibers and the top section centers force the strict exit inequality. -/
 theorem hirzebruch_exit_topSection {I : Type*} [Fintype I] [DecidableEq I]
@@ -284,7 +241,7 @@ theorem hirzebruch_exit_topSection {I : Type*} [Fintype I] [DecidableEq I]
         _ = (b - 2 * t) * ((k : ℤ) * b - 1) -
             2 * b * (largestSum (J.val.map m) k - (k : ℤ) * t) := by ring
         _ ≤ _ := (sub_le_sub_right hmon _).trans deficit
-    have h := square_le_of_sections J A m b apart nonneg low high
+    have h := Finset.two_mul_sum_sq_le_of_partition_bounds J A m b apart nonneg low high
     rw [hsq, hsum] at h
     exact hirzebruch_exit_from_deficit a b k _ _ _ A.card t hb2 ht h Δ
   · have hb1 : b = 1 := by omega

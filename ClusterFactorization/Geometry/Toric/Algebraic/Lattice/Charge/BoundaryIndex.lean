@@ -14,6 +14,7 @@ import Mathlib.LinearAlgebra.FreeModule.Finite.Quotient
 import Mathlib.Algebra.Group.Int.Units
 import TauCeti.LinearAlgebra.FreeModule.Int
 import TauCeti.LinearAlgebra.PerfectPairing.Basis
+import ClusterFactorization.LinearAlgebra.Matrix.Determinant.Parity
 
 /-! # The square of the boundary saturation index -/
 
@@ -22,16 +23,6 @@ public section
 namespace ClusterFactorization
 
 open Matrix
-
-private theorem det_rankThree_even {G : Matrix (Fin 3) (Fin 3) ℤ} (symm : G.IsSymm)
-    (diag : ∀ i, (2 : ℤ) ∣ G i i) : (2 : ℤ) ∣ G.det := by
-  obtain ⟨a, ha⟩ := diag 0
-  obtain ⟨b, hb⟩ := diag 1
-  obtain ⟨c, hc⟩ := diag 2
-  refine ⟨4 * a * b * c - a * (G 1 2) ^ 2 - b * (G 0 2) ^ 2 -
-    c * (G 0 1) ^ 2 + G 0 1 * G 0 2 * G 1 2, ?_⟩
-  rw [Matrix.det_fin_three, ha, hb, hc, symm.apply 0 1, symm.apply 0 2, symm.apply 1 2]
-  ring
 
 private theorem chargeIndex_factors (data : RankTenBoundaryCoordinates) :
     ∃ d : ℕ, data.shape.n = data.shape.chargeIndex ^ 2 * d ∧
@@ -108,7 +99,7 @@ private theorem chargeIndex_factors (data : RankTenBoundaryCoordinates) :
       change G (e.symm j) (e.symm i) = G (e.symm i) (e.symm j)
       simp only [G, LinearMap.BilinForm.toMatrix_apply]
       exact ((data.contracted.pairing_isSymm.restrict W).restrict S).eq _ _
-    have even := det_rankThree_even sym diagonal
+    have even := Matrix.two_dvd_det_fin_three_of_even_diagonal sym diagonal
     rw [show H.det = G.det from Matrix.det_reindex_self _ _] at even
     exact Int.natAbs_dvd_natAbs.mpr even
   · intro nine

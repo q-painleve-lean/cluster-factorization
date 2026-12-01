@@ -6,12 +6,13 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Basic
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Hom
+public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Determinant
+public import ClusterFactorization.Algebra.Cluster.ExchangeMatrix.Charges.Hom
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import TauCeti.Algebra.Cluster.ExchangeMatrix.Basic
 
-import Mathlib.Tactic.LinearCombination
+import Mathlib.LinearAlgebra.Matrix.Nondegenerate
+import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Ring
 
 /-! # Exchange matrices of integer charges
@@ -72,17 +73,19 @@ theorem chargeMatrix_ker_eq {I : Type*} [Fintype I] [DecidableEq I] (charges : I
     let v := charges j
     have hu : rayDet w u = 0 := (chargeMatrix_mulVec_apply charges x i).symm.trans (congrFun hx i)
     have hv : rayDet w v = 0 := (chargeMatrix_mulVec_apply charges x j).symm.trans (congrFun hx j)
-    -- Each coordinate of the image vector is annihilated by the nonzero determinant.
-    show w = 0
-    apply Prod.ext
-    · have zero : rayDet u v * w.1 = 0 := by
-        simp only [rayDet, Matrix.det_fin_two_of] at hu hv ⊢
-        linear_combination u.1 * hv - v.1 * hu
-      exact (mul_eq_zero.mp zero).resolve_left independent
-    · have zero : rayDet u v * w.2 = 0 := by
-        simp only [rayDet, Matrix.det_fin_two_of] at hu hv ⊢
-        linear_combination u.2 * hv - v.2 * hu
-      exact (mul_eq_zero.mp zero).resolve_left independent
+    let A : Matrix (Fin 2) (Fin 2) ℤ := !![u.2, -u.1; v.2, -v.1]
+    have det : A.det = rayDet u v := by
+      simp [A, rayDet, Matrix.det_fin_two_of]
+      ring
+    have mulVec : A *ᵥ ![w.1, w.2] = 0 := by
+      funext a
+      fin_cases a
+      · simpa [A, Matrix.mulVec, dotProduct, Fin.sum_univ_two, rayDet, Matrix.det_fin_two_of,
+          sub_eq_add_neg, mul_comm] using hu
+      · simpa [A, Matrix.mulVec, dotProduct, Fin.sum_univ_two, rayDet, Matrix.det_fin_two_of,
+          sub_eq_add_neg, mul_comm] using hv
+    have zero := A.eq_zero_of_mulVec_eq_zero (det ▸ independent) mulVec
+    exact Prod.ext (congrFun zero 0) (congrFun zero 1)
   · intro hx
     funext k
     rw [chargeMatrix_mulVec_apply charges x k, hx]

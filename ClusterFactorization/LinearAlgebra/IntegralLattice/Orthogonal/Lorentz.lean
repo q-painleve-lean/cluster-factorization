@@ -11,20 +11,13 @@ public import Mathlib.Algebra.BigOperators.Ring.Finset
 
 import Mathlib.Tactic.Ring
 import TauCeti.Data.Int.SumSquares
+import ClusterFactorization.Algebra.BigOperators.Ring.SumSquares
 
 /-! # Integral identities for the plane lattice with a negative diagonal summand -/
 
 public section
 
 namespace ClusterFactorization.Lattice
-
-private theorem sum_sq_scaled_sub {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ) :
-    ∑ i, (a * x i - b * y i) ^ 2 =
-      a ^ 2 * (∑ i, x i ^ 2) - 2 * a * b * (∑ i, x i * y i) + b ^ 2 * ∑ i, y i ^ 2 := by
-  simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro i _
-  ring
 
 /-- A vector orthogonal to a nonzero isotropic vector in a form of signature
 `(1, n)` has square at most zero. At equality, the two vectors are proportional. -/
@@ -34,7 +27,7 @@ theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : ℤ) (x y : I → �
       ((∑ i, y i ^ 2) = b ^ 2 → ∀ i, a * y i = b * x i) := by
   have identity : ∑ i, (a * y i - b * x i) ^ 2 =
       a ^ 2 * ((∑ i, y i ^ 2) - b ^ 2) := by
-    rw [sum_sq_scaled_sub, iso, show (∑ i, y i * x i) = a * b by simpa [mul_comm] using orthogonal]
+    rw [Finset.sum_sq_mul_sub_mul, iso, show (∑ i, y i * x i) = a * b by simpa [mul_comm] using orthogonal]
     ring
   have hnonneg := Finset.sum_nonneg (s := Finset.univ)
     (fun i _ => sq_nonneg (a * y i - b * x i))
@@ -82,9 +75,10 @@ theorem lorentzPair_pos_of_time_mul_pos {I : Type*} [Fintype I] (a b : ℤ) (x y
   exact sub_pos.mpr (abs_lt.mp abs_bound).2
 
 /-- Coefficients of square sum at most one and sum one have a single nonzero entry. -/
-theorem exists_single_of_sum_one {I : Type*} [Fintype I] [DecidableEq I] (x : I → ℤ)
+theorem exists_single_of_sum_one {I : Type*} [Fintype I] (x : I → ℤ)
     (hs : ∑ i, x i = 1) (hq : ∑ i, x i ^ 2 ≤ 1) :
     ∃ i, x i = 1 ∧ ∀ j, j ≠ i → x j = 0 := by
+  classical
   obtain ⟨i, _, hi⟩ := Finset.exists_ne_zero_of_sum_ne_zero (show ∑ i, x i ≠ 0 by rw [hs]; decide)
   have one : 1 ≤ x i ^ 2 := by have := sq_pos_of_ne_zero hi; omega
   have below := Finset.single_le_sum (f := fun j => x j ^ 2) (fun j _ => sq_nonneg (x j)) (Finset.mem_univ i)

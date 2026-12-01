@@ -16,8 +16,12 @@ namespace List
 
 /-- Moving a retained vertex to the front commutes with erasing the other vertices. -/
 theorem filter_rotate_idxOf {A : Type*} [BEq A] [LawfulBEq A]
-    (l : List A) (a : A) (keep : A → Bool) (mem : a ∈ l) (kept : keep a = true) :
+    (l : List A) (a : A) (keep : A → Bool) (kept : keep a = true) :
     (l.rotate (l.idxOf a)).filter keep = (l.filter keep).rotate ((l.filter keep).idxOf a) := by
+  by_cases absent : a ∉ l
+  · have absent' : a ∉ l.filter keep := fun h => absent (List.mem_filter.mp h).1
+    rw [List.idxOf_eq_length absent, List.idxOf_eq_length absent', List.rotate_length, List.rotate_length]
+  have mem : a ∈ l := not_not.mp absent
   let k := l.idxOf a
   let lead := l.take k
   let suffix := l.drop (k + 1)

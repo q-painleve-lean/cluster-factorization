@@ -9,6 +9,7 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.BoundaryIndex
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Norm
 import Mathlib.Algebra.Field.ZMod
+import ClusterFactorization.LinearAlgebra.Matrix.Minors
 
 /-! # Extending a signed identification of charge minors to the ray lattice -/
 
@@ -17,47 +18,6 @@ public section
 open scoped BigOperators
 
 namespace ClusterFactorization
-
-private theorem shear_scalar {I : Type*} [Fintype I] [DecidableEq I]
-    (a a' b : I → ℤ) (d : ℤ) (hd : d ≠ 0)
-    (gcd : Finset.univ.gcd b = d)
-    (minors : ∀ i j, a' i * b j - a' j * b i = a i * b j - a j * b i) :
-    ∃ (c : I → ℤ) (t : ℤ),
-      (∀ i, b i = d * c i) ∧
-      (∃ u : I → ℤ, ∑ i, c i * u i = 1) ∧
-      ∀ i, a' i = a i + t * c i := by
-  classical
-  have divides (i : I) : d ∣ b i := gcd ▸ Finset.gcd_dvd (f := b) (Finset.mem_univ i)
-  let c (i : I) := (divides i).choose
-  have scaled (i : I) : b i = d * c i := (divides i).choose_spec
-  obtain ⟨u, hu⟩ := (Finset.univ : Finset I).gcd_eq_sum_mul b
-  have bezout : ∑ i, c i * u i = 1 := by
-    apply mul_left_cancel₀ hd
-    calc
-      d * (∑ i, c i * u i) = ∑ i, b i * u i := by
-        rw [Finset.mul_sum]
-        apply Finset.sum_congr rfl
-        intro i _
-        rw [scaled i, mul_assoc]
-      _ = d * 1 := by rw [mul_one, ← gcd, hu]
-  let t := ∑ i, (a' i - a i) * u i
-  refine ⟨c, t, scaled, ⟨u, bezout⟩, fun i => ?_⟩
-  have prop (j : I) : (a' i - a i) * c j = (a' j - a j) * c i := by
-    apply mul_left_cancel₀ hd
-    have h := minors i j
-    rw [scaled i, scaled j] at h
-    linear_combination h
-  have equation : a' i - a i = t * c i := by
-    calc
-      a' i - a i = (a' i - a i) * (∑ j, c j * u j) := by rw [bezout, mul_one]
-      _ = t * c i := by
-        simp only [t, Finset.mul_sum, Finset.sum_mul]
-        apply Finset.sum_congr rfl
-        intro j _
-        calc
-          _ = ((a' i - a i) * c j) * u j := by ring
-          _ = _ := by rw [prop]; ring
-  omega
 
 private theorem modTwo_nonzero_add_mul (a c t : ZMod 2) :
     a ≠ 0 → c ≠ 0 → a + t * c ≠ 0 → t = 0 := by
@@ -281,7 +241,7 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
     rw [show b = (fun l => rayDet (p.charge i) (p.charge l)) from funext bs]
     exact (p.int_chargeIndex_eq_transverse_gcd i).symm
   have dpos : 0 < (p.chargeIndex : ℤ) := by exact_mod_cast (PresentationShape.chargeIndex_pos source.exists_independent_charges)
-  obtain ⟨c, t, scaled, ⟨u, bezout⟩, slope⟩ := shear_scalar a a' b _ dpos.ne' normalizedGcd invariant
+  obtain ⟨c, t, scaled, ⟨u, bezout⟩, slope⟩ := Matrix.exists_primitiveRow_eq_add_mul_of_minors_eq a a' b _ dpos.ne' normalizedGcd invariant
   have bzero : b i = 0 := (bs i).trans (rayDet_self _)
   have before (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a l :=
     not_dvd_first_of_primitive (E.isPrimitive_iff.mpr (p.charge_isPrimitive l)) hn ⟨c l, scaled l⟩

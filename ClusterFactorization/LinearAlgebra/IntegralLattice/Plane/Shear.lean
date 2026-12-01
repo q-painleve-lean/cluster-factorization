@@ -6,15 +6,13 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Basic
-import Mathlib.Algebra.Order.Group.Unbundled.Abs
+public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Determinant
+public import Mathlib.Algebra.Order.Group.Unbundled.Abs
 
-/-!
-# Piecewise-linear mutation of toric rays
+import Mathlib.Algebra.Module.Prod
+import Mathlib.Tactic.Ring
 
-The shear fixes its axis and commutes with insertion of the sum along
-an edge whose determinant is preserved.
--/
+/-! # Piecewise-linear shears of the integer plane -/
 
 public section
 
@@ -23,15 +21,6 @@ namespace ClusterFactorization
 /-- The piecewise-linear shear with axis the ray `v`. -/
 @[expose] def shearRay (v u : ℤ × ℤ) : ℤ × ℤ :=
   u + (rayDet u v)⁺ • v
-
-/-- Transport the charges by the shear, sending the charge at the chosen label to its negative. -/
-def mutateCharges {I : Type*} [DecidableEq I] (charges : I → ℤ × ℤ) (k : I) :
-    I → ℤ × ℤ :=
-  fun i => if i = k then -charges k else shearRay (charges k) (charges i)
-
-theorem mutateCharges_apply {I : Type*} [DecidableEq I] (charges : I → ℤ × ℤ) (k i : I) :
-    mutateCharges charges k i = if i = k then -charges k else shearRay (charges k) (charges i) := by
-  rfl
 
 theorem shearRay_opposite (v : ℤ × ℤ) : shearRay v (-v) = -v := by
   have h : rayDet (-v) v = 0 := by simp [rayDet, Matrix.det_fin_two_of, mul_comm]

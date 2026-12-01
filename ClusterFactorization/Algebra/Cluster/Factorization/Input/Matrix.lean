@@ -100,9 +100,9 @@ def BoundaryPullback.ofLinearEquiv {d n : ℕ}
   let columns := Thunk.mk fun _ => LinearMap.cachedMatrix L.toLinearMap
   let A := Matrix.of fun i j => columns.get.toMatrix i j
   let inverse := LinearMap.cache L.symm.toLinearMap
+  have hA : A = L.toLinearMap.toMatrix' := LinearMap.cachedMatrix_eq _
   have hL : L.toLinearMap = A.toLin' := by
-    change _ = (LinearMap.cachedMatrix L.toLinearMap).toMatrix.toLin'
-    rw [LinearMap.cachedMatrix_eq, Matrix.toLin'_toMatrix']
+    rw [hA, Matrix.toLin'_toMatrix']
   have hInverse : inverse = L.symm.toLinearMap := LinearMap.cache_eq _
   let E : (Fin d → ℤ) ≃ₗ[ℤ] (Fin d → ℤ) := LinearEquiv.ofLinearMap A.toLin' inverse
     (by rw [← hL, hInverse]; exact L.comp_symm)
@@ -115,14 +115,23 @@ def BoundaryPullback.ofLinearEquiv {d n : ℕ}
     rw [← Matrix.toLin'_apply, ← hL]
     exact boundary j⟩
 
+/-- Tabulation returns the standard matrix of the supplied equivalence. -/
+theorem BoundaryPullback.ofLinearEquiv_matrix {d n : ℕ}
+    {sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ}
+    {sourceBoundary targetBoundary : Fin n → Fin d → ℤ}
+    {L : (Fin d → ℤ) ≃ₗ[ℤ] (Fin d → ℤ)} {isometry boundary} :
+    (ofLinearEquiv sourceGram targetGram sourceBoundary targetBoundary L isometry boundary).1 =
+      L.toLinearMap.toMatrix' := by
+  exact LinearMap.cachedMatrix_eq _
+
 theorem BoundaryPullback.ofLinearEquiv_equiv {d n : ℕ}
     {sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ}
     {sourceBoundary targetBoundary : Fin n → Fin d → ℤ}
     {L : (Fin d → ℤ) ≃ₗ[ℤ] (Fin d → ℤ)} {isometry boundary} :
     (ofLinearEquiv sourceGram targetGram sourceBoundary targetBoundary L isometry boundary).2.equiv = L := by
   apply LinearEquiv.toLinearMap_injective
-  change (LinearMap.cachedMatrix L.toLinearMap).toMatrix.toLin' = _
-  rw [LinearMap.cachedMatrix_eq, Matrix.toLin'_toMatrix']
+  rw [(ofLinearEquiv sourceGram targetGram sourceBoundary targetBoundary L isometry boundary).2.equiv_eq,
+    ofLinearEquiv_matrix, Matrix.toLin'_toMatrix']
 
 theorem BoundaryPullback.preserves_pairing {d n : ℕ}
     {sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ}

@@ -6,12 +6,13 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import Mathlib.Algebra.Field.Rat
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.Constructions
+
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-! # The triangular monomial count and the finite jet dimension bound -/
 
@@ -27,18 +28,15 @@ abbrev JetIndex (order : ℕ) := Σ n : Fin order, Fin (order - n.val)
 
 private theorem triangular_sum (d : ℕ) :
     2 * (∑ p : Fin (d + 1), ((d + 1) - p.val)) = (d + 1) * (d + 2) := by
-  induction d with
-  | zero => simp
-  | succ d ih =>
-    rw [Fin.sum_univ_succ]
-    have hs : (∑ p : Fin (d + 1), ((d + 1 + 1) - p.succ.val)) =
-        ∑ p : Fin (d + 1), ((d + 1) - p.val) := by
-      apply Finset.sum_congr rfl
-      intro p _
-      simp
-    rw [hs, Nat.mul_add, ih]
-    simp
-    ring
+  rw [Fin.sum_univ_eq_sum_range]
+  have sum_eq :
+      (∑ p ∈ Finset.range (d + 1), (d + 1 - p)) = ∑ n ∈ Finset.range (d + 2), n := by
+    calc
+      _ = ∑ p ∈ Finset.range (d + 2), (d + 1 - p) := by
+        rw [Finset.sum_range_succ (fun p => d + 1 - p) (d + 1), Nat.sub_self, add_zero]
+      _ = _ := Finset.sum_range_reflect (fun n => n) (d + 2)
+  rw [sum_eq, Nat.mul_comm 2, Finset.sum_range_id_mul_two]
+  exact Nat.mul_comm _ _
 
 /-- Twice the number of monomials has the integral triangular formula. -/
 theorem twice_card_monomials (d : ℕ) :

@@ -44,7 +44,7 @@ theorem mem_numericalMonoid_iff_of_reindex {q : PresentationShape}
     rw [indexed, indices.surjective.range_comp]
   have transported := Lattice.numericalMonoid_map_equiv (q.fan.gram q.labels.size).toBilin'
     (p.fan.gram p.labels.size).toBilin' L pairing marks
-  change q.numericalMonoid.map L.toLinearMap.toAddMonoidHom = p.numericalMonoid at transported
+  rw [← q.numericalMonoid_def, ← p.numericalMonoid_def] at transported
   constructor
   · intro mem
     rw [← transported]
@@ -144,6 +144,7 @@ theorem starInclusion_numericalMonoid_le (i : Fin p.cycle.vertices.length) :
   let C := (q.fan.gram q.labels.size).toBilin'
   have symm_B : B.IsSymm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm _)
   have symm_C : C.IsSymm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (q.fan.gram_isSymm _)
+  rw [p.numericalMonoid_def, (p.starSubdivide i).numericalMonoid_def]
   exact Lattice.numericalMonoid_map_le B C _ _ (p.starInclusion i) (p.starProjection i)
     (fun x y => by rw [symm_C.eq, star_projection_pairing, symm_B.eq])
     (p.starInclusion_mark_mem_closure i) (p.starProjection_mark_mem_closure i)
@@ -154,7 +155,8 @@ theorem starProjection_numericalMonoid (i : Fin p.cycle.vertices.length) :
       p.numericalMonoid := by
   let q := p.starSubdivide i
   apply le_antisymm
-  · exact Lattice.numericalMonoid_map_le (q.fan.gram q.labels.size).toBilin' (p.fan.gram p.labels.size).toBilin'
+  · rw [(p.starSubdivide i).numericalMonoid_def, p.numericalMonoid_def]
+    exact Lattice.numericalMonoid_map_le (q.fan.gram q.labels.size).toBilin' (p.fan.gram p.labels.size).toBilin'
       _ _ (p.starProjection i) (p.starInclusion i)
       (fun x y => (p.star_projection_pairing i x y).symm)
       (p.starProjection_mark_mem_closure i) (p.starInclusion_mark_mem_closure i)

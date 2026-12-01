@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Mutation
+public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Refinement
 
 /-! # Transporting a star path by a piecewise-linear shear -/
@@ -47,15 +47,17 @@ private theorem opposite_posParts_zero {a b : ℤ} (hs : a + b = 0) (hp : 0 = a�
   omega
 
 /-- An inserted ray stays off a nonzero shear axis when the base edge admits the shear. -/
-theorem starSubdivide_inserted_off_axis (f g : Fan) (v : ℤ × ℤ) (hv : v ≠ 0)
-    (h : g.rays = f.rays.map (shearRay v)) (j : Fin f.rays.size) :
+theorem starSubdivide_inserted_off_axis (f : Fan) (v : ℤ × ℤ) (hv : v ≠ 0)
+    (j : Fin f.rays.size)
+    (det : rayDet (shearRay v f.rays[j]) (shearRay v f.rays[finRotate _ j]) =
+      rayDet f.rays[j] f.rays[finRotate _ j]) :
     rayDet (f.starSubdivide j).rays[f.starSubdivideInserted j] v ≠ 0 := by
   intro hz
   rw [f.starSubdivide_get_inserted, rayDet_add_left] at hz
   let u := f.rays[j]
   let w := f.rays[finRotate _ j]
   change rayDet u v + rayDet w v = 0 at hz
-  have hp := shear_fiber_coefficient_add v u w (f.shear_adjacent_det g v h j)
+  have hp := shear_fiber_coefficient_add v u w det
   rw [rayDet_add_left, hz, posPart_zero] at hp
   obtain ⟨hu, hw⟩ := opposite_posParts_zero hz hp
   have hc := determinant_coordinates u w v (f.smoothCycle.det_succ j)

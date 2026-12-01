@@ -20,65 +20,6 @@ inductive RefinementSide
   | source
   | target
 
-private theorem pathPullback_castShape {base endFan : Fan}
-    (path : Fan.StarPath base endFan) {p q : PresentationShape} (h : p = q) (he : endFan = q.fan)
-    (x : (r : ℕ) → base.Coordinates r) :
-    (h ▸ (path.toEndpoint (he.trans (congrArg PresentationShape.fan h).symm)).val.pullback p.labels.size (x _) :
-      q.LatticeCoordinates) = (path.toEndpoint he).val.pullback q.labels.size (x _) := by
-  cases h
-  rfl
-
-/-- In a paired refinement, appending the target star includes the old base pullback. -/
-private theorem appendedStar_pullback {base : Fan} (q : PresentationShape)
-    (path : Fan.StarPath base q.fan) (edge : Fin q.cycle.vertices.length)
-    (y : (r : ℕ) → base.Coordinates r) :
-    let q' := q.starSubdivide edge
-    let star : Fan.StarPath q.fan q'.fan := .cons (q.rayOfVertex edge) (.nil q'.fan)
-    ((path.append star).toEndpoint (rfl : q'.fan = q'.fan)).val.pullback q'.labels.size (y _) =
-      q.starInclusion edge (path.pullback q.labels.size (y _)) := by
-  let q' := q.starSubdivide edge
-  let terminal := q.fan.starSubdivide (q.rayOfVertex edge)
-  let star : Fan.StarPath q.fan terminal := .cons (q.rayOfVertex edge) (.nil terminal)
-  change (path.append star).pullback q'.labels.size (y _) = _
-  rw [Fan.StarPath.pullback_append, q.starInclusion_apply,
-    q.starSplitting_family edge (fun r => path.pullback r (y r)), ← Fan.starPullback_apply]
-  let value := path.pullback q'.labels.size (y _)
-  exact (Fan.StarPath.pullback_cons (q.rayOfVertex edge) (.nil terminal) q'.labels.size value).trans
-    (Fan.StarPath.pullback_nil terminal _ _)
-
-private theorem pathCorner_castShape {base endFan : Fan} (path : Fan.StarPath base endFan)
-    {p q : PresentationShape} (hs : p = q) (he : endFan = q.fan)
-    (i : Fin path.edges.length) :
-    (hs ▸ (path.toEndpoint (he.trans (congrArg PresentationShape.fan hs).symm)).val.cornerExceptional p.labels.size
-      (finCongr (congrArg List.length
-        (path.toEndpoint (he.trans (congrArg PresentationShape.fan hs).symm)).property.symm) i) :
-      q.LatticeCoordinates) =
-    (path.toEndpoint he).val.cornerExceptional q.labels.size
-      (finCongr (congrArg List.length (path.toEndpoint he).property.symm) i) := by
-  cases hs
-  rfl
-
-private theorem rootCoordinates_at_intact {p : PresentationShape} {base : Fan} (root : Fin base.rays.size)
-    (source : Fan.StarPath base p.fan) (position : Fin p.fan.rays.size)
-    (rest : Fan.StarPath (base.starSubdivide root) (p.fan.starSubdivide position))
-    (x : ∀ r, base.Coordinates r) (coeff : ℤ)
-    (pullback : ∀ r, rest.pullback r (base.starCoordinatesEquiv root r (x r, coeff)) =
-      p.fan.starCoordinatesEquiv position r (source.pullback r (x r), coeff)) :
-    let edge := p.rayOfVertex.symm position
-    let pp := p.starSubdivide edge
-    let hp : p.fan.starSubdivide position = pp.fan :=
-      congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply position).symm
-    (rest.toEndpoint hp).val.pullback pp.labels.size (base.starCoordinatesEquiv root _ (x _, coeff)) =
-      p.starSplitting edge (source.pullback p.labels.size (x _), coeff) := by
-  let edge := p.rayOfVertex.symm position
-  let r := (p.starSubdivide edge).labels.size
-  let hp := congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply position).symm
-  have transported := rest.pullback_toEndpoint hp r (base.starCoordinatesEquiv root r (x r, coeff))
-  refine transported.trans ((congrArg (fun z => hp ▸ z) (pullback r)).trans ?_)
-  rw [p.starSplitting_family edge (fun n => source.pullback n (x n))]
-  exact p.fan.starCoordinatesEquiv_cast_edge (p.rayOfVertex.apply_symm_apply position).symm r
-    (source.pullback r (x r), coeff)
-
 /-- Continue a checked word with the star at the specified edge of its terminal presentation. -/
 def ReplayedSide.appendStar {start : ValidatedPresentation} {finish : PresentationShape}
     (previous : ReplayedSide start finish) (edge : Fin previous.action.val.target.shape.cycle.vertices.length) :
@@ -136,6 +77,71 @@ theorem AlignedSynchronization.pairedStar_target_shape {input : StructuralInput}
       sync.target.action.val.target.shape.starSubdivide (sync.correspondingEdge edge) :=
   (sync.pairedStar edge).target.shape
 
+private theorem AlignedSynchronization.pairedStar_pullback_embedding
+    {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
+    let next := sync.pairedStar edge
+    ∀ y : Fin next.target.action.val.target.rank → ℤ,
+      (sync.pairedStar_source_shape edge ▸ next.pullback marking
+        (next.target.action.val.target.contracted.embedding y) :
+          (sync.source.action.val.target.shape.starSubdivide edge).LatticeCoordinates) =
+        PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
+          (sync.pairedStar_target_shape edge ▸ next.target.action.val.target.contracted.embedding y) := by
+  let first := sync.source.action.val.target
+  let last := sync.target.action.val.target
+  let p := first.shape
+  let q := last.shape
+  let other := sync.correspondingEdge edge
+  let left := PresentationShape.starStructuralStep first edge
+  let right := PresentationShape.starStructuralStep last other
+  let next := sync.pairedStar edge
+  let expected := PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
+  let target := next.target.action.val.target
+  dsimp only
+  intro y
+  let g := synchronizedResidual input sync.source.action sync.target.action
+  let new := synchronizedResidual input next.source.action next.target.action
+  let z : Fin last.rank → ℤ := right.source_eq ▸ right.input.pullbackEquiv y
+  have newEmbed := next.pullback_embedding marking y
+  -- Identify the computed endpoints of the paired replay with the individual star steps.
+  change next.pullback marking (target.contracted.embedding y) =
+    left.input.target.contracted.embedding (new.pullbackEquiv y) at newEmbed
+  rw [newEmbed]
+  have embedLeft := (Coordinates.embedding_castShape left.target_shape
+    left.input.target.contracted (new.pullbackEquiv y)).symm.trans (left.embedding_apply (new.pullbackEquiv y))
+  have embedRight := (Coordinates.embedding_castShape right.target_shape right.input.target.contracted y).symm.trans
+    (right.embedding_apply y)
+  have hSource := synchronizedResidual_appendSource input sync.source.action next.target.action
+    left.input left.source_eq y
+  have hTarget := synchronizedResidual_appendTarget input sync.source.action sync.target.action
+    right.input right.source_eq y
+  have update : (left.source_eq ▸ left.input.pullbackEquiv (new.pullbackEquiv y) : Fin first.rank → ℤ) =
+      g.pullbackEquiv z := by
+    have source : left.input.pullbackEquiv (new.pullbackEquiv y) =
+        (left.source_eq.symm ▸ g.pullbackEquiv z : Fin left.input.source.rank → ℤ) := by
+      exact hSource.trans ((congrArg
+        (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank left.source_eq.symm)))
+        (hTarget.trans (congrArg g.pullbackEquiv (ValidatedPresentation.rankPiCongr_apply right.source_eq _)))).trans
+        (ValidatedPresentation.rankPiCongr_apply left.source_eq.symm _))
+    rw [source]
+    exact ValidatedPresentation.rank_cast_cast_symm left.source_eq (g.pullbackEquiv z)
+  have included : p.starInclusion edge (first.contracted.embedding (g.pullbackEquiv z)) =
+      expected (q.starInclusion other (last.contracted.embedding z)) := by
+    have old := sync.pullback_embedding marking z
+    -- The old synchronized residual is the map on the contracted coordinates.
+    change sync.pullback marking (last.contracted.embedding z) = first.contracted.embedding (g.pullbackEquiv z) at old
+    rw [← old, PresentationShape.starInclusion_apply,
+      PresentationShape.starInclusion_apply]
+    exact (PresentationShape.pairedStarPullback_apply sync.cycleSize (sync.pullback marking) edge
+      (last.contracted.embedding z) 0).symm
+  -- The transported embeddings are those supplied by the two individual steps.
+  change (left.target_shape ▸ left.input.target.contracted.embedding (new.pullbackEquiv y) :
+    (p.starSubdivide edge).LatticeCoordinates) =
+      expected (right.target_shape ▸ right.input.target.contracted.embedding y)
+  exact embedLeft.trans
+    ((congrArg (p.starInclusion edge ∘ first.contracted.embedding) update).trans
+      (included.trans (congrArg expected embedRight).symm))
+
 /-- The replayed refinement acts by the old isometry and the identity on the new corner. -/
 theorem AlignedSynchronization.pairedStar_pullback {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
@@ -146,80 +152,32 @@ theorem AlignedSynchronization.pairedStar_pullback {input : StructuralInput} (sy
         PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
           ((sync.pairedStar_target_shape edge) ▸ x :
             (sync.target.action.val.target.shape.starSubdivide (sync.correspondingEdge edge)).LatticeCoordinates) := by
-  let first := sync.source.action.val.target
-  let last := sync.target.action.val.target
-  let p := first.shape
-  let q := last.shape
+  let p := sync.source.action.val.target.shape
+  let q := sync.target.action.val.target.shape
   let other := sync.correspondingEdge edge
-  let left := PresentationShape.starStructuralStep first edge
-  let right := PresentationShape.starStructuralStep last other
   let next := sync.pairedStar edge
   let ls := sync.pairedStar_source_shape edge
   let rs := sync.pairedStar_target_shape edge
   let A := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) ls
   let B := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) rs
   let expected := PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
-  have casts_cancel {a b : ValidatedPresentation} (h : a = b) (z : Fin b.rank → ℤ) :
-      (h ▸ (h.symm ▸ z : Fin a.rank → ℤ) : Fin b.rank → ℤ) = z := by
-    subst b
-    rfl
   dsimp only
   intro x
+  -- Express equality of the transported pullbacks as equality of linear maps.
   change (ls ▸ next.pullback marking x : (p.starSubdivide edge).LatticeCoordinates) =
     expected (rs ▸ x)
   rw [← PresentationShape.latticeCoordinates_cast_apply ls, ← PresentationShape.latticeCoordinates_cast_apply rs]
   let R := A.toLinearMap.comp (next.pullback marking).toLinearMap
   let T := expected.toLinearMap.comp B.toLinearMap
-  change R x = T x
   let target := next.target.action.val.target
   apply LinearMap.congr_fun (target.contracted.auxiliaryMap_ext target.contraction_eq (A := R) (B := T) ?_ ?_)
   · intro y
-    change A (next.pullback marking (target.contracted.embedding y)) =
-      expected (B (target.contracted.embedding y))
-    rw [PresentationShape.latticeCoordinates_cast_apply ls, PresentationShape.latticeCoordinates_cast_apply rs]
-    let g := synchronizedResidual input sync.source.action sync.target.action
-    let new := synchronizedResidual input next.source.action next.target.action
-    let z : Fin last.rank → ℤ := right.source_eq ▸ right.input.pullbackEquiv y
-    have newEmbed := next.pullback_embedding marking y
-    change next.pullback marking (target.contracted.embedding y) =
-      left.input.target.contracted.embedding (new.pullbackEquiv y) at newEmbed
-    rw [newEmbed]
-    have embedLeft := (Coordinates.embedding_castShape left.target_shape
-      left.input.target.contracted (new.pullbackEquiv y)).symm.trans (left.embedding_apply (new.pullbackEquiv y))
-    have embedRight := (Coordinates.embedding_castShape right.target_shape right.input.target.contracted y).symm.trans
-      (right.embedding_apply y)
-    have hSource := synchronizedResidual_appendSource input sync.source.action next.target.action
-      left.input left.source_eq y
-    have hTarget := synchronizedResidual_appendTarget input sync.source.action sync.target.action
-      right.input right.source_eq y
-    have update : (left.source_eq ▸ left.input.pullbackEquiv (new.pullbackEquiv y) : Fin first.rank → ℤ) =
-        g.pullbackEquiv z := by
-      have source : left.input.pullbackEquiv (new.pullbackEquiv y) =
-          (left.source_eq.symm ▸ g.pullbackEquiv z : Fin left.input.source.rank → ℤ) := by
-        exact hSource.trans ((congrArg
-          (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank left.source_eq.symm)))
-          (hTarget.trans (congrArg g.pullbackEquiv (ValidatedPresentation.rankPiCongr_apply right.source_eq _)))).trans
-          (ValidatedPresentation.rankPiCongr_apply left.source_eq.symm _))
-      rw [source]
-      exact casts_cancel left.source_eq (g.pullbackEquiv z)
-    have included : p.starInclusion edge (first.contracted.embedding (g.pullbackEquiv z)) =
-        expected (q.starInclusion other (last.contracted.embedding z)) := by
-      have old := sync.pullback_embedding marking z
-      change sync.pullback marking (last.contracted.embedding z) = first.contracted.embedding (g.pullbackEquiv z) at old
-      rw [← old, PresentationShape.starInclusion_apply,
-        PresentationShape.starInclusion_apply]
-      exact (PresentationShape.pairedStarPullback_apply sync.cycleSize (sync.pullback marking) edge
-        (last.contracted.embedding z) 0).symm
-    change (left.target_shape ▸ left.input.target.contracted.embedding (new.pullbackEquiv y) :
-      (p.starSubdivide edge).LatticeCoordinates) =
-        expected (right.target_shape ▸ right.input.target.contracted.embedding y)
-    exact embedLeft.trans
-      ((congrArg (p.starInclusion edge ∘ first.contracted.embedding) update).trans
-        (included.trans (congrArg expected embedRight).symm))
+    simpa only [R, T, LinearMap.comp_apply, LinearEquiv.coe_coe, A, B,
+      PresentationShape.latticeCoordinates_cast_apply] using sync.pairedStar_pullback_embedding marking edge y
   · intro u
     let i := target.shape.rayOfVertex.symm u
     have ray : target.shape.rayOfVertex i = u := target.shape.rayOfVertex.apply_symm_apply u
-    change A (next.pullback marking (target.shape.boundaryClass u)) = expected (B (target.shape.boundaryClass u))
+    simp only [R, T, LinearMap.comp_apply, LinearEquiv.coe_coe]
     rw [PresentationShape.latticeCoordinates_cast_apply ls, PresentationShape.latticeCoordinates_cast_apply rs,
       ← ray, next.pullback_boundary marking, PresentationShape.boundaryClass_rayOfVertex_cast ls,
       PresentationShape.boundaryClass_rayOfVertex_cast rs]
@@ -227,6 +185,7 @@ theorem AlignedSynchronization.pairedStar_pullback {input : StructuralInput} (sy
     let j := finCongr (congrArg length rs) i
     have same : finCongr (congrArg length ls) (finCongr next.cycleSize i) =
         finCongr (PresentationShape.pairedStar_cycleSize sync.cycleSize edge) j := Fin.ext rfl
+    -- Express both transported boundary classes in the subdivided vertex indexing.
     change (p.starSubdivide edge).boundaryClass
       ((p.starSubdivide edge).rayOfVertex (finCongr (congrArg length ls) (finCongr next.cycleSize i))) =
         expected ((q.starSubdivide other).boundaryClass ((q.starSubdivide other).rayOfVertex j))
@@ -493,20 +452,20 @@ theorem prepareRoot_pairing_coordinates (marking : input.HasIdentityMarking) {so
       congrArg p.fan.starSubdivide (p.rayOfVertex.apply_symm_apply pos).symm
     let star : Fan.StarPath q.fan qq.fan := .cons (q.rayOfVertex other) (.nil _)
     let z (r : ℕ) := sourceBase.starCoordinatesEquiv root r (x r, newCornerCoeff)
-    have hx := rootCoordinates_at_intact root source pos rest x newCornerCoeff hfront
+    have hx := PresentationShape.pullback_eq_starSplitting_of_commutes root source pos rest x newCornerCoeff hfront
     simp only [Option.isSome_some, ↓reduceIte]
     let left := (rest.toEndpoint (hp.trans (congrArg PresentationShape.fan (s.pairedStar_source_shape edge)).symm)).val
     let right := ((target.append star).toEndpoint (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val
     have targetAdded :
         ((target.append star).toEndpoint (rfl : qq.fan = qq.fan)).val.pullback qq.labels.size (y _) =
           q.starInclusion other (target.pullback q.labels.size (y _)) :=
-      appendedStar_pullback q target other y
+      q.pullback_append_starSubdivide target other y
     change (after.source.action.val.target.shape.fan.gram after.source.action.val.target.shape.labels.size).toBilin'
       (after.pullback marking (right.pullback after.target.action.val.target.shape.labels.size (y _)))
       (left.pullback after.source.action.val.target.shape.labels.size (z _)) = _
     rw [s.pairedStar_pairing marking edge,
-      pathPullback_castShape rest (s.pairedStar_source_shape edge) hp z,
-      pathPullback_castShape (target.append star) (s.pairedStar_target_shape edge) rfl y, hx,
+      rest.pullback_cast_presentation (s.pairedStar_source_shape edge) hp z,
+      (target.append star).pullback_cast_presentation (s.pairedStar_target_shape edge) rfl y, hx,
       targetAdded, q.starInclusion_apply,
       PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
     simp only [zero_mul, sub_zero]
@@ -590,8 +549,8 @@ theorem prepareRoot_retainedCorners (marking : input.HasIdentityMarking) {source
         (w.pullback marking (((target.append star).toEndpoint
           (congrArg PresentationShape.fan (s.pairedStar_target_shape edge)).symm).val.pullback _ (y _)))
         ((rest.toEndpoint actual).val.cornerExceptional _ (f (e i))) = _
-      rw [s.pairedStar_pairing marking edge, pathCorner_castShape rest (s.pairedStar_source_shape edge) hp, hx,
-        pathPullback_castShape (target.append star) (s.pairedStar_target_shape edge) rfl y, appendedStar_pullback q target te y,
+      rw [s.pairedStar_pairing marking edge, rest.cornerExceptional_cast_presentation (s.pairedStar_source_shape edge) hp, hx,
+        (target.append star).pullback_cast_presentation (s.pairedStar_target_shape edge) rfl y, q.pullback_append_starSubdivide target te y,
         q.starInclusion_apply, p.starInclusion_apply, PresentationShape.pairedStarPullback_apply, p.starSplitting_pairing]
       simp only [zero_mul, sub_zero]
       rfl

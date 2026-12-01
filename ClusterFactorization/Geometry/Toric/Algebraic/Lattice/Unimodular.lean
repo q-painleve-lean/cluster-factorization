@@ -10,7 +10,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coo
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path
-public import Mathlib.LinearAlgebra.PerfectPairing.Basic
+public import ClusterFactorization.LinearAlgebra.BilinearForm.Perfect
 
 /-! # Integral duality for the auxiliary and contracted lattices -/
 
@@ -96,23 +96,14 @@ private theorem Fan.gram_surjective (f : Fan) (r : ℕ) :
   rw [common.frame.coordinates_pairing]
   exact DFunLike.congr_fun hy z
 
-private theorem pairing_bijective_of_surjective {I : Type*} [Fintype I] [DecidableEq I]
-    (B : LinearMap.BilinForm ℤ (I → ℤ)) (surj : Function.Surjective B) : Function.Bijective B := by
-  let e := LinearEquiv.piRing ℤ ℤ I ℤ
-  have h : Function.Surjective (e.toLinearMap.comp B) := e.surjective.comp surj
-  have inject : Function.Injective (e ∘ B) :=
-    OrzechProperty.injective_of_surjective_endomorphism (e.toLinearMap.comp B) h
-  exact ⟨inject.of_comp, surj⟩
-
 /-- The auxiliary Gram form identifies the integer coordinate space with its dual. -/
 theorem Fan.gram_isPerfPair (f : Fan) (r : ℕ) : (f.gram r).toBilin'.IsPerfPair :=
-  LinearMap.IsPerfPair.of_bijective _ (pairing_bijective_of_surjective _ (f.gram_surjective r))
+  (f.gram r).toBilin'.isPerfPair_of_surjective_pi (f.gram_surjective r)
 
 /-- The contracted Gram form is perfect over the integers. -/
 theorem Boundary.Coordinates.gram_isPerfPair {p : PresentationShape} {d : ℕ} (s : Boundary.Coordinates p d) :
     s.gram.toBilin'.IsPerfPair := by
-  apply LinearMap.IsPerfPair.of_bijective
-  apply pairing_bijective_of_surjective
+  apply s.gram.toBilin'.isPerfPair_of_surjective_pi
   intro L
   obtain ⟨x, hx⟩ := (p.fan.gram_isPerfPair p.labels.size).bijective_left.surjective (L.comp s.projection)
   refine ⟨s.projection x, LinearMap.ext fun y => ?_⟩

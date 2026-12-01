@@ -541,12 +541,6 @@ theorem AlignedSynchronization.pullback_boundary {input : StructuralInput} (sync
       p.boundaryClass (p.rayOfVertex (finCongr sync.cycleSize i)) :=
   (sync.extend marking).boundary
 
-private theorem cast_rank_back {p q : ValidatedPresentation} (same : p = q) (x : Fin q.rank → ℤ) :
-    (same ▸ (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank same).symm)) x :
-      Fin q.rank → ℤ) = x := by
-  subst q
-  rfl
-
 /-- A source word transports the synchronized auxiliary map by its certified inverse action. -/
 theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) {q : PresentationShape}
@@ -601,7 +595,7 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
           g.pullbackEquiv y := by
       change step.input.pullbackEquiv (next.pullbackEquiv y) = _ at update
       rw [update]
-      exact cast_rank_back step.restriction.source_eq (g.pullbackEquiv y)
+      exact ValidatedPresentation.rank_cast_piCongr_symm step.restriction.source_eq (g.pullbackEquiv y)
     exact restricted.trans (congrArg endpoint.contracted.embedding acted)
   · intro u
     let i := target.shape.rayOfVertex.symm u

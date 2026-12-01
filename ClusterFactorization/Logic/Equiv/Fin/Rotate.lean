@@ -271,4 +271,18 @@ theorem reflectIndices_cycleIndices {a b c d : ℕ} [NeZero b] [NeZero c]
   subst a c d
   simp only [cycleIndices_apply, reflectIndices_apply, finCongr_refl, Equiv.refl_apply, neg_add, neg_neg]
 
+/-- Strict increase at every successor before the cyclic wrap implies strict monotonicity. -/
+theorem strictMono_of_lt_finRotate {α : Type*} [Preorder α] {n : ℕ} (g : Fin n → α)
+    (h : ∀ i : Fin n, (i : ℕ) + 1 < n → g i < g (finRotate n i)) : StrictMono g := by
+  cases n with
+  | zero => exact fun {i} => i.elim0
+  | succ n =>
+    apply Fin.strictMono_iff_lt_succ.mpr
+    intro i
+    have heq : finRotate (n + 1) i.castSucc = i.succ := by
+      apply Fin.val_injective
+      rw [coe_finRotate_of_ne_last (by simpa [Fin.ext_iff] using i.isLt.ne)]
+      rfl
+    simpa only [heq] using h i.castSucc (Nat.succ_lt_succ i.isLt)
+
 end Fin

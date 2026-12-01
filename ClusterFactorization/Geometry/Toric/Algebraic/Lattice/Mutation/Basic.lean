@@ -10,7 +10,6 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Mutation
 
 import ClusterFactorization.LinearAlgebra.FreeModule.Int.Coordinates
-import ClusterFactorization.LinearAlgebra.Matrix.Cache
 import Mathlib.Tactic.Ring
 
 /-! # Auxiliary lattice action of a mutation -/
@@ -518,52 +517,5 @@ theorem MutationPullback.boundaryClass_eq {p : PresentationShape} {k : Fin p.lab
     abel
   · by_cases hn : p.fan.rays[j] = -v <;>
       simp only [hj, hn, ite_true, ite_false] <;> abel
-
-/-- Failed checks when certifying the candidate pullback. -/
-inductive MutationPullbackError
-  | generatorMismatch
-  | pairingMismatch
-  | notUnimodular
-  deriving DecidableEq, Repr
-
-/-- Check the exact auxiliary pullback on the given mutation. -/
-def MutationResult.validateAuxiliaryPullback {p : PresentationShape} {k : Fin p.labels.size}
-    (r : MutationResult p k) : Except MutationPullbackError (MutationPullback r) := do
-  let candidate := r.pullbackCandidate
-  let P := (p.fan.gram p.labels.size).toBilin'
-  let Q := (r.shape.fan.gram r.shape.labels.size).toBilin'
-  let n := p.fan.rays.size - 2 + p.labels.size
-  have hn : r.shape.fan.rays.size - 2 + r.shape.labels.size = n := by
-    have hrays : r.shape.fan.rays.size = p.fan.rays.size := (congrArg Array.size r.rays_eq).trans Array.size_map
-    simp [n, hrays, r.labels_size]
-  let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (p.fan.coordinateIndex p.labels.size)
-  let e' := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
-    ((r.shape.fan.coordinateIndex r.shape.labels.size).trans (finCongr hn))
-  let C := e.toLinearMap.comp (candidate.comp e'.symm.toLinearMap)
-  let table := (Matrix.cache C.toMatrix').toMatrix
-  let some ⟨u, hu⟩ := Lattice.unimodularCoordinates n table | throw .notUnimodular
-  let actual := e'.trans (u.trans e.symm)
-  if hg : ∀ j, actual (generator r.shape j) = r.generatorImage j then
-    let Ps := P.comp e.symm.toLinearMap e.symm.toLinearMap
-    let Qt := Q.comp e'.symm.toLinearMap e'.symm.toLinearMap
-    let G := (Matrix.cache Ps.toMatrix').toMatrix
-    let H := (Matrix.cache Qt.toMatrix').toMatrix
-    if hgram : table.transpose * G * table = H then
-      have hform : Ps.comp u.toLinearMap u.toLinearMap = Qt := by
-        have hG : G.toBilin' = Ps := by
-          rw [show G = Ps.toMatrix' from Matrix.cache_eq _,
-            Matrix.toBilin'_toMatrix']
-        have hH : H.toBilin' = Qt := by
-          rw [show H = Qt.toMatrix' from Matrix.cache_eq _,
-            Matrix.toBilin'_toMatrix']
-        rw [hu, ← hG, ← hH, Matrix.toBilin'_comp, hgram]
-      return ⟨actual, hg, fun x y => by
-        have h := congrArg (fun B : LinearMap.BilinForm ℤ (Fin n → ℤ) => B (e' x) (e' y)) hform
-        change P (actual x) (actual y) = Q (e'.symm (e' x)) (e'.symm (e' y)) at h
-        simpa only [LinearEquiv.symm_apply_apply] using h⟩
-    else
-      throw .pairingMismatch
-  else
-    throw .generatorMismatch
 
 end ClusterFactorization.PresentationShape

@@ -78,6 +78,21 @@ theorem ValidatedPresentation.rankPiCongr_apply {p q : ValidatedPresentation} (h
   cases h
   rfl
 
+/-- Casting rank coordinates to an equal presentation and back preserves the vector. -/
+theorem ValidatedPresentation.rank_cast_cast_symm {p q : ValidatedPresentation} (h : p = q)
+    (x : Fin q.rank → ℤ) : (h ▸ (h.symm ▸ x : Fin p.rank → ℤ) : Fin q.rank → ℤ) = x := by
+  cases h
+  rfl
+
+/-- Inverse reindexing followed by transport preserves the rank coordinates. -/
+theorem ValidatedPresentation.rank_cast_piCongr_symm {p q : ValidatedPresentation} (h : p = q)
+    (x : Fin q.rank → ℤ) :
+    (h ▸ (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank h).symm)) x :
+      Fin q.rank → ℤ) = x := by
+  have move := ValidatedPresentation.rankPiCongr_apply h.symm x
+  exact (congrArg (fun z : Fin p.rank → ℤ => (h ▸ z : Fin q.rank → ℤ)) move).trans
+    (ValidatedPresentation.rank_cast_cast_symm h x)
+
 /-- Validating the shape recovers its computed basis. -/
 theorem ValidatedPresentation.shape_validate (p : ValidatedPresentation) :
     p.shape.validate = .ok ⟨p, rfl⟩ := by

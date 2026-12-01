@@ -418,7 +418,7 @@ private def rotatedReindex (p : PresentationShape) (shift : Fin p.n)
   have marked := markedBoundary_of_reindex L rename r.indices r.vertices_at boundary
   have numerical : ∀ x, x ∈ q.numericalMonoid ↔ L x ∈ p.numericalMonoid := by
     intro x
-    unfold PresentationShape.numericalMonoid
+    rw [p.numericalMonoid_def, q.numericalMonoid_def]
     have same : Set.range q.latticeMark = Set.range p.latticeMark := by
       congr 1
       funext i

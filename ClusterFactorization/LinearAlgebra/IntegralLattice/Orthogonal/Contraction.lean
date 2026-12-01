@@ -145,6 +145,14 @@ theorem contractionCoordinates_pairing {m : ℕ}
     hq, horth, horth']
   ring
 
+/-- Projection away from a vector of square minus one adds the product of its pairings. -/
+theorem pairing_add_pairing_smul {R M : Type*} [CommRing R] [AddCommGroup M] [Module R M]
+    (B : LinearMap.BilinForm R M) (symmetry : B.IsSymm) (c x y : M) (square : B c c = -1) :
+    B (x + B x c • c) (y + B y c • c) = B x y + B x c * B y c := by
+  simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul,
+    symmetry.eq c y, square]
+  ring
+
 /-- For pairwise orthogonal directions, successive pairing corrections use the same
 coefficients as taking each pairing with the original vector. -/
 theorem foldl_add_pairing_smul {R M : Type*} [CommSemiring R] [AddCommMonoid M] [Module R M]
