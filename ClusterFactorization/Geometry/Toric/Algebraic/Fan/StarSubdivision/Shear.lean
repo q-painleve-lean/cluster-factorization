@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Refinement
+import ClusterFactorization.Algebra.Order.Group.PosPart
 
 /-! # Transporting a star path by a piecewise-linear shear -/
 
@@ -37,15 +38,6 @@ theorem shear_adjacent_det (f g : Fan) (v : ℤ × ℤ)
   rw [← f.shear_ray_at g v h j, ← hhead, f.smoothCycle.det_succ]
   exact g.smoothCycle.det_succ j'
 
-private theorem opposite_posParts_zero {a b : ℤ} (hs : a + b = 0) (hp : 0 = a⁺ + b⁺) :
-    a = 0 ∧ b = 0 := by
-  simp only [posPart_def] at hp
-  have ha := le_max_left a (0 : ℤ)
-  have hb := le_max_left b (0 : ℤ)
-  have hna := le_max_right a (0 : ℤ)
-  have hnb := le_max_right b (0 : ℤ)
-  omega
-
 /-- An inserted ray stays off a nonzero shear axis when the base edge admits the shear. -/
 theorem starSubdivide_inserted_off_axis (f : Fan) (v : ℤ × ℤ) (hv : v ≠ 0)
     (j : Fin f.rays.size)
@@ -59,7 +51,7 @@ theorem starSubdivide_inserted_off_axis (f : Fan) (v : ℤ × ℤ) (hv : v ≠ 0
   change rayDet u v + rayDet w v = 0 at hz
   have hp := shear_fiber_coefficient_add v u w det
   rw [rayDet_add_left, hz, posPart_zero] at hp
-  obtain ⟨hu, hw⟩ := opposite_posParts_zero hz hp
+  obtain ⟨hu, hw⟩ := Order.eq_zero_and_eq_zero_of_add_eq_zero_of_posPart_add_eq_zero hz hp.symm
   have hc := determinant_coordinates u w v (f.smoothCycle.det_succ j)
   apply hv
   simpa only [rayDet_flip v w, hw, hu, neg_zero, zero_smul, add_zero] using hc.symm

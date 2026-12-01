@@ -14,6 +14,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalTransport
 import Mathlib.Logic.Equiv.Fintype
 import ClusterFactorization.Control.Except
+import ClusterFactorization.Logic.Equiv.Fintype
 
 /-! # Frame, label, and orientation changes of a decorated fan -/
 
@@ -163,15 +164,6 @@ def relabelRankTenStep (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.si
     rw [h]
     exact p.relabelPullback_boundary σ (p.rayOfVertex i)
 
-private def permOfInjective {m : ℕ} (f : Fin m → Fin m) (inj : Function.Injective f) : Equiv.Perm (Fin m) :=
-  (Function.Embedding.toEquivRange ⟨f, inj⟩).trans <|
-    Equiv.subtypeUnivEquiv fun i => Finite.surjective_of_injective inj i
-
-private theorem permOfInjective_apply {m : ℕ} (f : Fin m → Fin m) (inj : Function.Injective f) (i : Fin m) :
-    permOfInjective f inj i = f i := by
-  unfold permOfInjective
-  rfl
-
 private def decodeLabelPermutation (p : PresentationShape) (permutation : Array ℕ) :
     Except EquivalenceError (Equiv.Perm (Fin p.labels.size)) := do
   if hsize : permutation.size = p.labels.size then
@@ -179,7 +171,7 @@ private def decodeLabelPermutation (p : PresentationShape) (permutation : Array 
     if hbounds : ∀ i, entry i < p.labels.size then
       let labelIndex (i : Fin p.labels.size) : Fin p.labels.size := ⟨entry i, hbounds i⟩
       if inj : ∀ a b, labelIndex a = labelIndex b → a = b then
-        return permOfInjective labelIndex (by intro a b h; exact inj a b h)
+        return Equiv.permOfInjective labelIndex (by intro a b h; exact inj a b h)
       else
         throw .badLabelPermutation
     else
@@ -205,8 +197,8 @@ private theorem decodeLabelPermutation_ofFn (p : PresentationShape) (σ : Equiv.
   have label_eq (i : Fin p.labels.size) : label i = σ i := Fin.ext (entry_eq i)
   have injective : ∀ a b, label a = label b → a = b := fun a b h =>
     σ.injective ((label_eq a).symm.trans (h.trans (label_eq b)))
-  have agree : permOfInjective label (by intro a b h; exact injective a b h) = σ :=
-    Equiv.ext fun i => (permOfInjective_apply _ _ i).trans (label_eq i)
+  have agree : Equiv.permOfInjective label (by intro a b h; exact injective a b h) = σ :=
+    Equiv.ext fun i => (Equiv.permOfInjective_apply _ _ i).trans (label_eq i)
   change p.decodeLabelPermutation permutation = _
   unfold decodeLabelPermutation
   rw [dite_eq_left size, dite_eq_left (show ∀ i, entry i < p.labels.size from bounds)]
@@ -695,14 +687,20 @@ theorem relabelStructural_spec (S : Boundary.ValidatedPresentation) (order : Arr
     · rename_i size
       dsimp only at decoded
       split at decoded
-      · split at decoded
-        · simp only [pure, Except.pure] at decoded
+      · rename_i bounds
+        split at decoded
+        · rename_i distinct
+          simp only [pure, Except.pure] at decoded
           cases decoded
           apply Array.ext
           · simpa only [Array.size_ofFn] using size
           · intro i hi hj
             rw [Array.getElem_ofFn]
-            rfl
+            let f (j : Fin S.shape.labels.size) : Fin S.shape.labels.size :=
+              ⟨order[j.val]'(size.symm ▸ j.isLt), bounds j⟩
+            have injective : Function.Injective f := fun a b eq => distinct a b eq
+            let j : Fin S.shape.labels.size := ⟨i, size ▸ hi⟩
+            exact (congrArg Fin.val (Equiv.permOfInjective_apply f injective j)).symm
         · cases decoded
       · cases decoded
     · cases decoded

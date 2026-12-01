@@ -117,6 +117,14 @@ private theorem contractionCoordinates_vertical {m : ℕ}
   unfold contractionCoordinates
   simp [splitRow]
 
+/-- The contracted vector is the unit vector in the removed coordinate. -/
+theorem contractionCoordinates_symm_center {m : ℕ}
+    (G : Matrix (Fin (m + 1)) (Fin (m + 1)) ℤ) (q : Fin (m + 1) → ℤ)
+    (hq : G.toBilin' q q = -1) :
+    (contractionCoordinates G q hq).symm q = (0, 1) := by
+  apply (contractionCoordinates G q hq).injective
+  rw [LinearEquiv.apply_symm_apply, contractionCoordinates_vertical, one_smul]
+
 /-- The computed splitting is orthogonal, with a negative unit on the removed coordinate. -/
 theorem contractionCoordinates_pairing {m : ℕ}
     (G : Matrix (Fin (m + 1)) (Fin (m + 1)) ℤ) (hG : G.IsSymm)
@@ -140,5 +148,15 @@ theorem contractionCoordinates_pairing {m : ℕ}
   simp only [map_add, LinearMap.add_apply, map_smul, LinearMap.smul_apply, smul_eq_mul,
     hq, horth, horth']
   ring
+
+/-- Pairing against a retained coordinate only sees the retained part of the other vector. -/
+theorem contractionCoordinates_project_pairing {m : ℕ}
+    (G : Matrix (Fin (m + 1)) (Fin (m + 1)) ℤ) (hG : G.IsSymm)
+    (q : Fin (m + 1) → ℤ) (hq : G.toBilin' q q = -1) (y : Fin (m + 1) → ℤ)
+    (x : Fin m → ℤ) :
+    let e := contractionCoordinates G q hq
+    G.toBilin' y (e (x, 0)) = G.toBilin' (e ((e.symm y).1, 0)) (e (x, 0)) := by
+  simpa only [LinearEquiv.apply_symm_apply, mul_zero, sub_zero] using
+    contractionCoordinates_pairing G hG q hq ((contractionCoordinates G q hq).symm y) (x, 0)
 
 end ClusterFactorization.Lattice

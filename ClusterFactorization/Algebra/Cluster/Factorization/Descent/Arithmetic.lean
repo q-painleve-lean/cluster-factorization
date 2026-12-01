@@ -79,44 +79,6 @@ theorem hirzebruch_no_high {I : Type*} [Fintype I] (m : I → ℤ) (a b k : ℤ)
   · right
     constructor <;> omega
 
-/-- An unused low multiplicity at or below the cut contributes to the deficit. -/
-theorem low_deficit (b t m : ℤ) (hm : 0 ≤ m) (hcut : m ≤ t) :
-    (b - 2 * t) * m ≤ m * (b - 2 * m) := by
-  have h := mul_nonneg hm (sub_nonneg.mpr hcut)
-  nlinarith
-
-/-- A selected low multiplicity contributes the deficit with the explicit correction
-for exceeding the cut. -/
-theorem selected_deficit (b t m : ℤ) (hm : 0 ≤ m) (hcut : t ≤ m) (hlow : 2 * m ≤ b) :
-    (b - 2 * t) * m - 2 * b * (m - t) ≤ m * (b - 2 * m) := by
-  have h := mul_nonneg (sub_nonneg.mpr hcut) (show 0 ≤ b - m by omega)
-  nlinarith
-
-/-- Sum the deficit across the positive section, using the cut separating the
-selected centers from all others. -/
-theorem sum_section_deficit {I : Type*} [DecidableEq I] (J U : Finset I) (m : I → ℤ) (b t : ℤ)
-    (subset : U ⊆ J) (nonneg : ∀ i ∈ J, 0 ≤ m i)
-    (low : ∀ i ∈ J, 2 * m i ≤ b)
-    (selected : ∀ i ∈ U, t ≤ m i) (unselected : ∀ i ∈ J, i ∉ U → m i ≤ t) :
-    (b - 2 * t) * (∑ i ∈ J, m i) -
-      2 * b * ((∑ i ∈ U, m i) - U.card * t) ≤ ∑ i ∈ J, m i * (b - 2 * m i) := by
-  let discount (i : I) := if i ∈ U then 2 * b * (m i - t) else 0
-  have hpoint : ∀ i ∈ J, (b - 2 * t) * m i - discount i ≤ m i * (b - 2 * m i) := by
-    intro i hi
-    by_cases h : i ∈ U
-    · simpa [discount, h] using selected_deficit b t (m i) (nonneg i hi) (selected i h) (low i hi)
-    · simpa [discount, h] using low_deficit b t (m i) (nonneg i hi) (unselected i hi h)
-  have hfilter : J.filter (fun i => i ∈ U) = U := by
-    ext i
-    exact (Finset.mem_filter.trans ⟨And.right, fun h => ⟨subset h, h⟩⟩)
-  have hdiscount : ∑ i ∈ J, discount i = 2 * b * ((∑ i ∈ U, m i) - U.card * t) := by
-    unfold discount
-    rw [← Finset.sum_filter, hfilter, ← Finset.mul_sum, Finset.sum_sub_distrib,
-      Finset.sum_const, nsmul_eq_mul]
-  have h := Finset.sum_le_sum hpoint
-  rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hdiscount] at h
-  exact h
-
 /-- Combine the deficit on the positive section with the high-center bound. -/
 theorem hirzebruch_exit_from_deficit (a b k W H Δ r t : ℤ)
     (hb : 2 ≤ b) (ht : 0 ≤ t)
@@ -150,7 +112,7 @@ theorem hirzebruch_exit_topSection {I : Type*} [Fintype I] [DecidableEq I]
   by_cases hb2 : 2 ≤ b
   · obtain ⟨U, hU, t, ht, htcut, hsumU, hcard, hselected, hremainder⟩ :=
       Finset.exists_topSelection_cut J m k b hb.le (fun i _ => nonneg i) lowJ
-    have deficit := sum_section_deficit J U m b t hU (fun i _ => nonneg i) lowJ hselected hremainder
+    have deficit := Finset.mul_sum_sub_cut_excess_le_sum_mul J U m b t hU (fun i _ => nonneg i) lowJ hselected hremainder
     rw [hsumU, hcard] at deficit
     have hmon := mul_le_mul_of_nonneg_left (show (k : ℤ) * b - 1 ≤ ∑ i ∈ J, m i by omega)
       (sub_nonneg.mpr htcut)

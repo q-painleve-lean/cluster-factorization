@@ -22,7 +22,7 @@ public section
 namespace Finset
 
 /-- Bound a weighted square sum by multiplying pointwise upper bounds by nonnegative entries. -/
-theorem mul_sum_sq_le_mul_sum {I R : Type*} [Fintype I] [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+theorem mul_sum_sq_le_mul_sum {I R : Type*} [Fintype I] [CommSemiring R] [PartialOrder R] [IsOrderedRing R]
     (m : I → R) (c b : R)
     (nonneg : ∀ i, 0 ≤ m i) (h : ∀ i, c * m i ≤ b) :
     c * (∑ i, m i ^ 2) ≤ b * (∑ i, m i) := by
@@ -80,5 +80,45 @@ theorem exists_single_of_sum_eq_one_of_sum_sq_le_one {I : Type*} [Fintype I] (x 
     · rw [basis, Pi.single_eq_same]
     · rw [basis, Pi.single_eq_of_ne hj]
   · simp [basis, Pi.single_apply] at hs
+
+/-- Below the cut, the uncorrected product is a lower bound. -/
+theorem mul_cut_le_mul_self_of_le_cut {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+    (b t m : R) (hm : 0 ≤ m) (hcut : m ≤ t) :
+    (b - 2 * t) * m ≤ m * (b - 2 * m) := by
+  have h := mul_nonneg hm (sub_nonneg.mpr hcut)
+  nlinarith
+
+/-- Above the cut, subtract the excess correction before comparing the two products. -/
+theorem mul_cut_sub_excess_le_mul_self {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+    (b t m : R) (hm : 0 ≤ m) (hcut : t ≤ m) (hlow : 2 * m ≤ b) :
+    (b - 2 * t) * m - 2 * b * (m - t) ≤ m * (b - 2 * m) := by
+  have hm_le_b : m ≤ b := (le_add_of_nonneg_right hm).trans (by simpa only [two_mul] using hlow)
+  have h := mul_nonneg (sub_nonneg.mpr hcut) (sub_nonneg.mpr hm_le_b)
+  nlinarith
+
+/-- Sum the product bounds over a finite set with a cut separating selected values. -/
+theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+    (J U : Finset I) (m : I → R) (b t : R)
+    (subset : U ⊆ J) (nonneg : ∀ i ∈ J, 0 ≤ m i)
+    (low : ∀ i ∈ J, 2 * m i ≤ b)
+    (selected : ∀ i ∈ U, t ≤ m i) (unselected : ∀ i ∈ J, i ∉ U → m i ≤ t) :
+    (b - 2 * t) * (∑ i ∈ J, m i) -
+      2 * b * ((∑ i ∈ U, m i) - U.card * t) ≤ ∑ i ∈ J, m i * (b - 2 * m i) := by
+  let discount (i : I) := if i ∈ U then 2 * b * (m i - t) else 0
+  have hpoint : ∀ i ∈ J, (b - 2 * t) * m i - discount i ≤ m i * (b - 2 * m i) := by
+    intro i hi
+    by_cases h : i ∈ U
+    · simpa [discount, h] using mul_cut_sub_excess_le_mul_self b t (m i) (nonneg i hi) (selected i h) (low i hi)
+    · simpa [discount, h] using mul_cut_le_mul_self_of_le_cut b t (m i) (nonneg i hi) (unselected i hi h)
+  have hfilter : J.filter (fun i => i ∈ U) = U := by
+    ext i
+    exact (Finset.mem_filter.trans ⟨And.right, fun h => ⟨subset h, h⟩⟩)
+  have hdiscount : ∑ i ∈ J, discount i = 2 * b * ((∑ i ∈ U, m i) - U.card * t) := by
+    unfold discount
+    rw [← Finset.sum_filter, hfilter, ← Finset.mul_sum, Finset.sum_sub_distrib,
+      Finset.sum_const, nsmul_eq_mul]
+  have h := Finset.sum_le_sum hpoint
+  rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hdiscount] at h
+  exact h
 
 end Finset

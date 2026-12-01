@@ -167,6 +167,18 @@ theorem chartExpansion_totalDegree_ge {I : Type*} [Fintype I] (normal tangent : 
     simpa [chartJets, j] using h
   exact (MvPolynomial.mem_support_iff.mp mem) zero
 
+/-- Vanishing jets bound the requested order by the slice index plus the root
+multiplicity of its nonzero coefficient polynomial. -/
+theorem order_le_slice_add_rootMultiplicity_of_chartJets_eq_zero
+    {I : Type*} [Fintype I] (normal tangent : I → ℕ) (point : K) (order : ℕ)
+    (c : I → K) (n : ℕ) (nonzero : (chartPolynomial normal tangent c).coeff n ≠ 0)
+    (vanishing : chartJets normal tangent point order c = 0) :
+    order ≤ n + ((chartPolynomial normal tangent c).coeff n).rootMultiplicity point := by
+  obtain ⟨index, in_support, degree⟩ :=
+    chartExpansion_support_of_slice normal tangent point c n nonzero
+  rw [← degree]
+  exact chartExpansion_totalDegree_ge normal tangent point order c vanishing index in_support
+
 /-- A boundary normal exponent is the distance to the corresponding wall of the
 monomial support inequalities. -/
 @[expose] def normalExponent (a : ℤ) (u h : ℤ × ℤ) : ℕ := (a + rayDet h u).toNat

@@ -54,6 +54,100 @@ private theorem chart_injective (u : Rays) :
   exact chart_exponents_injective (fun i : Exponents => planeExponent i.val)
     ((planeExponent_injective d).comp Subtype.val_injective) _ _ det _ _ adm
 
+/-- The nonzero terms of a leading slice are bounded by the adjacent shifted walls. -/
+private theorem boundary_slice_support_bounds {K : Type*} [Field K]
+    (c : Exponents → K) (b : Rays → ℕ) (u : Rays)
+    (wall : ∀ (v : Rays) (i : Exponents), c i ≠ 0 →
+      0 ≤ a v - b v + rayDet (planeExponent i.val) p.fan.rays[v])
+    (k : ℕ) (in_support :
+      k ∈ ((chartPolynomial (chartNormal p a d u) (chartTangent p a d u) c).coeff (b u)).support) :
+    let prev := (finRotate p.fan.rays.size).symm u
+    let next := finRotate p.fan.rays.size u
+    (b prev : ℤ) ≤ k ∧ (k : ℤ) ≤
+      a prev + (a next - b next) - p.fan.wallCoefficient u * (a u - b u) := by
+  let prev := (finRotate p.fan.rays.size).symm u
+  let next := finRotate p.fan.rays.size u
+  obtain ⟨i, normal, tangent, nonzero⟩ :=
+    chartPolynomial_support (chartNormal p a d u) (chartTangent p a d u) c (b u) k in_support
+  have leading : a u - b u + rayDet (planeExponent i.val) p.fan.rays[u] = 0 := by
+    have cast := chartNormal_cast p a d u i
+    rw [normal] at cast
+    omega
+  have left : rayDet p.fan.rays[prev] p.fan.rays[u] = 1 := by
+    simpa only [prev, Equiv.apply_symm_apply] using p.fan.smoothCycle.det_succ prev
+  have right : rayDet p.fan.rays[u] p.fan.rays[next] = 1 := p.fan.smoothCycle.det_succ u
+  obtain ⟨lo, _⟩ := boundary_exponent_interval _ _ _ (planeExponent i.val) _ _ _ left right
+    leading (wall prev i nonzero) (wall next i nonzero)
+  -- The tangent exponent is the normal exponent for the preceding ray.
+  change chartNormal p a d prev i = k at tangent
+  have cast := chartNormal_cast p a d prev i
+  rw [tangent, rayDet_flip (planeExponent i.val) p.fan.rays[prev]] at cast
+  -- Express the determinant of the neighboring rays in the wall-coefficient convention.
+  change p.fan.wallCoefficient u * (a u - b u) - (a next - b next) ≤ _ at lo
+  have nonnegative := wall prev i nonzero
+  rw [rayDet_flip (planeExponent i.val) p.fan.rays[prev]] at nonnegative
+  -- Keep the same neighboring indices in the determinant estimates and the endpoint goal.
+  change (b prev : ℤ) ≤ k ∧ (k : ℤ) ≤ a prev + (a next - b next) -
+    p.fan.wallCoefficient u * (a u - b u)
+  exact ⟨by omega, by omega⟩
+
+/-- After removing the leading normal power, the remaining label orders are bounded
+by the boundary intersection given by the two neighboring walls. -/
+private theorem boundary_slice_intersection_le {K : Type*} [Field K]
+    (c : Exponents → K) (b : Rays → ℕ) (u : Rays) (m : Labels → ℤ) (point : Labels → K)
+    (distinct : Function.Injective point) (point_ne : ∀ i, point i ≠ 0)
+    (jets : ∀ i, labelJets p a d point (fun j => (m j).toNat) i c = 0)
+    (leading : ∃ j, c j ≠ 0 ∧ chartNormal p a d u j = b u)
+    (wall : ∀ (v : Rays) (i : Exponents), c i ≠ 0 →
+      0 ≤ a v - b v + rayDet (planeExponent i.val) p.fan.rays[v]) :
+    let a₀ (v : Rays) : ℤ := a v - b v
+    (∑ i with p.labels[i] = u, (((m i - b p.labels[i]).toNat : ℕ) : ℤ)) ≤
+      a₀ ((finRotate p.fan.rays.size).symm u) + a₀ (finRotate _ u) - p.fan.wallCoefficient u * a₀ u := by
+  let prev := (finRotate p.fan.rays.size).symm u
+  let next := finRotate p.fan.rays.size u
+  let normal := chartNormal p a d u
+  let tangent := chartTangent p a d u
+  let P := (chartPolynomial normal tangent c).coeff (b u)
+  obtain ⟨j, in_support, first⟩ := leading
+  have P_ne : P ≠ 0 := by
+    have coefficient := chartPolynomial_coeff_at normal tangent (chart_injective p a d u) c j
+    -- Slice at the normal exponent of the chosen nonzero term.
+    change normal j = b u at first
+    rw [first] at coefficient
+    change P.coeff (tangent j) = c j at coefficient
+    exact fun zero => in_support (by rw [← coefficient, zero, Polynomial.coeff_zero])
+  let J := {i : Labels // p.labels[i] = u}
+  let t (i : Labels) := (m i - b p.labels[i]).toNat
+  have order (i : J) : t i.val ≤ P.rootMultiplicity (point i.val) := by
+    have hjet : chartJets normal tangent (point i.val) (m i.val).toNat c = 0 := by
+      have normal_eq : normal =
+          (fun z : Exponents => normalExponent (a u) p.fan.rays[u] (planeExponent z.val)) := rfl
+      have tangent_eq : tangent =
+          (fun z : Exponents => tangentExponent (a prev) p.fan.rays[prev] (planeExponent z.val)) := rfl
+      rw [normal_eq, tangent_eq]
+      simpa only [labelJets, i.property, prev] using jets i.val
+    have bound := order_le_slice_add_rootMultiplicity_of_chartJets_eq_zero
+      normal tangent (point i.val) (m i.val).toNat c (b u) P_ne hjet
+    dsimp only [t, P]
+    rw [i.property]
+    omega
+  have roots := sum_boundary_rootMultiplicity_le P (fun i : J => point i.val)
+    (fun i j eq => Subtype.ext (distinct eq)) (fun i => point_ne i.val)
+  have sum_le := (Finset.sum_le_sum (fun i (_ : i ∈ Finset.univ) => order i)).trans roots
+  have low : (b prev : ℤ) ≤ (P.natTrailingDegree : ℤ) :=
+    (boundary_slice_support_bounds p a d c b u wall _
+    (Polynomial.natTrailingDegree_mem_support_of_ne_zero P_ne)).1
+  have high : (P.natDegree : ℤ) ≤ a prev + (a next - b next) - p.fan.wallCoefficient u * (a u - b u) :=
+    (boundary_slice_support_bounds p a d c b u wall _
+    (Polynomial.natDegree_mem_support_of_ne_zero P_ne)).2
+  have degree := P.natTrailingDegree_le_natDegree
+  -- Replace the filtered sum of labels by the sum over the labels on this ray.
+  dsimp only
+  rw [← Finset.sum_subtype_eq_sum_filter (s := Finset.univ), Finset.subtype_univ, ← Nat.cast_sum]
+  change ((∑ i : J, t i.val : ℕ) : ℤ) ≤ a prev - (b prev : ℤ) + (a next - b next) -
+    p.fan.wallCoefficient u * (a u - b u)
+  omega
+
 /-- After removing the leading boundary powers, the finite jets supply a class
 nonnegative on every mark. The removed boundary and interior powers are
 nonnegative multiples of the corresponding marked classes. -/
@@ -87,69 +181,13 @@ theorem interpolation_mem_numericalMonoid (m : Labels → ℤ)
     have cast := chartNormal_cast p a d u i
     dsimp only [a₀]
     omega
-  have leading (u : Rays) (i : Exponents) (hi : chartNormal p a d u i = b u) :
-      a₀ u + rayDet (planeExponent i.val) p.fan.rays[u] = 0 := by
-    have cast := chartNormal_cast p a d u i
-    rw [hi] at cast
-    dsimp only [a₀]
-    omega
   have bound (u : Rays) :
       (∑ i with p.labels[i] = u, (t i : ℤ)) ≤
         a₀ ((finRotate p.fan.rays.size).symm u) + a₀ (finRotate _ u) - p.fan.wallCoefficient u * a₀ u := by
-    let prev := (finRotate p.fan.rays.size).symm u
-    let next := finRotate p.fan.rays.size u
-    let normal := chartNormal p a d u
-    let tangent := chartTangent p a d u
-    let P := (chartPolynomial normal tangent c).coeff (b u)
-    obtain ⟨j, in_support, first⟩ := Finset.mem_image.mp (Finset.min'_mem _ (support_ne.image normal))
-    have P_ne : P ≠ 0 := by
-      have coefficient := chartPolynomial_coeff_at normal tangent (chart_injective p a d u) c j
-      change normal j = b u at first
-      rw [first] at coefficient
-      change P.coeff (tangent j) = c j at coefficient
-      exact fun zero => (Finset.mem_filter.mp in_support).2 (by
-        rw [← coefficient, zero, Polynomial.coeff_zero])
-    let J := {i : Labels // p.labels[i] = u}
-    have order (i : J) : t i.val ≤ P.rootMultiplicity (point i.val) := by
-      have hjet : chartJets normal tangent (point i.val) (m i.val).toNat c = 0 := by
-        have hn : normal =
-            (fun z : Exponents => normalExponent (a u) p.fan.rays[u] (planeExponent z.val)) := rfl
-        have ht : tangent =
-            (fun z : Exponents => tangentExponent (a prev) p.fan.rays[prev] (planeExponent z.val)) := rfl
-        rw [hn, ht]
-        simpa only [labelJets, i.property, prev] using jets i.val
-      obtain ⟨j, hj, hj_eq⟩ := chartExpansion_support_of_slice normal tangent (point i.val) c (b u) P_ne
-      have lower := chartExpansion_totalDegree_ge normal tangent (point i.val) _ c hjet j hj
-      rw [hj_eq] at lower
-      dsimp only [t, P]
-      rw [i.property]
-      omega
-    have roots := sum_boundary_rootMultiplicity_le P (fun i : J => point i.val)
-      (fun i j eq => Subtype.ext (distinct eq)) (fun i => point_ne i.val)
-    have sum_le := (Finset.sum_le_sum (fun i (_ : i ∈ Finset.univ) => order i)).trans roots
-    have left : rayDet p.fan.rays[prev] p.fan.rays[u] = 1 := by
-      simpa only [prev, Equiv.apply_symm_apply] using p.fan.smoothCycle.det_succ prev
-    have right : rayDet p.fan.rays[u] p.fan.rays[next] = 1 := p.fan.smoothCycle.det_succ u
-    have endpoints (k : ℕ) (hk : k ∈ P.support) :
-        (b prev : ℤ) ≤ k ∧ (k : ℤ) ≤ a prev + a₀ next - p.fan.wallCoefficient u * a₀ u := by
-      obtain ⟨i, hn, ht, hc⟩ := chartPolynomial_support normal tangent c (b u) k hk
-      obtain ⟨lo, hi⟩ := boundary_exponent_interval _ _ _ (planeExponent i.val) _ _ _ left right
-        (leading u i hn) (wall prev i hc) (wall next i hc)
-      have cast := chartNormal_cast p a d prev i
-      change chartNormal p a d prev i = k at ht
-      rw [ht, rayDet_flip (planeExponent i.val) p.fan.rays[prev]] at cast
-      change p.fan.wallCoefficient u * a₀ u - a₀ next ≤ _ at lo
-      have nonnegative := wall prev i hc
-      rw [rayDet_flip (planeExponent i.val) p.fan.rays[prev]] at nonnegative
-      dsimp only [a₀] at nonnegative
-      exact ⟨by omega, by omega⟩
-    have low := (endpoints _ (Polynomial.natTrailingDegree_mem_support_of_ne_zero P_ne)).1
-    have high := (endpoints _ (Polynomial.natDegree_mem_support_of_ne_zero P_ne)).2
-    have degree := P.natTrailingDegree_le_natDegree
-    rw [← Finset.sum_subtype_eq_sum_filter (s := Finset.univ), Finset.subtype_univ, ← Nat.cast_sum]
-    change ((∑ i : J, t i.val : ℕ) : ℤ) ≤ a₀ prev + a₀ next - p.fan.wallCoefficient u * a₀ u
-    rw [show a₀ prev = a prev - b prev from rfl]
-    omega
+    obtain ⟨j, mem, first⟩ :=
+      Finset.mem_image.mp (Finset.min'_mem _ (support_ne.image (chartNormal p a d u)))
+    exact boundary_slice_intersection_le p a d c b u m point distinct point_ne jets
+      ⟨j, (Finset.mem_filter.mp mem).2, first⟩ wall
   let C := p.fan.reduce p.labels.size (Sum.elim a₀ (fun i => -(t i : ℤ)))
   have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
   have dual : C ∈ p.numericalMonoid := by
