@@ -10,7 +10,7 @@ public import ClusterFactorization.Algebra.Module.Primitive
 public import Mathlib.Algebra.Module.Torsion.Basic
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.LinearAlgebra.Quotient.Basic
-public import Mathlib.LinearAlgebra.Span.Basic
+public import ClusterFactorization.LinearAlgebra.Span.Pair
 
 /-! # Torsion after quotienting by two split directions -/
 
@@ -23,33 +23,27 @@ section
 variable {M : Type*} [AddCommGroup M]
 variable {u v : M} {n : ℕ}
 
-private theorem mem_span_pair_smul_iff (pivot : M →ₗ[ℤ] ℤ)
-    (hu : pivot u = 1) (hv : pivot v = 0) (x : M) :
-    x ∈ span ℤ ({u, (n : ℤ) • v} : Set M) ↔
-      ∃ k : ℤ, x - pivot x • u = (k * (n : ℤ)) • v := by
-  rw [mem_span_pair]
-  constructor
-  · rintro ⟨a, k, rfl⟩
-    refine ⟨k, ?_⟩
-    simp only [map_add, map_smul, hu, hv, smul_eq_mul, mul_one, mul_zero,
-      add_zero, smul_smul, add_sub_cancel_left]
-  · rintro ⟨k, h⟩
-    exact ⟨pivot x, k, by rw [smul_smul, ← h, add_comm, sub_add_cancel]⟩
+/-- Map an integer to the corresponding multiple of the distinguished torsion class. -/
+def spanPairTorsionGenerator (hn : n ≠ 0) (u v : M) :
+    ℤ →ₗ[ℤ] torsion ℤ (M ⧸ span ℤ ({u, (n : ℤ) • v} : Set M)) := by
+  let S := span ℤ ({u, (n : ℤ) • v} : Set M)
+  have nonzero : (n : ℤ) ≠ 0 := by exact_mod_cast hn
+  have v_torsion : S.mkQ v ∈ torsion ℤ (M ⧸ S) := by
+    refine (mem_torsion_iff (R := ℤ) (S.mkQ v)).mpr
+      ⟨⟨n, mem_nonZeroDivisors_iff_ne_zero.mpr nonzero⟩, ?_⟩
+    exact (S.mkQ.map_smul (n : ℤ) v).symm.trans
+      ((Quotient.mk_eq_zero S).mpr (subset_span (by simp)))
+  exact (LinearMap.id : ℤ →ₗ[ℤ] ℤ).smulRight ⟨S.mkQ v, v_torsion⟩
 
-private theorem zsmul_mem_span_pair_smul_iff_dvd (pivot : M →ₗ[ℤ] ℤ)
-    (hu : pivot u = 1) (hv : pivot v = 0) (primitive : TauCeti.IsPrimitive v) (a : ℤ) :
-    a • v ∈ span ℤ ({u, (n : ℤ) • v} : Set M) ↔ (n : ℤ) ∣ a := by
-  rw [mem_span_pair_smul_iff pivot hu hv]
-  simp only [map_smul, hv, smul_zero, zero_smul, sub_zero]
-  constructor
-  · rintro ⟨k, eq⟩
-    exact ⟨k, (primitive.zsmul_left_injective eq).trans (mul_comm _ _)⟩
-  · rintro ⟨k, rfl⟩
-    exact ⟨k, congrArg (· • v) (mul_comm _ _)⟩
+@[simp] theorem spanPairTorsionGenerator_apply (hn : n ≠ 0) (u v : M) (a : ℤ) :
+    (spanPairTorsionGenerator hn u v a).val = (span ℤ ({u, (n : ℤ) • v} : Set M)).mkQ (a • v) :=
+  ((span ℤ ({u, (n : ℤ) • v} : Set M)).mkQ.map_smul a v).symm
 
 variable [Module.IsTorsionFree ℤ M]
 
-private theorem exists_zsmul_mkQ_of_torsion_span_pair_smul (pivot : M →ₗ[ℤ] ℤ)
+/-- Every torsion class in the quotient by a split pair is represented by a multiple of the
+primitive second direction. -/
+theorem exists_zsmul_mkQ_of_torsion_span_pair_smul (pivot : M →ₗ[ℤ] ℤ)
     (hu : pivot u = 1) (hv : pivot v = 0) (primitive : TauCeti.IsPrimitive v) :
     let S := span ℤ ({u, (n : ℤ) • v} : Set M)
     ∀ z ∈ torsion ℤ (M ⧸ S), ∃ a : ℤ, S.mkQ (a • v) = z := by
@@ -69,6 +63,18 @@ private theorem exists_zsmul_mkQ_of_torsion_span_pair_smul (pivot : M →ₗ[ℤ
   refine ⟨a, ?_⟩
   rw [← repr, map_sub, map_smul, u_zero, smul_zero, sub_zero, quotient]
 
+/-- The distinguished class generates the torsion of the quotient by a split pair. -/
+theorem spanPairTorsionGenerator_surjective (hn : n ≠ 0) (u v : M)
+    (pivot : M →ₗ[ℤ] ℤ) (hu : pivot u = 1) (hv : pivot v = 0)
+    (primitive : TauCeti.IsPrimitive v) : Function.Surjective (spanPairTorsionGenerator hn u v) := by
+  intro z
+  obtain ⟨a, repr⟩ := exists_zsmul_mkQ_of_torsion_span_pair_smul pivot hu hv primitive z.val z.property
+  exact ⟨a, Subtype.ext ((spanPairTorsionGenerator_apply hn u v a).trans repr)⟩
+
+private theorem intCastLinearMap_surjective (n : ℕ) :
+    Function.Surjective (Int.castAddHom (ZMod n)).toIntLinearMap :=
+  ZMod.intCast_surjective
+
 /-- If a linear functional takes value one on `u` and zero on a primitive `v`, the torsion
 of the quotient by `u` and `n • v` is exactly the cyclic group of order `n`. -/
 noncomputable def torsionQuotientSpanPairEquivZMod (hn : n ≠ 0) (u v : M)
@@ -76,16 +82,8 @@ noncomputable def torsionQuotientSpanPairEquivZMod (hn : n ≠ 0) (u v : M)
     (primitive : TauCeti.IsPrimitive v) :
     torsion ℤ (M ⧸ span ℤ ({u, (n : ℤ) • v} : Set M)) ≃ₗ[ℤ] ZMod n := by
   let S := span ℤ ({u, (n : ℤ) • v} : Set M)
-  let T := torsion ℤ (M ⧸ S)
-  have v_torsion : S.mkQ v ∈ T := by
-    have nonzero : (n : ℤ) ≠ 0 := by exact_mod_cast hn
-    refine (mem_torsion_iff (R := ℤ) (S.mkQ v)).mpr
-      ⟨⟨n, mem_nonZeroDivisors_iff_ne_zero.mpr nonzero⟩, ?_⟩
-    exact (S.mkQ.map_smul (n : ℤ) v).symm.trans
-      ((Quotient.mk_eq_zero S).mpr (subset_span (by simp)))
-  let f : ℤ →ₗ[ℤ] T := (LinearMap.id : ℤ →ₗ[ℤ] ℤ).smulRight ⟨S.mkQ v, v_torsion⟩
-  have f_apply (a : ℤ) : (f a).val = S.mkQ (a • v) :=
-    (S.mkQ.map_smul a v).symm
+  let f := spanPairTorsionGenerator hn u v
+  have f_apply := spanPairTorsionGenerator_apply hn u v
   let cast := (Int.castAddHom (ZMod n)).toIntLinearMap
   have kernels : f.ker = cast.ker := by
     ext a
@@ -94,15 +92,33 @@ noncomputable def torsionQuotientSpanPairEquivZMod (hn : n ≠ 0) (u v : M)
       rw [← f_apply]
       exact ⟨congrArg Subtype.val, fun h => Subtype.ext h⟩
     rw [zero, mkQ_apply, Quotient.mk_eq_zero]
-    change a • v ∈ S ↔ (a : ZMod n) = 0
-    rw [ZMod.intCast_zmod_eq_zero_iff_dvd]
-    exact zsmul_mem_span_pair_smul_iff_dvd pivot hu hv primitive a
-  have surjective : Function.Surjective f := by
-    intro z
-    obtain ⟨a, repr⟩ := exists_zsmul_mkQ_of_torsion_span_pair_smul pivot hu hv primitive z.val z.property
-    exact ⟨a, Subtype.ext ((f_apply a).trans repr)⟩
-  exact (f.quotKerEquivOfSurjective surjective).symm.trans
-    ((quotEquivOfEq _ _ kernels).trans (cast.quotKerEquivOfSurjective ZMod.intCast_surjective))
+    exact (zsmul_mem_span_pair_smul_iff_dvd pivot hu hv primitive a).trans
+      (ZMod.intCast_zmod_eq_zero_iff_dvd a n).symm
+  exact (f.quotKerEquivOfSurjective (spanPairTorsionGenerator_surjective hn u v pivot hu hv primitive)).symm.trans
+    ((quotEquivOfEq _ _ kernels).trans (cast.quotKerEquivOfSurjective (intCastLinearMap_surjective n)))
+
+/-- The torsion equivalence sends the multiples of the chosen generator to their residue classes. -/
+@[simp] theorem torsionQuotientSpanPairEquivZMod_apply_generator
+    (hn : n ≠ 0) (u v : M) (pivot : M →ₗ[ℤ] ℤ) (hu : pivot u = 1) (hv : pivot v = 0)
+    (primitive : TauCeti.IsPrimitive v) (a : ℤ) :
+    torsionQuotientSpanPairEquivZMod hn u v pivot hu hv primitive
+      (spanPairTorsionGenerator hn u v a) = (a : ZMod n) := by
+  unfold torsionQuotientSpanPairEquivZMod
+  dsimp only [LinearEquiv.trans_apply]
+  rw [LinearMap.quotKerEquivOfSurjective_symm_apply (spanPairTorsionGenerator hn u v)
+      (spanPairTorsionGenerator_surjective hn u v pivot hu hv primitive) a,
+    quotEquivOfEq_mk,
+    LinearMap.quotKerEquivOfSurjective_apply_mk]
+  rfl
+
+/-- An integer lift of a residue gives the corresponding representative of the inverse image. -/
+@[simp] theorem torsionQuotientSpanPairEquivZMod_symm_intCast
+    (hn : n ≠ 0) (u v : M) (pivot : M →ₗ[ℤ] ℤ) (hu : pivot u = 1) (hv : pivot v = 0)
+    (primitive : TauCeti.IsPrimitive v) (a : ℤ) :
+    ((torsionQuotientSpanPairEquivZMod hn u v pivot hu hv primitive).symm (a : ZMod n)).val =
+      (span ℤ ({u, (n : ℤ) • v} : Set M)).mkQ (a • v) := by
+  rw [← torsionQuotientSpanPairEquivZMod_apply_generator hn u v pivot hu hv primitive a,
+    LinearEquiv.symm_apply_apply, spanPairTorsionGenerator_apply]
 
 end
 

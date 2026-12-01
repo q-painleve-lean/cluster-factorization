@@ -28,9 +28,16 @@ positive-square class positively. -/
 @[expose] def positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) : Set M :=
   {x | 0 < B x x ∧ positiveOrientation B E x}
 
+theorem mem_positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) :
+    x ∈ positiveCone B E ↔ 0 < B x x ∧ positiveOrientation B E x := Iff.rfl
+
 /-- The numerical exceptional classes lying in the numerical monoid. -/
 @[expose] def positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M) : Set M :=
   {x | B x x = -1 ∧ B K x = -1 ∧ x ∈ E}
+
+theorem mem_positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M)
+    (x : M) : x ∈ positiveNumericalExceptionals B K E ↔ B x x = -1 ∧ B K x = -1 ∧ x ∈ E :=
+  Iff.rfl
 
 end ClusterFactorization.Lattice
 

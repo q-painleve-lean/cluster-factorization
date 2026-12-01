@@ -97,12 +97,9 @@ theorem StructuralInput.extendByExceptional_canonical (input : StructuralInput)
   let s := input.source.contracted
   let t := input.target.contracted
   apply s.orthogonalCoordinates.injective
-  rw [s.orthogonalCoordinates_extendByExceptional, s.orthogonalCoordinates_canonicalClass input.source.contraction_eq,
-    t.orthogonalCoordinates_canonicalClass input.target.contraction_eq]
-  change (g (-input.target.boundarySum), (fun _ => 1) ∘ exceptionals.symm) =
-    (-input.source.boundarySum, fun _ => 1)
-  rw [map_neg, input.preserves_boundarySum]
-  rfl
+  rw [s.orthogonalCoordinates_extendByExceptional, input.source.orthogonalCoordinates_canonicalClass,
+    input.target.orthogonalCoordinates_canonicalClass]
+  exact Prod.ext ((g.map_neg _).trans (congrArg Neg.neg input.preserves_boundarySum)) rfl
 
 private theorem StructuralInput.Admissible.extendByExceptional_mem_cone
     {input : StructuralInput} (valid : input.Admissible)
@@ -133,22 +130,14 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_cone
     s.projection_extendByExceptional t g exceptionals z
   dsimp only
   intro z
-  change (0 < S (L z) (L z) ∧ _) ↔ (0 < T z z ∧ _)
-  rw [pairing]
+  rw [Lattice.mem_positiveCone, Lattice.mem_positiveCone, pairing]
   refine and_congr_right (fun hs => ?_)
   let x := t.projection z
-  have lhs := source.auxiliary_orientation (L z) (by
-    change 0 ≤ S (L z) (L z)
-    rw [pairing]
-    exact hs.le)
+  have source_nonnegative : 0 ≤ S (L z) (L z) := (pairing z z).symm ▸ hs.le
+  have lhs := source.auxiliary_orientation (L z) source_nonnegative
   have rhs := target.auxiliary_orientation z hs.le
   rw [lhs, rhs, projection]
-  have x_nonnegative : 0 ≤ t.gram.toBilin' x x := by
-    have square : 0 < T z z := hs
-    rw [t.orthogonalCoordinates_pairing z z, t.orthogonalCoordinates_fst] at square
-    change 0 < t.gram.toBilin' x x - ∑ i, (t.orthogonalCoordinates z).2 i * (t.orthogonalCoordinates z).2 i at square
-    have := Finset.sum_nonneg (fun i (_ : i ∈ Finset.univ) => mul_self_nonneg ((t.orthogonalCoordinates z).2 i))
-    omega
+  have x_nonnegative : 0 ≤ t.gram.toBilin' x x := hs.le.trans (t.auxiliarySquare_le_projected z)
   exact (valid.preserves_positiveOrientation x x_nonnegative).symm
 
 private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
@@ -183,9 +172,7 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
   intro z
   have canonical : L q.canonicalClass = p.canonicalClass := input.extendByExceptional_canonical exceptionals
   have pairingZ : S p.canonicalClass (L z) = T q.canonicalClass z := by rw [← canonical, pairing]
-  change (S (L z) (L z) = -1 ∧ S p.canonicalClass (L z) = -1 ∧ L z ∈ p.numericalMonoid) ↔
-    (T z z = -1 ∧ T q.canonicalClass z = -1 ∧ z ∈ q.numericalMonoid)
-  rw [pairing, pairingZ]
+  rw [Lattice.mem_positiveNumericalExceptionals, Lattice.mem_positiveNumericalExceptionals, pairing, pairingZ]
   refine and_congr_right (fun hs => and_congr_right (fun hc => ?_))
   have lhs := source.auxiliary_exceptional_sign (L z)
     ((pairing z z).trans hs) (pairingZ.trans hc)
@@ -203,10 +190,8 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
     · intro eq
       rw [eq]
       rfl
-  have minimal : g x ∈ source.positiveNumericalExceptionals ↔
-      x ∈ target.positiveNumericalExceptionals := by
-    change input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals ↔
-      x ∈ input.target.positiveNumericalExceptionals
+  have minimal : input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals ↔
+      x ∈ input.target.positiveNumericalExceptionals := by
     rw [← valid.2]
     constructor
     · rintro ⟨y, mem, eq⟩
@@ -218,9 +203,9 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
   simp only [coeff_zero, LinearEquiv.map_eq_zero_iff]
   refine or_congr (and_congr Iff.rfl minimal) (or_congr Iff.rfl ?_)
   refine and_congr (not_congr coeff_zero) (and_congr (not_congr g.map_eq_zero_iff) ?_)
-  change (0 ≤ s.gram.toBilin' (g x) (g x) ∧ _) ↔ (0 ≤ t.gram.toBilin' x x ∧ _)
-  rw [square]
-  exact and_congr_right (fun h => (valid.preserves_positiveOrientation x h).symm)
+  have square_nonnegative : 0 ≤ s.gram.toBilin' (g x) (g x) ↔ 0 ≤ t.gram.toBilin' x x := by rw [square]
+  exact (and_congr_left' square_nonnegative).trans
+    (and_congr_right (fun h => (valid.preserves_positiveOrientation x h).symm))
 
 
 /-- After matching the contracted nodes, the orthogonal extension of an

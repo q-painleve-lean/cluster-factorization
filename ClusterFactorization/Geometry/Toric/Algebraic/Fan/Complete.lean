@@ -233,6 +233,29 @@ theorem no_ray_strictly_between (f : Fan) (edge i : Fin f.rays.size)
   exact f.strictAdjacentCone_not_mem_other different (f.realRay i) l r
     ((f.mem_adjacentCone_iff_exists i _).mpr ⟨1, 0, zero_le_one, le_rfl, by simp⟩)
 
+/-- The two rays of an adjacent cone cannot lie strictly on opposite sides
+of an axis when both rays of that axis are already in the fan. -/
+theorem rayDet_adjacent_same_halfPlane (f : Fan) (v : ℤ × ℤ)
+    (pos neg : Fin f.rays.size) (hp : f.rays[pos] = v) (hn : f.rays[neg] = -v)
+    (i : Fin f.rays.size) :
+    let a := rayDet f.rays[i] v
+    let b := rayDet f.rays[finRotate _ i] v
+    (0 ≤ a ∧ 0 ≤ b) ∨ (a ≤ 0 ∧ b ≤ 0) := by
+  dsimp only
+  have one : ¬ (0 < rayDet f.rays[i] v ∧ rayDet f.rays[finRotate _ i] v < 0) := by
+    rintro ⟨left, right⟩
+    exact f.no_ray_strictly_between i pos (hp.symm ▸ left) (by
+      rw [hp, rayDet_flip v]
+      omega)
+  have other : ¬ (rayDet f.rays[i] v < 0 ∧ 0 < rayDet f.rays[finRotate _ i] v) := by
+    rintro ⟨left, right⟩
+    apply f.no_ray_strictly_between i neg
+    · rw [hn, ← neg_one_zsmul v, rayDet_smul_right, neg_one_mul]
+      exact neg_pos.mpr left
+    · rw [hn, ← neg_one_zsmul v, rayDet_smul_left, neg_one_mul, rayDet_flip v, neg_neg]
+      exact right
+  omega
+
 private theorem adjacentCone_inf_isFaceOf_left (f : Fan) (i j : Fin f.rays.size) :
     (f.adjacentCone i ⊓ f.adjacentCone j).IsFaceOf (f.adjacentCone i) := by
   by_cases h : i = j

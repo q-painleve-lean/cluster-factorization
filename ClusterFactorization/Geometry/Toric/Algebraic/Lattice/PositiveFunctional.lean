@@ -17,38 +17,6 @@ public section
 
 namespace ClusterFactorization.Fan
 
-private theorem exists_nonnegative_ray_coefficients (f : Fan) (u : ℤ × ℤ) :
-    ∃ a : Fin f.rays.size → ℤ, (∀ i, 0 ≤ a i) ∧
-      (∑ i : Fin f.rays.size, a i • f.rays[i]) = u := by
-  obtain ⟨j, hA, hB, he⟩ := f.exists_nonnegative_adjacent_coefficients u
-  let k := finRotate f.rays.size j
-  let A := rayDet u f.rays[k]
-  let B := rayDet f.rays[j] u
-  let a : Fin f.rays.size → ℤ := Pi.single j A + Pi.single k B
-  refine ⟨a, ?_, ?_⟩
-  · intro i
-    have hA' : 0 ≤ A := hA
-    have hB' : 0 ≤ B := hB
-    simp only [a, Pi.add_apply, Pi.single_apply]
-    split_ifs <;> omega
-  · simp only [a, Pi.add_apply, add_smul, Finset.sum_add_distrib,
-      Pi.single_apply, ite_smul, zero_smul, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-    exact he
-
-private theorem exists_positive_ray_relation (f : Fan) :
-    ∃ w : Fin f.rays.size → ℤ, (∀ i, 0 < w i) ∧
-      (∑ i : Fin f.rays.size, w i • f.rays[i]) = 0 := by
-  classical
-  choose a hnonneg hbalance using fun j : Fin f.rays.size =>
-    f.exists_nonnegative_ray_coefficients (-f.rays[j])
-  let w (i : Fin f.rays.size) := 1 + ∑ j, a j i
-  refine ⟨w, fun i => ?_, ?_⟩
-  · have h := Finset.sum_nonneg (s := Finset.univ) fun j _ => hnonneg j i
-    exact Int.add_pos_of_pos_of_nonneg Int.zero_lt_one h
-  · simp only [w, add_smul, one_smul, Finset.sum_add_distrib, Finset.sum_smul]
-    rw [Finset.sum_comm (f := fun i j : Fin f.rays.size => a j i • f.rays[i])]
-    simp only [hbalance, Finset.sum_neg_distrib, add_neg_cancel]
-
 /-- A complete fan admits an integer functional positive on every toric
 generator and zero on the interior exceptional directions. -/
 theorem exists_positive_toric_functional (f : Fan) (r : ℕ) :

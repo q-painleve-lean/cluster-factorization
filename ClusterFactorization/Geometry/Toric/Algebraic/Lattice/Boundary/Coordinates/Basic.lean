@@ -91,4 +91,18 @@ theorem Coordinates.embedding_castShape {p q : PresentationShape} {d : ℕ} (h :
 theorem Coordinates.gram_castShape {p q : PresentationShape} {d : ℕ} (c : Coordinates p d) (h : p = q) :
     (h ▸ c : Coordinates q d).gram = c.gram := by cases h; rfl
 
+/-- The current ordered boundary classes, expressed in the original auxiliary lattice. -/
+@[expose] def Coordinates.boundaryClasses {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    List (ℕ × p.LatticeCoordinates) :=
+  s.boundary.map (Prod.map id s.embedding)
+
+/-- Embedding the boundary classes preserves their IDs and order. -/
+@[simp] theorem Coordinates.boundaryClasses_map_fst {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
+    s.boundaryClasses.map Prod.fst = s.boundary.map Prod.fst := by
+  simp only [boundaryClasses, List.map_map, Prod.map_fst', Function.id_comp]
+
+/-- Transport in the coordinate rank preserves the embedded classes. -/
+theorem Coordinates.boundaryClasses_cast {p : PresentationShape} {a b : ℕ} (h : a = b)
+    (c : Coordinates p a) : (h ▸ c : Coordinates p b).boundaryClasses = c.boundaryClasses := by cases h; rfl
+
 end ClusterFactorization.Boundary

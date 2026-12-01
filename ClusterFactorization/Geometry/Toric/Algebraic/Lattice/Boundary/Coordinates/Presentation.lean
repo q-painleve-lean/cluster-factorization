@@ -40,6 +40,11 @@ theorem ValidatedPresentation.projection_canonicalClass (p : ValidatedPresentati
     p.contracted.projection p.shape.canonicalClass = -p.boundarySum :=
   coordinates_projection_canonical p.contraction_eq
 
+/-- The canonical class decomposes into the negative boundary sum and the contracted classes. -/
+theorem ValidatedPresentation.orthogonalCoordinates_canonicalClass (p : ValidatedPresentation) :
+    p.contracted.orthogonalCoordinates p.shape.canonicalClass = (-p.boundarySum, fun _ => 1) :=
+  p.contracted.orthogonalCoordinates_canonicalClass p.contraction_eq
+
 theorem ValidatedPresentation.rank_eq (p : ValidatedPresentation) :
     p.rank = p.shape.n + p.shape.labels.size - 2 :=
   coordinates_rank_eq p.contraction_eq

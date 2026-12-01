@@ -9,6 +9,8 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Coordinates
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Basic
 
+import ClusterFactorization.Data.List.FinRange
+
 /-!
 # Boundary classes in auxiliary coordinates
 
@@ -121,5 +123,12 @@ theorem toricBoundary_eq_boundary_add_exceptional (p : PresentationShape) (u : F
     List (ℕ × p.LatticeCoordinates) :=
   (List.finRange p.cycle.vertices.length).map
     (fun i => (p.cycle.vertices[i].id, p.boundaryClass (p.rayOfVertex i)))
+
+/-- Attaching the auxiliary classes preserves the ordered boundary IDs. -/
+@[simp] theorem markedBoundaryClasses_map_fst (p : PresentationShape) :
+    p.markedBoundaryClasses.map Prod.fst = p.cycle.vertices.map Boundary.Vertex.id := by
+  conv_rhs => rw [← List.map_get_finRange p.cycle.vertices]
+  simp only [markedBoundaryClasses, List.map_map]
+  rfl
 
 end ClusterFactorization.PresentationShape

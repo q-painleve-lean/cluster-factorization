@@ -71,6 +71,7 @@ def cornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighb
       apply Fan.ext
       apply Array.toList_inj.mp
       rw [Fan.starSubdivide_toList, Fan.starSubdivide_toList]
+      -- Evaluate both lists since the old star inserts across the cyclic wrap, and the inverse star does not.
       change [(1, 0), (0, 1), (-1, 0), (-1, 0) + (((k + 1 : ℕ) : ℤ), -1), (((k + 1 : ℕ) : ℤ), -1)] =
         [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1), ((k : ℤ), -1) + (1, 0)]
       simp [Nat.cast_add, Prod.add_def]
@@ -82,6 +83,7 @@ def cornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighb
       apply Fan.ext
       apply Array.toList_inj.mp
       rw [Fan.starSubdivide_toList, Fan.starSubdivide_toList]
+      -- Evaluate the ordered rays in the chosen bases to compare the different insertion positions.
       change [(1, 0), (1, 1), (1, 1) + (-1, 0), (-1, 0), (((k + 1 : ℕ) : ℤ) • (1, 0) - (1, 1) : ℤ × ℤ)] =
         [(1, 0), (1, 0) + (0, 1), (0, 1), (-1, 0), ((k : ℤ), -1)]
       simp [Nat.cast_add, Prod.add_def]
@@ -95,6 +97,7 @@ def cornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighb
       apply Fan.ext
       apply Array.toList_inj.mp
       rw [Fan.starSubdivide_toList, Fan.starSubdivide_toList]
+      -- Evaluate the rays to express the new fiber and the inverse insertion in the old basis.
       change [(1, 0), (1, 0) + (-1, 1), (-1, 1), (-1, 0), ((k : ℤ) • (1, 0) - (-1, 1) : ℤ × ℤ)] =
         [(1, 0), (0, 1), (0, 1) + (-1, 0), (-1, 0), (((k + 1 : ℕ) : ℤ), -1)]
       simp [Nat.cast_add, Prod.add_def]
@@ -103,6 +106,7 @@ def cornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighb
       apply Fan.ext
       apply Array.toList_inj.mp
       rw [Fan.starSubdivide_toList, Fan.starSubdivide_toList]
+      -- Evaluate both lists since the inverse star inserts across the cyclic wrap, and the old star does not.
       change [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1), ((k : ℤ), -1) + (1, 0)] =
         [(1, 0), (0, 1), (-1, 0), (-1, 0) + (((k + 1 : ℕ) : ℤ), -1), (((k + 1 : ℕ) : ℤ), -1)]
       simp [Nat.cast_add, Prod.add_def]
@@ -120,10 +124,10 @@ def cornerFiberRay {k : ℕ} (side : HirzebruchSection k) :
 theorem cornerFiberRay_isFiber {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighbor) :
     side.cornerFiberRay neighbor = (1 : Fin 4) ∨ side.cornerFiberRay neighbor = (3 : Fin 4) := by
   cases side <;> cases neighbor
-  · exact Or.inr (show (3 : Fin 4) = 3 from rfl)
-  · exact Or.inl (show (1 : Fin 4) = 1 from rfl)
-  · exact Or.inl (show (1 : Fin 4) = 1 from rfl)
-  · exact Or.inr (show (3 : Fin 4) = 3 from rfl)
+  · exact Or.inr rfl
+  · exact Or.inl rfl
+  · exact Or.inl rfl
+  · exact Or.inr rfl
 
 private theorem cornerFiberEndpoint_eq_one {k : ℕ} (side : HirzebruchSection k)
     (neighbor : SectionNeighbor) :

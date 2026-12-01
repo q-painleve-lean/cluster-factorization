@@ -261,11 +261,6 @@ private def Coordinates.contract {p : PresentationShape} {d : ℕ} (s : Coordina
     (insertion : Insertion) : Except CoordinateError (Coordinates p d) :=
   (s.checkCenter insertion).map Coordinates.contractAt
 
-/-- The current ordered boundary classes, expressed in the original auxiliary lattice. -/
-@[expose] def Coordinates.boundaryClasses {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
-    List (ℕ × p.LatticeCoordinates) :=
-  s.boundary.map (Prod.map id s.embedding)
-
 /-- The integer span of the total-transform classes contracted so far. -/
 @[expose] def Coordinates.exceptionalSpan {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
     Submodule ℤ p.LatticeCoordinates :=
@@ -800,6 +795,7 @@ private theorem contractHistory_transport {p q : PresentationShape}
 private theorem initialCoordinates_boundaryClasses (p : PresentationShape) :
     (initialCoordinates p).boundaryClasses = p.markedBoundaryClasses := by
   let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (p.fan.coordinateIndex p.labels.size)
+  -- Evaluate the initial boundary field to cancel its tabulation and coordinate reindexing.
   change ((List.finRange p.cycle.vertices.length).map (fun i =>
     (p.cycle.vertices[i].id, (Vector.ofFn (e (p.boundaryClass (p.rayOfVertex i)))).get))).map
       (Prod.map id e.symm) = _
@@ -808,11 +804,11 @@ private theorem initialCoordinates_boundaryClasses (p : PresentationShape) :
   intro i _
   apply Prod.ext
   · rfl
-  · change e.symm (Vector.ofFn (e (p.boundaryClass (p.rayOfVertex i)))).get = _
-    rw [Vector.get_ofFn_eq, e.symm_apply_apply]
+  · simp only [Function.comp_apply, Prod.map_snd, Vector.get_ofFn_eq, e.symm_apply_apply]
 
-private theorem Coordinates.boundaryClasses_cast {p : PresentationShape} {a b : ℕ} (h : a = b)
-    (c : Coordinates p a) : (h ▸ c : Coordinates p b).boundaryClasses = c.boundaryClasses := by cases h; rfl
+private theorem initialCoordinates_boundaryIds (p : PresentationShape) :
+    (initialCoordinates p).boundary.map Prod.fst = p.cycle.vertices.map Vertex.id := by
+  rw [← Coordinates.boundaryClasses_map_fst, initialCoordinates_boundaryClasses, p.markedBoundaryClasses_map_fst]
 
 private theorem Coordinates.exceptional_cast {p : PresentationShape} {a b : ℕ} (h : a = b)
     (c : Coordinates p a) : (h ▸ c : Coordinates p b).exceptional = c.exceptional := by cases h; rfl
@@ -1000,13 +996,7 @@ theorem coordinates_exceptionalIds {p : PresentationShape} {d : ℕ} {s : Coordi
 theorem coordinates_boundaryIds {p : PresentationShape} {d : ℕ} {s : Coordinates p d}
     (checked : coordinates p = .ok ⟨d, s⟩) : s.boundary.map Prod.fst = List.range p.n := by
   have h := (contractHistory_rank_and_ids p.history.reverseInsertions checked).2.2
-  have ids : (initialCoordinates p).boundary.map Prod.fst = p.cycle.vertices.map Vertex.id := by
-    change ((List.finRange p.cycle.vertices.length).map _).map Prod.fst = _
-    rw [List.map_map]
-    conv_rhs => rw [← List.map_get_finRange p.cycle.vertices]
-    simp only [List.map_map]
-    rfl
-  rw [h, ids]
+  rw [h, initialCoordinates_boundaryIds]
   exact p.history.erase_reverseInsertions
 
 /-- The intersection of a strict boundary class with a total-transform exceptional class is
@@ -1019,9 +1009,9 @@ theorem coordinates_exceptionalIncidence {p : PresentationShape} {d : ℕ} {s : 
         if p.cycle.vertices[i].id = r.insertedId then -1 else r.expectedIntersection p.cycle.vertices[i].id := by
   have alive (i : Fin p.cycle.vertices.length) :
       ∃ w ∈ (initialCoordinates p).boundary, w.1 = p.cycle.vertices[i].id := by
-    change ∃ w : ℕ × (Fin (p.fan.rays.size - 2 + p.labels.size) → ℤ),
-      w ∈ (List.finRange p.cycle.vertices.length).map _ ∧ w.1 = p.cycle.vertices[i].id
-    exact ⟨_, List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩, rfl⟩
+    apply List.mem_map.mp
+    rw [initialCoordinates_boundaryIds]
+    exact List.mem_map_of_mem (f := Vertex.id) (List.getElem_mem i.isLt)
   have found := contractHistory_class_pairing p.history.reverseInsertions p.history.reverseInsertions_decreasing
     (fun _ hr => p.history.reverseInsertions_endpoints_lt hr) (fun _ _ i _ => alive i) checked v mem
   exact found.resolve_left (by simp [initialCoordinates])
@@ -1049,9 +1039,9 @@ private theorem Coordinates.orderedBoundary_eq {p q : PresentationShape} {d : �
     (rel : (s.boundaryClasses.map (Prod.map id L)).Perm t.boundaryClasses) :
     s.boundaryClasses.map (Prod.map id L) = t.boundaryClasses := by
   have sourceIds : (s.boundaryClasses.map (Prod.map id L)).map Prod.fst = List.range p.n := by
-    simpa only [Coordinates.boundaryClasses, List.map_map, Function.comp_def, Prod.map_fst, id_eq] using source
+    rwa [List.map_map, Prod.map_fst', Function.id_comp, s.boundaryClasses_map_fst]
   have targetIds : t.boundaryClasses.map Prod.fst = List.range q.n := by
-    simpa only [Coordinates.boundaryClasses, List.map_map, Function.comp_def, Prod.map_fst, id_eq] using target
+    rwa [t.boundaryClasses_map_fst]
   refine List.Perm.eq_of_pairwise (le := fun a b => a.1 ≤ b.1) ?_ ?_ ?_ rel
   · intro a b ha hb ab ba
     exact List.inj_on_of_nodup_map (l := t.boundaryClasses) (f := Prod.fst)
