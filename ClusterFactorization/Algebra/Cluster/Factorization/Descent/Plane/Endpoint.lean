@@ -12,10 +12,10 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.R
 
 public section
 
-namespace ClusterFactorization.Descent.TerminalFrame
+namespace ClusterFactorization.DecoratedFrame
 
 variable {p q : PresentationShape} {L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates}
-  {rays : Fin q.fan.rays.size ≃ Fin p.fan.rays.size} (out : TerminalFrame p q L rays)
+  {rays : Fin q.fan.rays.size ≃ Fin p.fan.rays.size} (out : DecoratedFrame p q L rays)
 
 private theorem framedLabelCount : (p.inFrame out.frame).labels.size = q.labels.size :=
   (p.inFrame_labelCount _).trans (by simpa only [Fintype.card_fin] using (Fintype.card_congr out.labels).symm)
@@ -169,7 +169,7 @@ private def relabelInShape (source : Boundary.ValidatedPresentation) (m : Presen
 private def replayFrameLabels (source : Boundary.ValidatedPresentation) {q : PresentationShape}
     {L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
     {rays : Fin q.fan.rays.size ≃ Fin source.shape.fan.rays.size}
-    (out : TerminalFrame source.shape q L rays) :
+    (out : DecoratedFrame source.shape q L rays) :
     { step : StructuralInput.AuxiliaryRestriction source out.decoratedSource out.auxiliaryPullback
         ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ //
       replayStructural source out.word = .ok ⟨step.input, step.restriction.source_eq⟩ } := by
@@ -195,7 +195,7 @@ private def replayFrameLabels (source : Boundary.ValidatedPresentation) {q : Pre
 theorem replayToTarget (source target : Boundary.ValidatedPresentation)
     {L : target.shape.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
     (size : target.shape.cycle.vertices.length = source.shape.cycle.vertices.length)
-    (out : TerminalFrame source.shape target.shape L (source.shape.boundaryRayEquiv target.shape size))
+    (out : DecoratedFrame source.shape target.shape L (source.shape.boundaryRayEquiv target.shape size))
     (base : source.shape.n = target.shape.n)
     (leaves : target.shape.history.addressed.leaves = source.shape.history.addressed.leaves) :
     ∃ step : StructuralInput.AuxiliaryRestriction source target.shape L
@@ -233,7 +233,7 @@ theorem replayToTarget (source target : Boundary.ValidatedPresentation)
   refine ⟨step, replayed.trans (congrArg Except.ok (Subtype.ext ?_))⟩
   exact ((assembled.transportTarget_input _ _).trans (first.val.comp_input last)).symm
 
-end ClusterFactorization.Descent.TerminalFrame
+end ClusterFactorization.DecoratedFrame
 
 namespace ClusterFactorization.Descent.PlanePreparation
 
@@ -253,7 +253,7 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
       (input.sameBoundarySize.symm.trans
         ((congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) w.target.action.property).symm.trans
           w.target.action.val.sameBoundarySize.symm))
-  obtain ⟨step, replayed⟩ := TerminalFrame.replayToTarget p q w.cycleSize (s.recoverFrame marked one) base w.same_leaves
+  obtain ⟨step, replayed⟩ := DecoratedFrame.replayToTarget p q w.cycleSize (s.recoverFrame marked one) base w.same_leaves
   have restriction : residual.RestrictsAuxiliaryMap p q.shape
       ⟨.preserving, ⟨0, p.shape.history.base_pos⟩⟩ (w.pullback marked).toLinearMap := by
     refine ⟨rfl, rfl, ?_, w.pullback_embedding marked⟩

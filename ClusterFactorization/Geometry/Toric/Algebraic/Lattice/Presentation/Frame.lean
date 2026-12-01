@@ -210,7 +210,7 @@ theorem coordinates_castShape {p q : PresentationShape} (h : p = q) (x : p.Latti
 
 @[simp] theorem inFrame_refl (p : PresentationShape) : p.inFrame (Fan.FrameChange.refl p.fan) = p := by
   cases p
-  simp [inFrame, Fan.FrameChange.refl]
+  simp [inFrame]
 
 theorem inFramePullback_refl (p : PresentationShape) (x : (p.inFrame (Fan.FrameChange.refl p.fan)).LatticeCoordinates) :
     p.inFramePullback (Fan.FrameChange.refl p.fan) x = (p.inFrame_refl ▸ x : p.LatticeCoordinates) := by

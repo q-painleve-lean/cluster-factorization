@@ -2413,17 +2413,17 @@ private theorem replay_single_encoded (input : StructuralInput) (move : Move)
 
 private theorem rotatedRays_list (f : Fan) (shift : Fin f.rays.size) :
     (f.rotateRays shift).rays.toList = f.rays.toList.rotate shift.val := by
-  have size : (f.rotateRays shift).rays.size = f.rays.size := Array.size_ofFn
+  have size := f.rotateRays_size shift
   apply List.ext_getElem
   · rw [Array.length_toList, List.length_rotate, Array.length_toList, size]
   · intro i left right
     let j : Fin (f.rotateRays shift).rays.size := ⟨i, left⟩
     rw [List.getElem_rotate, Array.getElem_toList, Array.getElem_toList]
     refine (f.rotateRaysFrame_ray shift j).trans ?_
-    have bound : (i + shift.val) % f.rays.size < f.rays.size :=
-      Nat.mod_lt _ (Nat.zero_lt_of_lt shift.isLt)
-    change f.rays[((f.rotateRaysFrame shift).rays j).val] = f.rays[(i + shift.val) % f.rays.size]'bound
-    rfl
+    have index : ((f.rotateRaysFrame shift).rays j).val = (i + shift.val) % f.rays.size := by
+      rw [f.rotateRaysFrame_rays, Fin.cycleIndices_apply]
+      rfl
+    exact getElem_congr (rfl : f.rays = f.rays) index ((f.rotateRaysFrame shift).rays j).isLt
 
 private def encodedStep {S : ValidatedPresentation} (step : {a : StructuralInput // a.source = S}) :
     Transition (encodeShape S.shape) :=

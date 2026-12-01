@@ -618,6 +618,35 @@ def centerClass (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan) 
   unfold centerClass
   rfl
 
+/-- Total-transform center classes form an orthonormal negative family. -/
+theorem centerClass_pairing (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
+    (i j : Fin path.edges.length ⊕ Fin p.labels.size) :
+    (p.fan.gram p.labels.size).toBilin' (p.centerClass path i) (p.centerClass path j) =
+      if i = j then -1 else 0 := by
+  have labelCoordinates (i : Fin p.labels.size) :
+      (path.coordinates p.labels.size).symm (p.exceptional i) = (Pi.single (.inr i) 1, 0) := by
+    rw [PresentationShape.exceptional, ← path.pullback_label p.labels.size i,
+      Fan.StarPath.pullback_apply, LinearEquiv.symm_apply_apply]
+  cases i with
+  | inl i =>
+    cases j with
+    | inl j =>
+      rw [centerClass_inl, centerClass_inl, path.pairing_cornerExceptional]
+      by_cases h : i = j <;> simp [Fan.StarPath.cornerExceptional, h, eq_comm]
+    | inr j =>
+      simp [centerClass_inl, centerClass_inr, PresentationShape.exceptional, path.pairing_label,
+        Fan.StarPath.cornerExceptional]
+  | inr i =>
+    cases j with
+    | inl j =>
+      simp [centerClass_inr, centerClass_inl, path.pairing_cornerExceptional, labelCoordinates]
+    | inr j =>
+      rw [centerClass_inr, centerClass_inr]
+      -- The exceptional generator at each label reads the corresponding base coordinate.
+      rw [show p.exceptional j = Pi.single (.inr j) 1 from rfl, path.pairing_label, labelCoordinates]
+      simp only [Pi.single_apply, Sum.inr.injEq]
+      by_cases h : i = j <;> simp [h, eq_comm]
+
 /-- Intersection with a strict boundary ray created by a corner is its original
 multiplicity minus the multiplicities of corners and labels incident to it. -/
 theorem pairing_boundary_at_corner (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)

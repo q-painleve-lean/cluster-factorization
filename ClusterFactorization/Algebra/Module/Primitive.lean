@@ -38,7 +38,7 @@ theorem IsPrimitive.not_dvd_fst_of_dvd_snd {v : ℤ × ℤ} (primitive : TauCeti
   ext <;> simp [ha, hb]
 
 /-- A linear image with coordinate gcd one has a preimage with coordinate gcd one. -/
-theorem gcd_natAbs_eq_one_of_map {I J : Type*} [Fintype I] [Fintype J]
+theorem _root_.LinearMap.gcd_natAbs_eq_one_of_map {I J : Type*} [Fintype I] [Fintype J]
     (A : (I → ℤ) →ₗ[ℤ] (J → ℤ))
     (x : I → ℤ) (h : Finset.univ.gcd (fun i => (A x i).natAbs) = 1) :
     Finset.univ.gcd (fun i => (x i).natAbs) = 1 := by

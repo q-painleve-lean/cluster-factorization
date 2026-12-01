@@ -38,6 +38,14 @@ namespace HirzebruchSection
   | .negative _ => (0 : Fin 4)
   | .positive _ => (2 : Fin 4)
 
+@[simp] theorem nextIndex_negative (k : ℕ) : (HirzebruchSection.negative k).nextIndex = k + 1 := rfl
+
+@[simp] theorem nextIndex_positive (k : ℕ) : (HirzebruchSection.positive k).nextIndex = k := rfl
+
+@[simp] theorem ray_negative (k : ℕ) : (HirzebruchSection.negative k).ray = (0 : Fin 4) := rfl
+
+@[simp] theorem ray_positive (k : ℕ) : (HirzebruchSection.positive k).ray = (2 : Fin 4) := rfl
+
 /-- The other section in the reference fan. -/
 def opposite {k : ℕ} : HirzebruchSection k → Fin (hirzebruchFan k).rays.size
   | .negative _ => (2 : Fin 4)

@@ -49,7 +49,11 @@ theorem rayDet_eq_of_four_opposite_rays {f g : Fan} (size : f.rays.size = 4)
 namespace FrameChange
 
 /-- Keep the current frame and numbering. -/
-@[expose] def refl (f : Fan) : FrameChange f f := ⟨Equiv.refl _, fun _ => rfl, fun _ _ => rfl⟩
+def refl (f : Fan) : FrameChange f f := ⟨Equiv.refl _, fun _ => rfl, fun _ _ => rfl⟩
+
+@[simp] theorem refl_rays (f : Fan) : (refl f).rays = Equiv.refl _ := by
+  unfold refl
+  rfl
 
 private def findMatchingRay (f : Fan) (v : ℤ × ℤ) (existsRay : ∃ i : Fin f.rays.size, f.rays[i] = v) :
     { i : Fin f.rays.size // f.rays[i] = v } :=
@@ -236,7 +240,7 @@ theorem rays_cast {f g f' g' : Fan} (e : Fan.FrameChange f g) (hf : f' = f) (hg 
 end FrameChange
 
 /-- Reindex a fan by placing the ray at the given cyclic position first. -/
-@[expose] def rotateRays (f : Fan) (origin : Fin f.rays.size) : Fan :=
+def rotateRays (f : Fan) (origin : Fin f.rays.size) : Fan :=
   let rays := Array.ofFn fun i => f.rays[finCycle origin i]
   let size : f.rays.size = rays.size := Array.size_ofFn.symm
   let e := (finCongr size.symm).trans (finCycle origin)
@@ -251,19 +255,35 @@ end FrameChange
         Array.getElem_ofFn j.isLt
       exact (h (e.symm i)).trans (congrArg (fun k : Fin f.rays.size => f.rays[k]) (e.apply_symm_apply i)))⟩
 
+theorem rotateRays_rays (f : Fan) (origin : Fin f.rays.size) :
+    (f.rotateRays origin).rays = Array.ofFn (fun i => f.rays[finCycle origin i]) := by
+  unfold rotateRays
+  rfl
+
+@[simp] theorem rotateRays_size (f : Fan) (origin : Fin f.rays.size) :
+    (f.rotateRays origin).rays.size = f.rays.size :=
+  (congrArg Array.size (f.rotateRays_rays origin)).trans Array.size_ofFn
+
+theorem rotateRays_ray (f : Fan) (origin : Fin f.rays.size) (i : Fin (f.rotateRays origin).rays.size) :
+    (f.rotateRays origin).rays[i] = f.rays[Fin.cycleIndices (f.rotateRays_size origin) origin i] :=
+  (getElem_congr (f.rotateRays_rays origin) rfl i.isLt).trans (Array.getElem_ofFn _)
+
 /-- Identify the rays of the rotated fan with the same vectors in the old cyclic order. -/
 def rotateRaysFrame (f : Fan) (origin : Fin f.rays.size) : FrameChange (f.rotateRays origin) f :=
-  let size : (f.rotateRays origin).rays.size = f.rays.size := Array.size_ofFn
+  let size := f.rotateRays_size origin
   ⟨Fin.cycleIndices size origin, Fin.cycleIndices_succ size origin, fun i j => by
-    have h (k : Fin (f.rotateRays origin).rays.size) :
-        (f.rotateRays origin).rays[k] = f.rays[Fin.cycleIndices size origin k] :=
-      Array.getElem_ofFn k.isLt
-    rw [h, h]⟩
+    rw [f.rotateRays_ray origin i, f.rotateRays_ray origin j]⟩
+
+theorem rotateRaysFrame_rays (f : Fan) (origin : Fin f.rays.size) :
+    (f.rotateRaysFrame origin).rays = Fin.cycleIndices (f.rotateRays_size origin) origin := by
+  unfold rotateRaysFrame
+  rfl
 
 theorem rotateRaysFrame_ray (f : Fan) (origin : Fin f.rays.size)
     (i : Fin (f.rotateRays origin).rays.size) :
     (f.rotateRays origin).rays[i] = f.rays[(f.rotateRaysFrame origin).rays i] := by
-  exact Array.getElem_ofFn i.isLt
+  let ray (e : Fin (f.rotateRays origin).rays.size ≃ Fin f.rays.size) := f.rays[e i]
+  exact (f.rotateRays_ray origin i).trans (congrArg ray (f.rotateRaysFrame_rays origin)).symm
 
 /-- A unimodular matrix with a known output ray array identifies both cyclic orders. -/
 def frameChangeOfMap (f g : Fan) (A : Matrix (Fin 2) (Fin 2) ℤ) (unit : A.det = 1)
@@ -293,8 +313,8 @@ theorem FrameChange.rotated_rays_eq {f g : Fan} (e : FrameChange f g)
   have eq := Equiv.eq_cycleIndices e.rays f.first rfl e.succ_eq
   change e.rays = Fin.cycleIndices _ origin at eq
   have point := congrArg (fun t : Fin f.rays.size ≃ Fin g.rays.size => t (finCongr size i)) eq
-  rw [point]
-  let firstSize : r.rays.size = g.rays.size := Array.size_ofFn
+  rw [point, rotateRaysFrame_rays]
+  let firstSize := g.rotateRays_size origin
   exact (Fin.cycleIndices_apply firstSize origin i).trans (by rfl)
 
 /-- Rotating to the corresponding first ray puts the mapped array in the reference order. -/
@@ -304,7 +324,7 @@ theorem FrameChange.rotated_map_eq {f g : Fan} (e : FrameChange f g) :
   let r := g.rotateRays origin
   let back := g.rotateRaysFrame origin
   have size : r.rays.size = f.rays.size :=
-    (show r.rays.size = g.rays.size from Array.size_ofFn).trans
+    (g.rotateRays_size origin).trans
       (by simpa only [Fintype.card_fin] using Fintype.card_congr e.rays.symm)
   apply Array.ext (Array.size_map.trans size)
   intro i hi hj

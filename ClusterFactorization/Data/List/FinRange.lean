@@ -7,6 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import Mathlib.Data.List.FinRange
+public import Mathlib.Logic.Equiv.Fin.Basic
 
 import Mathlib.Data.List.InsertIdx
 
@@ -15,6 +16,13 @@ import Mathlib.Data.List.InsertIdx
 public section
 
 namespace List
+
+/-- Enumerate both summands in order, starting with the left summand. -/
+def finRangeSum (a b : ℕ) : List (Fin a ⊕ Fin b) :=
+  (List.finRange (a + b)).map finSumFinEquiv.symm
+
+theorem mem_finRangeSum {a b : ℕ} (i : Fin a ⊕ Fin b) : i ∈ finRangeSum a b :=
+  List.mem_map.mpr ⟨finSumFinEquiv i, List.mem_finRange _, finSumFinEquiv.symm_apply_apply i⟩
 
 /-- Transporting a complete list of positions along equality preserves their order. -/
 theorem map_finRange_finCongr {a b : ℕ} (h : a = b) :

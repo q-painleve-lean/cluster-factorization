@@ -147,16 +147,16 @@ in the coordinate types of its two presentations. -/
   let checked := BoundaryPullback.ofLinearEquiv source.contracted.gram t.gram
     (fun j => source.contracted.boundaryAt (marking.vertices (finCongr size j))) t.boundaryAt g
     (fun x y => by
-      change source.contracted.gram.toBilin' (L (reindex.symm x)) (L (reindex.symm y)) = _
+      simp only [g, LinearEquiv.trans_apply]
       rw [pairing]
-      have cast := reindex_pairing rank target.contracted (reindex.symm x) (reindex.symm y)
-      change t.gram.toBilin' (reindex (reindex.symm x)) (reindex (reindex.symm y)) = _ at cast
+      have cast : t.gram.toBilin' (reindex (reindex.symm x)) (reindex (reindex.symm y)) =
+          target.contracted.gram.toBilin' (reindex.symm x) (reindex.symm y) :=
+        reindex_pairing rank target.contracted (reindex.symm x) (reindex.symm y)
       simpa only [LinearEquiv.apply_symm_apply] using cast.symm)
     (fun j => by
       have cast : reindex (target.contracted.boundaryAt j) = t.boundaryAt j :=
         reindex_boundary rank target.contracted j
-      change L (reindex.symm (t.boundaryAt j)) = _
-      rw [← cast, LinearEquiv.symm_apply_apply, boundary])
+      simp only [g, LinearEquiv.trans_apply, ← cast, LinearEquiv.symm_apply_apply, boundary])
   exact ⟨source, target, rank, size, marking, checked.1, checked.2⟩
 
 theorem StructuralInput.ofLinearEquiv_pullbackEquiv {source target : Boundary.ValidatedPresentation}

@@ -71,6 +71,7 @@ def cornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighb
       apply Fan.ext
       apply Array.toList_inj.mp
       rw [Fan.starSubdivide_toList, Fan.starSubdivide_toList]
+      rw [Fan.FrameChange.refl_rays]
       -- Evaluate both lists since the old star inserts across the cyclic wrap, and the inverse star does not.
       change [(1, 0), (0, 1), (-1, 0), (-1, 0) + (((k + 1 : ℕ) : ℤ), -1), (((k + 1 : ℕ) : ℤ), -1)] =
         [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1), ((k : ℤ), -1) + (1, 0)]
@@ -106,10 +107,21 @@ def cornerFrame {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighb
       apply Fan.ext
       apply Array.toList_inj.mp
       rw [Fan.starSubdivide_toList, Fan.starSubdivide_toList]
+      rw [Fan.FrameChange.refl_rays]
       -- Evaluate both lists since the inverse star inserts across the cyclic wrap, and the old star does not.
       change [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1), ((k : ℤ), -1) + (1, 0)] =
         [(1, 0), (0, 1), (-1, 0), (-1, 0) + (((k + 1 : ℕ) : ℤ), -1), (((k + 1 : ℕ) : ℤ), -1)]
       simp [Nat.cast_add, Prod.add_def]
+
+private theorem cornerFrame_negative_before_rays (k : ℕ) :
+    ((HirzebruchSection.negative k).cornerFrame .before).marking.rays =
+      Equiv.refl (Fin (hirzebruchFan (k + 1)).rays.size) :=
+  Fan.FrameChange.refl_rays _
+
+private theorem cornerFrame_positive_after_rays (k : ℕ) :
+    ((HirzebruchSection.positive k).cornerFrame .after).marking.rays =
+      Equiv.refl (Fin (hirzebruchFan k).rays.size) :=
+  Fan.FrameChange.refl_rays _
 
 /-- The marked fiber incident with the selected corner. -/
 def cornerFiberRay {k : ℕ} (side : HirzebruchSection k) :
@@ -144,7 +156,10 @@ private theorem sectionInverseEndpoint_eq_zero {k : ℕ} (side : HirzebruchSecti
     let model := side.cornerFrame neighbor
     let inv := model.marking.rays (side.inverseCornerEdge neighbor)
     model.fan.starEndpointCoefficient inv (model.marking.rays (side.ray : Fin 4)) = 0 := by
-  cases side <;> cases neighbor <;> rfl
+  dsimp only
+  cases side <;> cases neighbor <;>
+    first | rfl | (erw [cornerFrame_negative_before_rays]; rfl) |
+      (erw [cornerFrame_positive_after_rays]; rfl)
 
 private theorem cornerFiber_eq {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighbor) (r : ℕ) :
     (hirzebruchFan k).toricBoundary r (side.cornerFiberRay neighbor) =
@@ -167,7 +182,9 @@ private theorem inverseCornerPosition_eq {k : ℕ} (side : HirzebruchSection k) 
   dsimp only
   apply Fin.ext
   simp only [finCongr_apply, Fin.val_cast, Fan.starSubdivideInserted_val, Fan.starSubdivideLift_val]
-  cases side <;> cases neighbor <;> rfl
+  cases side <;> cases neighbor <;>
+    first | rfl | (erw [cornerFrame_negative_before_rays]; rfl) |
+      (erw [cornerFrame_positive_after_rays]; rfl)
 
 private theorem inverseCornerBaseClass {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighbor) (r : ℕ) :
     let f := hirzebruchFan k
@@ -201,7 +218,9 @@ private theorem unchangedLift_eq {k : ℕ} (side : HirzebruchSection k) (neighbo
   dsimp only
   apply Fin.ext
   simp only [finCongr_apply, Fin.val_cast, Fan.starSubdivideLift_val]
-  cases side <;> cases neighbor <;> fin_cases j <;> first | rfl | exact (hj rfl).elim
+  cases side <;> cases neighbor <;> fin_cases j <;>
+    (try first | erw [cornerFrame_negative_before_rays] | erw [cornerFrame_positive_after_rays]) <;>
+    first | rfl | exact (hj rfl).elim
 
 private theorem sectionBaseClass {k : ℕ} (side : HirzebruchSection k) (neighbor : SectionNeighbor) (r : ℕ) :
     let f := hirzebruchFan k
@@ -266,7 +285,10 @@ private theorem fiberBaseClass {k : ℕ} (side : HirzebruchSection k) (neighbor 
       (newF.trans (model.marking.coordinates_toricBoundary r _))
   have oldCoeff : f.starEndpointCoefficient edge j = 0 := by cases side <;> cases neighbor <;> rfl
   have newCoeff : model.fan.starEndpointCoefficient inv (model.marking.rays j) = 0 := by
-    cases side <;> cases neighbor <;> rfl
+    dsimp only [model, inv]
+    cases side <;> cases neighbor <;>
+      first | rfl | (erw [cornerFrame_negative_before_rays]; rfl) |
+      (erw [cornerFrame_positive_after_rays]; rfl)
   dsimp only
   rw [← oldF, ← nF]
   change (model.common ▸ model.fan.starPullback inv r (model.fan.toricBoundary r (model.marking.rays j)) :
@@ -411,7 +433,10 @@ theorem rebaseCorner_inverseFiberIncidence :
   change (Fan.StarPath.cons inv moved.refinement).rayIncidence
     (model.marking.rays (side.cornerFiberRay neighbor : Fin 4)) _ = 1
   rw [idx, Fan.StarPath.rayIncidence_cons_zero]
-  cases side <;> cases neighbor <;> rfl
+  dsimp only [model, inv]
+  cases side <;> cases neighbor <;>
+    first | rfl | (erw [cornerFrame_negative_before_rays]; rfl) |
+      (erw [cornerFrame_positive_after_rays]; rfl)
 
 /-- Each other corner retains its class at the corresponding tail position. -/
 theorem rebaseCorner_oldCorner (r : ℕ) (j : Fin first.remaining.edges.length) :
@@ -480,7 +505,9 @@ theorem rebaseCorner_inverseOffFiber (u : Fin 4) (fiber : u = 1 ∨ u = 3)
       (show Fin (moved.refinement.edges.length + 1) from 0) := Fin.ext rfl
   change (Fan.StarPath.cons inv moved.refinement).rayIncidence (model.marking.rays u) _ = 0
   rw [idx, Fan.StarPath.rayIncidence_cons_zero]
+  dsimp only [model, inv]
   rcases fiber with rfl | rfl <;> cases side <;> cases neighbor <;>
+    (try first | erw [cornerFrame_negative_before_rays] | erw [cornerFrame_positive_after_rays]) <;>
     first | rfl | exact (other (Fin.ext rfl)).elim
 
 /-- Retained proper corners on the unchanged fiber remain proper after the pivot. -/
@@ -795,45 +822,34 @@ theorem ruledCorner_degrees :
       (hirzebruchPathCoefficients_pairings p k marking source H).1
   have hCorner : y.cornerMultiplicity i = L (source.cornerExceptional p.labels.size i) := by
     simpa only [Sum.elim_inl, centerMultiplicity_corner] using congrFun (hirzebruchPathCoefficients_centers p marking source H) (.inl i)
-  have hSection := congrArg L (side.rebaseCorner_section neighbor marking first edge p.labels.size)
-  change T (side.ray : Fin 4) = L
-      (source.pullback p.labels.size (base.toricBoundary p.labels.size (marking.rays side.ray)) -
-        source.cornerExceptional p.labels.size i) at hSection
-  rw [map_sub, ← hCorner] at hSection
+  have hSection : T (side.ray : Fin 4) =
+      L (source.pullback p.labels.size (base.toricBoundary p.labels.size (marking.rays side.ray))) -
+        y.cornerMultiplicity i := by
+    simpa only [T, map_sub, ← hCorner] using
+      congrArg L (side.rebaseCorner_section neighbor marking first edge p.labels.size)
   have hPos : T (hirzebruchPositiveSectionRay side.nextIndex) =
       T (hirzebruchSectionRay side.nextIndex) + (side.nextIndex : ℤ) * y.sectionCoeff := by
     dsimp only [T]
     simp only [hirzebruchPositiveSection_frame_eq, map_add, map_smul, smul_eq_mul]
     exact congrArg (_ + (side.nextIndex : ℤ) * ·) hFiber
-  change T (hirzebruchFiberRay side.nextIndex) = y.sectionCoeff ∧
-    T (hirzebruchPositiveSectionRay side.nextIndex) = _
   refine ⟨hFiber, ?_⟩
   cases side with
   | negative k =>
-    change T (hirzebruchSectionRay (k + 1)) =
-      L (source.pullback p.labels.size
-        (base.toricBoundary p.labels.size (marking.rays (hirzebruchSectionRay k)))) -
-      y.cornerMultiplicity i at hSection
+    simp only [HirzebruchSection.ray_negative, HirzebruchSection.nextIndex_negative] at hSection hPos
     have hOld := (hirzebruchPathCoefficients_pairings p k marking source H).2
-    rw [hOld] at hSection
-    change T (hirzebruchSectionRay (k + 1)) =
-      y.fiberCoeff - (k : ℤ) * y.sectionCoeff - y.cornerMultiplicity i at hSection
-    change T (hirzebruchPositiveSectionRay (k + 1)) =
-      T (hirzebruchSectionRay (k + 1)) + ((k + 1 : ℕ) : ℤ) * y.sectionCoeff at hPos
-    simp only [HirzebruchSection.nextIndex, Nat.lt_succ_self, ite_true]
+    have negativeSection : T (hirzebruchSectionRay (k + 1)) =
+        y.fiberCoeff - (k : ℤ) * y.sectionCoeff - y.cornerMultiplicity i := by
+      exact hSection.trans (congrArg (· - y.cornerMultiplicity i) hOld)
+    simp only [HirzebruchSection.nextIndex_negative, Nat.lt_succ_self, ite_true]
+    -- The goal's pairing is the positive-section value of T in the new frame.
     change T (hirzebruchPositiveSectionRay (k + 1)) = y.fiberCoeff + y.sectionCoeff - y.cornerMultiplicity i
-    rw [hPos, hSection, Nat.cast_add, Nat.cast_one]
+    rw [hPos, negativeSection, Nat.cast_add, Nat.cast_one]
     ring
   | positive k =>
-    change T (hirzebruchPositiveSectionRay k) =
-      L (source.pullback p.labels.size
-        (base.toricBoundary p.labels.size (marking.rays (hirzebruchPositiveSectionRay (k + 1))))) -
-      y.cornerMultiplicity i at hSection
+    simp only [HirzebruchSection.ray_positive] at hSection
     have hOld := hirzebruchPathCoefficients_positive_pairing p (k + 1) marking source (H)
-    rw [hOld] at hSection
-    change T (hirzebruchPositiveSectionRay k) = y.fiberCoeff - y.cornerMultiplicity i at hSection
-    simp only [HirzebruchSection.nextIndex, Nat.not_succ_lt_self, ite_false, add_zero]
-    exact hSection
+    simp only [HirzebruchSection.nextIndex_positive, Nat.not_succ_lt_self, ite_false, add_zero]
+    exact hSection.trans (congrArg (· - y.cornerMultiplicity i) hOld)
 
 /-- The inverse corner has multiplicity equal to the fiber degree minus the selected multiplicity. -/
 theorem ruledCorner_inverseMultiplicity :

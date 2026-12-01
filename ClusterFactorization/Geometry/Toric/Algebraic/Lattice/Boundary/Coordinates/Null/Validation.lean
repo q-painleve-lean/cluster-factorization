@@ -129,7 +129,7 @@ private theorem checkContracted_isometry {c : RankTenBoundaryCoordinates} {q : P
     exact Finset.sum_congr rfl (fun j _ => hclasses j)
   have hprimitive : Finset.univ.gcd (fun i => (dt i).natAbs) = 1 := by
     let A := c.contracted.projection.comp (L.toLinearMap.comp t.embedding)
-    apply TauCeti.gcd_natAbs_eq_one_of_map A
+    apply A.gcd_natAbs_eq_one_of_map
     have ht : A dt = c.delta := by
       change c.contracted.projection (L (t.embedding dt)) = c.delta
       rw [hdelta, c.contracted.project_embed]
@@ -249,7 +249,7 @@ private theorem checkContracted_insert {c : RankTenBoundaryCoordinates} {q : Pre
     exact Finset.sum_congr rfl (fun j _ => hclasses j)
   have hprimitive : Finset.univ.gcd (fun i => (dt i).natAbs) = 1 := by
     let A := c.contracted.projection.comp (P.comp t.embedding)
-    apply TauCeti.gcd_natAbs_eq_one_of_map A
+    apply A.gcd_natAbs_eq_one_of_map
     have he : A dt = c.delta := by
       change c.contracted.projection (P (t.embedding dt)) = c.delta
       rw [hdelta, left, c.contracted.project_embed]

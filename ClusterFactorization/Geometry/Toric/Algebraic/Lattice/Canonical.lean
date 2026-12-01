@@ -46,6 +46,14 @@ theorem PresentationShape.canonicalClass_pair_exceptional (p : PresentationShape
   simp only [PresentationShape.canonicalClass, map_neg, map_sum, LinearMap.neg_apply, LinearMap.sum_apply,
     p.boundaryClass_pairing_exceptional, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
 
+/-- The canonical class pairs to minus one with every total-transform center class. -/
+theorem PresentationShape.canonicalClass_pair_center (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (c : Fin path.edges.length ⊕ Fin p.labels.size) :
+    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (p.centerClass path c) = -1 := by
+  cases c with
+  | inl i => simpa only [PresentationShape.centerClass_inl] using p.canonicalClass_pair_corner path i
+  | inr i => simpa only [PresentationShape.centerClass_inr] using p.canonicalClass_pair_exceptional i
+
 private theorem canonicalSquare_starPath {f g : Fan} (path : Fan.StarPath f g) (r : ℕ) :
     (g.gram r).toBilin' (canonicalCoordinates g r) (canonicalCoordinates g r) =
       (f.gram r).toBilin' (canonicalCoordinates f r) (canonicalCoordinates f r) -

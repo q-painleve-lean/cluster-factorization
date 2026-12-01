@@ -163,7 +163,10 @@ def coordinates (r : ℕ) : f.Coordinates r ≃ₗ[ℤ] g.Coordinates r :=
   have generators : (FrameChange.refl f).generators r (f.expand r x) = f.expand r x := by
     funext i
     rw [generators_apply]
-    cases i <;> rfl
+    cases i with
+    | inl i => simp only [← generatorIndex_symm, generatorIndex_inl, FrameChange.symm_rays,
+        refl_rays, Equiv.refl_symm, Equiv.refl_apply]
+    | inr i => simp only [← generatorIndex_symm, generatorIndex_inr]
   rw [generators, f.reduce_expand]
 
 private theorem coordinates_reduce (r : ℕ) (x : f.Generators r) :

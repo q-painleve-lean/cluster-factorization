@@ -7,124 +7,16 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Plane.Preparation
-public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Proximity
-import ClusterFactorization.Logic.Equiv.Sum
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Rigidity
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Centers
 
-/-! # Integral rigidity at plane degree one -/
+/-! # Recovering the marked frame at plane degree one -/
 
 public section
 
 namespace ClusterFactorization.Descent
 
-open PresentationShape (centerClass centerClass_inl centerClass_inr)
-
-private theorem planeCenterClass_coordinates (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (c : Fin path.edges.length ⊕ Fin p.labels.size) :
-    centerClass p path c = planePathClass p path 0
-      (fun j => if Sum.inl j = c then -1 else 0) (fun j => if Sum.inr j = c then -1 else 0) := by
-  cases c with
-  | inl i => simpa only [centerClass_inl, Sum.inl.injEq, reduceCtorEq, ite_false]
-      using (planePathClass_corner p path i).symm
-  | inr i => simpa only [centerClass_inr, Sum.inr.injEq, reduceCtorEq, ite_false]
-      using (planePathClass_exceptional p path i).symm
-
-private theorem planeCenterClass_pairing (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (i j : Fin path.edges.length ⊕ Fin p.labels.size) :
-    (p.fan.gram p.labels.size).toBilin' (centerClass p path i) (centerClass p path j) =
-      if i = j then -1 else 0 := by
-  classical
-  have coord (c k : Fin path.edges.length ⊕ Fin p.labels.size) :
-      Sum.elim (fun x => if Sum.inl x = c then (-1 : ℤ) else 0)
-        (fun x => if Sum.inr x = c then -1 else 0) k = if k = c then -1 else 0 := by
-    cases k <;> rfl
-  rw [planeCenterClass_coordinates, planeCenterClass_coordinates, planePathClass_pairing]
-  simp only [coord, ite_mul, neg_one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true, zero_sub]
-  split <;> simp_all
-
-private theorem planeCenterClass_canonical (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (i : Fin path.edges.length ⊕ Fin p.labels.size) :
-    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (centerClass p path i) = -1 := by
-  classical
-  have factors (k : Fin path.edges.length ⊕ Fin p.labels.size) :
-      Sum.elim (fun _ => (-1 : ℤ)) (fun _ => -1) k *
-        Sum.elim (fun x => if Sum.inl x = i then (-1 : ℤ) else 0)
-          (fun x => if Sum.inr x = i then -1 else 0) k = if k = i then 1 else 0 := by
-    cases k <;> simp [apply_ite (fun x : ℤ => -1 * x)]
-  rw [canonicalClass_planePath, planeCenterClass_coordinates, planePathClass_pairing]
-  simp only [mul_zero, factors, Finset.sum_ite_eq', Finset.mem_univ, ite_true, zero_sub]
-
-/-- An integral isometry carrying the plane line and canonical class carries each center to another center. -/
-private theorem maps_planeCenterClass {p q : PresentationShape}
-    (source : Fan.StarPath planeFan p.fan) (target : Fan.StarPath planeFan q.fan)
-    (A : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (A x) (A y) =
-      (q.fan.gram q.labels.size).toBilin' x y)
-    (line : A (planePathClass q target 1 (fun _ => 0) (fun _ => 0)) =
-      planePathClass p source 1 (fun _ => 0) (fun _ => 0))
-    (canonical : A q.canonicalClass = p.canonicalClass)
-    (c : Fin target.edges.length ⊕ Fin q.labels.size) :
-    ∃ j, A (centerClass q target c) = centerClass p source j := by
-  apply exists_planeCenterClass_of_degree_zero p source
-  · rw [planeDegree_apply, ← line, pairing]
-    rw [← planeDegree_apply q target, planeCenterClass_coordinates, planeDegree_class]
-  · rw [pairing, planeCenterClass_pairing, ite_eq_left rfl]
-  · rw [← canonical, pairing, planeCenterClass_canonical]
-
-private theorem planeCenterClass_injective (p : PresentationShape) (path : Fan.StarPath planeFan p.fan) :
-    Function.Injective (centerClass p path) := by
-  intro i j eq
-  by_contra different
-  have h := congrArg ((p.fan.gram p.labels.size).toBilin' (centerClass p path i)) eq
-  rw [planeCenterClass_pairing, planeCenterClass_pairing, ite_eq_left rfl, ite_eq_right different] at h
-  omega
-
-private def findPlaneCenter (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (x : p.LatticeCoordinates) (known : ∃ i, x = centerClass p path i) :
-    { i // x = centerClass p path i } := by
-  let test (i : Fin path.edges.length ⊕ Fin p.labels.size) := decide (x = centerClass p path i)
-  cases found : (orderedCenters path.edges.length p.labels.size).find? test with
-  | some i =>
-    have hit : test i = true := List.find?_some found
-    exact ⟨i, of_decide_eq_true hit⟩
-  | none =>
-    exfalso
-    obtain ⟨i, hi⟩ := known
-    exact (List.find?_eq_none.mp found i (mem_orderedCenters i)) (decide_eq_true hi)
-
-/-- Recover the center permutation from a canonical-class isometry fixing the plane line. -/
-def planeCenterEquiv {p q : PresentationShape}
-    (source : Fan.StarPath planeFan p.fan) (target : Fan.StarPath planeFan q.fan)
-    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
-      (q.fan.gram q.labels.size).toBilin' x y)
-    (line : L (planePathClass q target 1 (fun _ => 0) (fun _ => 0)) =
-      planePathClass p source 1 (fun _ => 0) (fun _ => 0))
-    (canonical : L q.canonicalClass = p.canonicalClass) :
-    { e : (Fin target.edges.length ⊕ Fin q.labels.size) ≃ (Fin source.edges.length ⊕ Fin p.labels.size) //
-      ∀ i, L (centerClass q target i) = centerClass p source (e i) } := by
-  let C := centerClass p source
-  let D := centerClass q target
-  let forward i := findPlaneCenter p source (L (D i)) (maps_planeCenterClass source target L pairing line canonical i)
-  have reverse_pairing (x y : p.LatticeCoordinates) :
-      (q.fan.gram q.labels.size).toBilin' (L.symm x) (L.symm y) =
-        (p.fan.gram p.labels.size).toBilin' x y := by
-    simpa only [LinearEquiv.apply_symm_apply] using (pairing (L.symm x) (L.symm y)).symm
-  let backward j := findPlaneCenter q target (L.symm (C j))
-    (maps_planeCenterClass target source L.symm reverse_pairing
-      (L.symm_apply_eq.mpr line.symm) (L.symm_apply_eq.mpr canonical.symm) j)
-  refine ⟨⟨fun i => (forward i).val, fun j => (backward j).val, ?_, ?_⟩, fun i => (forward i).property⟩
-  · intro i
-    apply planeCenterClass_injective q target
-    calc
-      _ = L.symm (C (forward i).val) := (backward (forward i).val).property.symm
-      _ = L.symm (L (D i)) := congrArg L.symm (forward i).property.symm
-      _ = D i := L.symm_apply_apply _
-  · intro j
-    apply planeCenterClass_injective p source
-    calc
-      _ = L (D (backward j).val) := (forward (backward j).val).property.symm
-      _ = L (L.symm (C j)) := congrArg L (backward j).property.symm
-      _ = C j := L.apply_symm_apply _
+open PresentationShape (centerClass)
 
 /-- The synchronized general lattices recover the center permutation at degree one. -/
 def _root_.ClusterFactorization.Boundary.AlignedSynchronization.centerEquiv {input : StructuralInput}
@@ -141,142 +33,14 @@ def _root_.ClusterFactorization.Boundary.AlignedSynchronization.centerEquiv {inp
     (eq_planeLine_of_degree_one _ source _ one (planeLinePullback_square L pairing target))
     (sync.pullback_canonical marked)
 
-/-- The interior-label classes are exactly the centers meeting the whole boundary nonnegatively. -/
-theorem planeCenterClass_boundary_nonnegative_iff (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
-    (i : Fin path.edges.length ⊕ Fin p.labels.size) :
-    (∀ u, 0 ≤ (p.fan.gram p.labels.size).toBilin' (centerClass p path i) (p.boundaryClass u)) ↔
-      ∃ j, i = Sum.inr j := by
-  cases i with
-  | inl i =>
-    simp only [reduceCtorEq, exists_false, iff_false]
-    intro nonnegative
-    let B := (p.fan.gram p.labels.size).toBilin' (centerClass p path (.inl i))
-    have corners (j : Fin path.edges.length) :
-        B (path.cornerExceptional p.labels.size j) = if j = i then -1 else 0 := by
-      simpa only [B, centerClass_inl, Sum.inl.injEq, eq_comm] using
-        planeCenterClass_pairing p path (.inl i) (.inl j)
-    have labels (j : Fin p.labels.size) : B (p.exceptional j) = 0 := by
-      simpa only [B, centerClass_inr, reduceCtorEq, ite_false] using
-        planeCenterClass_pairing p path (.inl i) (.inr j)
-    -- Pair the strict boundary class against the selected total-transform corner.
-    have intersection : B (p.boundaryClass (path.cornerPosition i)) = B (path.cornerExceptional p.labels.size i) -
-        (∑ j, B (path.cornerExceptional p.labels.size j) * path.cornerIncidence i j) -
-          ∑ j with p.labels[j] = path.cornerPosition i, B (p.exceptional j) :=
-      p.pairing_boundary_at_corner path (centerClass p path (.inl i)) i
-    rw [corners, ite_eq_left rfl] at intersection
-    simp only [corners, labels, ite_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true,
-      path.cornerIncidence_eq_zero i i le_rfl, mul_zero, Finset.sum_const_zero, sub_zero] at intersection
-    exact (by decide : ¬ (0 : ℤ) ≤ -1) (intersection ▸ nonnegative (path.cornerPosition i))
-  | inr i =>
-    refine ⟨fun _ => ⟨i, rfl⟩, fun _ u => ?_⟩
-    rw [centerClass_inr]
-    have symmetric := Matrix.isSymm_toBilin'_iff_isSymm.mpr (p.fan.gram_isSymm p.labels.size)
-    rw [symmetric.eq, p.boundaryClass_pairing_exceptional]
-    split <;> decide
-
-/-- A degree-one correspondence with the directed marked rays identifies the interior labels. -/
-private theorem planeCenterEquiv_label_iff {p q : PresentationShape}
-    (source : Fan.StarPath planeFan p.fan) (target : Fan.StarPath planeFan q.fan)
-    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (rays : Fin q.fan.rays.size ≃ Fin p.fan.rays.size)
-    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
-      (q.fan.gram q.labels.size).toBilin' x y)
-    (boundary : ∀ u, L (q.boundaryClass u) = p.boundaryClass (rays u))
-    (centers : (Fin target.edges.length ⊕ Fin q.labels.size) ≃ (Fin source.edges.length ⊕ Fin p.labels.size))
-    (center : ∀ i, L (centerClass q target i) = centerClass p source (centers i))
-    (i : Fin target.edges.length ⊕ Fin q.labels.size) :
-    (∃ j, centers i = Sum.inr j) ↔ ∃ j, i = Sum.inr j := by
-  rw [← planeCenterClass_boundary_nonnegative_iff p source, ← planeCenterClass_boundary_nonnegative_iff q target]
-  constructor
-  · intro nonnegative u
-    have h := nonnegative (rays u)
-    rw [← boundary, ← center, pairing] at h
-    exact h
-  · intro nonnegative u
-    have h := nonnegative (rays.symm u)
-    rw [← pairing, center, boundary, rays.apply_symm_apply] at h
-    exact h
-
-/-- The decorated frame that realizes a terminal auxiliary action. -/
-structure TerminalFrame (p q : PresentationShape)
-    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (rays : Fin q.fan.rays.size ≃ Fin p.fan.rays.size) where
-  frame : Fan.FrameChange q.fan p.fan
-  frame_rays : frame.rays = rays
-  labels : Fin q.labels.size ≃ Fin p.labels.size
-  support : ∀ i, p.labels[labels i] = frame.rays q.labels[i]
-  boundary : ∀ u, L (q.boundaryClass u) = p.boundaryClass (frame.rays u)
-  action : L.toLinearMap = Fan.reindexCoordinates (frame.rays.sumCongr labels)
-
-private def TerminalFrame.ofCenters {p q : PresentationShape}
-    (source : Fan.StarPath planeFan p.fan) (target : Fan.StarPath planeFan q.fan)
-    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
-    (rays : Fin q.fan.rays.size ≃ Fin p.fan.rays.size)
-    (succ : ∀ u, rays (finRotate _ u) = finRotate _ (rays u))
-    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
-      (q.fan.gram q.labels.size).toBilin' x y)
-    (boundary : ∀ u, L (q.boundaryClass u) = p.boundaryClass (rays u))
-    (centers : { e : (Fin target.edges.length ⊕ Fin q.labels.size) ≃ (Fin source.edges.length ⊕ Fin p.labels.size) //
-      ∀ i, L (centerClass q target i) = centerClass p source (e i) }) : TerminalFrame p q L rays := by
-  have right (i : Fin target.edges.length ⊕ Fin q.labels.size) :
-      (centers.val i).isRight ↔ i.isRight :=
-    Sum.isRight_iff.trans ((planeCenterEquiv_label_iff source target L rays pairing boundary
-      centers.val centers.property i).trans Sum.isRight_iff.symm)
-  let labels := centers.val.restrictSumRight right
-  have exceptional (i : Fin q.labels.size) : L (q.exceptional i) = p.exceptional (labels i) := by
-    have h := centers.property (.inr i)
-    rw [← centers.val.inr_restrictSumRight_apply right i] at h
-    simpa only [centerClass_inr] using h
-  have support (i : Fin q.labels.size) : p.labels[labels i] = rays q.labels[i] := by
-    have h := pairing (q.boundaryClass q.labels[i]) (q.exceptional i)
-    rw [boundary, exceptional, p.boundaryClass_pairing_exceptional,
-      q.boundaryClass_pairing_exceptional, ite_eq_left rfl] at h
-    by_contra unequal
-    rw [ite_eq_right unequal] at h
-    omega
-  have toric (u : Fin q.fan.rays.size) :
-      L (q.fan.toricBoundary q.labels.size u) = p.fan.toricBoundary p.labels.size (rays u) := by
-    rw [q.toricBoundary_eq_boundary_add_exceptional, p.toricBoundary_eq_boundary_add_exceptional,
-      map_add, boundary, map_sum]
-    congr 1
-    apply Finset.sum_equiv labels
-    · intro i
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-      rw [support i, rays.injective.eq_iff]
-    · intro i _
-      exact exceptional i
-  let frame := Fan.FrameChange.ofWallCoefficients rays succ (fun u => by
-    have h := pairing (q.fan.toricBoundary q.labels.size u) (q.fan.toricBoundary q.labels.size u)
-    rw [toric, p.fan.toricBoundary_square, q.fan.toricBoundary_square] at h
-    exact neg_injective h)
-  have frame_rays : frame.rays = rays := Fan.FrameChange.ofWallCoefficients_rays _ _ _
-  refine ⟨frame, frame_rays, labels, fun i => ?_, fun u => ?_, ?_⟩
-  · rw [frame_rays]
-    exact support i
-  · rw [frame_rays]
-    exact boundary u
-  · rw [frame_rays]
-    apply (Pi.basisFun ℤ (q.fan.RemainingRay ⊕ Fin q.labels.size)).ext
-    intro i
-    rw [Pi.basisFun_apply, Fan.reindexCoordinates_single]
-    cases i with
-    | inl j =>
-      simp only [LinearEquiv.coe_coe, Fan.basisIndex_inl, Equiv.sumCongr_apply, Sum.map_inl]
-      rw [← q.fan.toricBoundary_remaining, ← p.fan.toricBoundary_eq_reduce]
-      exact toric j.val
-    | inr j =>
-      simp only [LinearEquiv.coe_coe, Fan.basisIndex_inr, Equiv.sumCongr_apply, Sum.map_inr,
-        Fan.reduce_exceptional_unit]
-      exact exceptional j
-
 /-- Recover the decorated frame directly from the synchronized arbitrary-rank plane state. -/
 def PlanePreparation.recoverFrame {input : StructuralInput} (s : PlanePreparation input)
     (marked : input.HasIdentityMarking)
     (one : planeDegree _ s.source (s.synchronized.goalClass marked s.target) = 1) :
-    TerminalFrame s.synchronized.source.action.val.target.shape s.synchronized.target.action.val.target.shape
+    DecoratedFrame s.synchronized.source.action.val.target.shape s.synchronized.target.action.val.target.shape
       (s.synchronized.pullback marked) s.synchronized.rayEquiv :=
   let w := s.synchronized
-  TerminalFrame.ofCenters s.source s.target (w.pullback marked) w.rayEquiv w.rayEquiv_succ
+  DecoratedFrame.ofCenters s.source s.target (w.pullback marked) w.rayEquiv w.rayEquiv_succ
     (w.pullback_pairing marked) (w.pullback_boundaryClass marked) (w.centerEquiv marked s.source s.target one)
 
 end ClusterFactorization.Descent
