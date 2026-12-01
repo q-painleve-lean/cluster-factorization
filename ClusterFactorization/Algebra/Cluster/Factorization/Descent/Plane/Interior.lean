@@ -9,8 +9,10 @@ module
 public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Mutation
 public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.PairedStar
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Proximity
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Shear
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Plane.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Mutation
+
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Subdivision
 
 /-! # Interior pivot from the plane base -/
 
@@ -317,15 +319,10 @@ theorem planeInteriorPivot_decreases {input : StructuralInput} (s : AlignedSynch
   let prepared := out.prepared
   let w := prepared.synchronized
   let H := w.goalClass marking prepared.targetPath
-  have square := planeLinePullback_square _ (w.pullback_pairing marking) prepared.targetPath
-  have preserved (family : ∀ r, planeFan.Coordinates r) :=
-    s.prepareRoot_pairing marking source target (planeOppositeEdge axis) family (fun r => planeClass r 1 (fun _ => 0))
+  have square := w.goalClass_square marking prepared.targetPath
   have decrease := out.pivot.degreeDecreases_of_basePairing source (s.goalClass marking target) H i
-    (prepared.labelIndex_val i) square (fun family => by
-      have pair := preserved family
-      dsimp only at pair
-      rw [← planePathClass_line_eq_pullback, ← planePathClass_line_eq_pullback] at pair
-      exact pair) large high
+    (prepared.labelIndex_val i) square
+    (s.prepareRoot_goalClass_pairing marking source target (planeOppositeEdge axis)) large high
   dsimp only
   rw [out.sectionCoeff_eq marking]
   exact decrease

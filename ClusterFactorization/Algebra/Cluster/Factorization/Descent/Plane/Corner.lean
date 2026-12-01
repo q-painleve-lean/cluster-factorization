@@ -35,7 +35,7 @@ def planeCornerPivot {input : StructuralInput} (sync : AlignedSynchronization in
   let x := sync.goalClass marking target
   let rebase := source.cornerFirst c ((isProperCenter_inl p source c).mp proper)
   have he := (Descent.planeCorner_ruledCoefficients p source x c rebase).2
-  have square := planeLinePullback_square _ (sync.pullback_pairing marking) target
+  have square := sync.goalClass_square marking target
   have hlt := planeCenterMultiplicity_lt_degree p source x (.inl c)
     (sync.goalClass_planeDegree_pos marking valid source target) square
   refine ⟨rebase, ?_⟩

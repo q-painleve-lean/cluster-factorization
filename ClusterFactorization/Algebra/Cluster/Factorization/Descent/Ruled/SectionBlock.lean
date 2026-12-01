@@ -222,15 +222,14 @@ theorem reduceToSquare_highFiberExitBound {k : ℕ} (s : RuledPreparation input 
     2 * (y.fiberCoeff - ∑ c ∈ high, centerMultiplicity p s.source H c) <
       (2 - (high.card : ℤ)) * y.sectionCoeff := by
   let w := s.synchronized
-  let pairing := w.pullback_pairing marked
   have degrees := (s.reduceToSquare marked valid).property
   dsimp only at ⊢
   rw [degrees.1, degrees.2]
   simp only [RuledPreparation.coefficients_def, RuledPreparation.positiveSectionMultiplicities_def]
   exact ruledHighCenters_exit_bound _ s.frame s.source (w.goalClass marked s.target)
     (w.centerMultiplicity_nonnegative marked valid s.target s.source) (w.goalClass_boundary_bounds marked s.target)
-    (w.goalClass_toric_nonneg marked valid s.target) (planeLinePullback_square _ pairing s.target)
-    (planeLinePullback_canonical _ pairing (w.pullback_canonical marked) s.target)
+    (w.goalClass_toric_nonneg marked valid s.target) (w.goalClass_square marked s.target)
+    (w.canonicalClass_pair_goalClass marked s.target)
     (fun u hu => by
       simpa only [RuledPreparation.coefficients_def] using
         (s.findHighCenterOnRay_none_iff marked valid u).mp (sections u hu)) hasHigh
@@ -387,6 +386,7 @@ private theorem prepareRoot_retains_center_on_otherFiber {s : Boundary.AlignedSy
     have eq := classes j y
     dsimp only at eq
     rw [← planePathClass_line_eq_pullback, ← planePathClass_line_eq_pullback] at eq
+    simp only [← planeLinePullback_def, ← Boundary.AlignedSynchronization.goalClass_def] at eq
     refine ⟨.inl j', (isProperCenter_inl out.source full j').mpr proper',
       (onBaseRay_inl out.source full (marking.rays u) j').mpr onRay, ?_⟩
     have old := centerMultiplicity_corner p source (s.goalClass marked target) j

@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Plane.Subdivision
 
 import Mathlib.Tactic.FinCases
 
@@ -16,20 +17,6 @@ import Mathlib.Tactic.FinCases
 public section
 
 namespace ClusterFactorization.Descent
-
-/-- The edge opposite a ray of the plane base. -/
-@[expose] def planeOppositeEdge (axis : Fin planeFan.rays.size) : Fin planeFan.rays.size :=
-  finRotate _ axis
-
-/-- The inserted ray on the opposite edge is the other ray on the mutation axis. -/
-theorem planeOppositeRay (axis : Fin planeFan.rays.size) :
-    let edge := planeOppositeEdge axis
-    let f := planeFan.starSubdivide edge
-    f.rays[planeFan.starSubdivideInserted edge] = -planeFan.rays[axis] := by
-  dsimp only
-  rw [Fan.starSubdivide_get_inserted]
-  change Fin 3 at axis
-  fin_cases axis <;> decide
 
 /-- A neighbor of the inserted negative section represents the fiber on the subdivided plane. -/
 theorem planeSubdivision_fiber_toric (axis : Fin planeFan.rays.size) (r : ℕ) :
@@ -42,6 +29,7 @@ theorem planeSubdivision_fiber_toric (axis : Fin planeFan.rays.size) (r : ℕ) :
   let j := planeFan.starSubdivideLift edge u
   have hu (i : Fin planeFan.rays.size) : (rayDet planeFan.rays[i] planeFan.rays[axis])⁺ =
       if i = u then 1 else 0 := by
+    simp only [u, edge, planeOppositeEdge_def]
     change Fin 3 at axis i
     fin_cases axis <;> fin_cases i <;> decide
   have hcoef (i : Fin f.rays.size) : (rayDet f.rays[i] planeFan.rays[axis])⁺ =
@@ -89,11 +77,7 @@ theorem planeOpposite_line (axis : Fin planeFan.rays.size) (r : ℕ) :
     let edge := planeOppositeEdge axis
     (planeFan.starSubdivide edge).toricBoundary r (planeFan.starSubdivideLift edge axis) =
       planeFan.starPullback edge r (planeClass r 1 (fun _ => 0)) := by
-  have h₁ : axis ≠ planeOppositeEdge axis := Ne.symm (planeFan.finRotate_ne_self axis)
-  have h₂ : axis ≠ finRotate _ (planeOppositeEdge axis) := by
-    change Fin 3 at axis
-    change axis ≠ finRotate 3 (finRotate 3 axis)
-    fin_cases axis <;> decide
+  obtain ⟨h₁, h₂⟩ := planeOppositeEdge_not_incident axis
   dsimp only
   rw [← plane_toricBoundary_eq_line r axis, Fan.starPullback_toricBoundary]
   simp only [h₁, h₂, ite_false, add_zero, zero_smul]

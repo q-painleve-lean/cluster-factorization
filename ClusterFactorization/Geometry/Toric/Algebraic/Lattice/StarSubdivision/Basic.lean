@@ -112,25 +112,6 @@ theorem starGeneratorEquiv_inserted (f : Fan) (j : Fin f.rays.size) (r : ℕ)
     f.starGeneratorEquiv j r x (.inr k) = x.1 (.inr k) := by
   rfl
 
-/-- A toric pullback adds one copy of the new class at each endpoint. -/
-@[expose] def starEndpointCoefficient (f : Fan) (j k : Fin f.rays.size) : ℤ :=
-  (if k = j then 1 else 0) + (if k = finRotate _ j then 1 else 0)
-
-/-- The two endpoints are exactly the rays incident to the star center. -/
-theorem starEndpointCoefficient_ne_zero_iff (f : Fan) (edge u : Fin f.rays.size) :
-    f.starEndpointCoefficient edge u ≠ 0 ↔ u = edge ∨ u = finRotate _ edge := by
-  unfold starEndpointCoefficient
-  split_ifs with h h' <;> simp only [*, ne_eq, Int.reduceAdd, Int.reduceEq, not_true_eq_false,
-    not_false_eq_true, true_or, or_true, or_false]
-
-/-- Subdividing a different edge preserves the incidence of every lifted ray. -/
-theorem starEndpointCoefficient_lift (f : Fan) (first edge u : Fin f.rays.size)
-    (distinct : edge ≠ first) :
-    (f.starSubdivide first).starEndpointCoefficient (f.starSubdivideLift first edge)
-      (f.starSubdivideLift first u) = f.starEndpointCoefficient edge u := by
-  simp only [starEndpointCoefficient, f.starSubdivide_succ_lift first edge distinct,
-    (f.starSubdivideLift_injective first).eq_iff]
-
 /-- A boundary generator lifts and adds the new class at the endpoints. -/
 theorem starGeneratorEquiv_single_ray (f : Fan) (j k : Fin f.rays.size) (r : ℕ) :
     f.starGeneratorEquiv j r (Pi.single (.inl k) 1, 0) =

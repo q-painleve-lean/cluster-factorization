@@ -252,10 +252,8 @@ def firstPlaneCenter {input : StructuralInput} (sync : AlignedSynchronization in
   let degree := planeDegree p source H
   let nonnegative := sync.centerMultiplicity_nonnegative marking valid target source
   let boundary := sync.goalClass_boundary_nonnegative marking target
-  let L := sync.pullback marking
-  let pairing := sync.pullback_pairing marking
   have high := Descent.exists_high_plane_center p source H nonnegative
-    (planeLinePullback_square L pairing target) (planeLinePullback_canonical L pairing (sync.pullback_canonical marking) target)
+    (sync.goalClass_square marking target) (sync.canonicalClass_pair_goalClass marking target)
     large
   have exists_proper : ∃ c, IsProperCenter p source c ∧ degree < 3 * centerMultiplicity p source H c := by
     obtain ⟨c, hc⟩ := high

@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Hirzebruch.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pairing
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
@@ -19,41 +19,6 @@ import Mathlib.Tactic.Ring
 public section
 
 namespace ClusterFactorization.Descent
-
-/-- The ordered rays of the Hirzebruch fan, starting at the negative section. -/
-@[expose] def hirzebruchFan (k : ℕ) : Fan :=
-  ⟨#[(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1)], by
-    constructor
-    · change 3 ≤ 4
-      decide
-    · intro i
-      change Fin 4 at i
-      fin_cases i
-      · change Int.gcd 1 0 = 1
-        decide
-      · change Int.gcd 0 1 = 1
-        decide
-      · change Int.gcd (-1) 0 = 1
-        decide
-      · change Int.gcd (k : ℤ) (-1) = 1
-        simp
-    · change List.Nodup ([(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1)] : List (ℤ × ℤ))
-      simp [List.nodup_cons, Prod.mk.injEq]
-    · intro i
-      change Fin 4 at i
-      fin_cases i
-      · change rayDet (1, 0) (0, 1) = 1
-        decide
-      · change rayDet (0, 1) (-1, 0) = 1
-        decide
-      · change rayDet (-1, 0) ((k : ℤ), -1) = 1
-        simp [rayDet, Matrix.det_fin_two_of]
-      · change rayDet ((k : ℤ), -1) (1, 0) = 1
-        simp [rayDet, Matrix.det_fin_two_of]
-    · let crossing (i : Fin 4) := (#[0, 1, 0, -1] : Array ℤ)[i.val] < 0 ∧
-          0 ≤ (#[0, 1, 0, -1] : Array ℤ)[(finRotate 4 i).val]
-      change (Finset.univ.filter crossing).card = 1
-      decide⟩
 
 /-- Represent (aF+bB) by the fourth ray for the fiber and the first for the negative section. -/
 def hirzebruchCoefficients (k : ℕ) (a b : ℤ) : Fin (hirzebruchFan k).rays.size → ℤ :=
@@ -124,32 +89,6 @@ theorem canonicalClass_hirzebruchPath (p : PresentationShape) (k : ℕ)
   rw [Fan.StarPath.toricCoefficients_canonical, ← p.canonicalClass_eq_reduce,
     ← frame.coordinates_reduce_const, hz] at hc
   simpa only [neg_neg] using hc
-
-/-- Shearing along the negative section raises the index in the same ordered frame. -/
-theorem hirzebruch_negative_shear (k : ℕ) :
-    (hirzebruchFan k).rays.map (shearRay (1, 0)) = (hirzebruchFan (k + 1)).rays := by
-  rw [← Array.toList_inj, Array.toList_map]
-  change [shearRay (1, 0) (1, 0), shearRay (1, 0) (0, 1), shearRay (1, 0) (-1, 0),
-      shearRay (1, 0) ((k : ℤ), -1)] = [(1, 0), (0, 1), (-1, 0), (↑(k + 1), -1)]
-  have hl : shearRay (1, 0) ((k : ℤ), -1) = ((k : ℤ) + 1, -1) := by
-    simp [shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
-  rw [hl, Nat.cast_add, Nat.cast_one]
-  simp [shearRay_def, rayDet, Matrix.det_fin_two_of]
-
-/-- Shearing along the positive section lowers a positive index. The change of
-frame `(x,y) ↦ (x+y,y)` puts the transformed fan back in the ordered reference frame. -/
-theorem hirzebruch_positive_shear (k : ℕ) :
-    (hirzebruchFan (k + 1)).rays.map (fun u =>
-      let v := shearRay (-1, 0) u
-      (v.1 + v.2, v.2)) = (hirzebruchFan k).rays := by
-  let g (u : ℤ × ℤ) := let v := shearRay (-1, 0) u; (v.1 + v.2, v.2)
-  rw [← Array.toList_inj, Array.toList_map]
-  change [g (1, 0), g (0, 1), g (-1, 0), g (↑(k + 1), -1)] =
-    [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1)]
-  have hl : g ((↑(k + 1) : ℤ), -1) = ((k : ℤ), -1) := by
-    simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
-  rw [hl]
-  simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
 
 /-- The retained ray index reading the section coefficient. -/
 def hirzebruchSectionIndex (k : ℕ) : (hirzebruchFan k).RemainingRay := ⟨(2 : Fin 4), by change 2 ≤ 2; exact le_rfl⟩
@@ -321,16 +260,6 @@ theorem hirzebruchPathCoefficients_identities (p : PresentationShape) (k : ℕ)
     simp only [hm, neg_one_mul, Finset.sum_neg_distrib] at hcanonical
     linarith
 
-abbrev hirzebruchFiberRay (k : ℕ) : Fin (hirzebruchFan k).rays.size :=
-  ⟨3, by change 3 < 4; decide⟩
-
-abbrev hirzebruchSectionRay (k : ℕ) : Fin (hirzebruchFan k).rays.size :=
-  ⟨0, by change 0 < 4; decide⟩
-
-/-- The section opposite the negative section in the reference ray order. -/
-abbrev hirzebruchPositiveSectionRay (k : ℕ) : Fin (hirzebruchFan k).rays.size :=
-  (2 : Fin 4)
-
 /-- The fiber of the section direction is represented by the fourth toric ray. -/
 theorem hirzebruchFiber_eq_toric (k r : ℕ) :
     (hirzebruchFan k).fiber r (hirzebruchFan k).rays[hirzebruchSectionRay k] =
@@ -440,23 +369,6 @@ theorem hirzebruchFiber_eq_next (k r : ℕ) :
         decide
     | inr j => simp [Fan.characterRelations]
   rw [h, f.reduce_character]
-
-/-- The Hirzebruch fan of index zero has opposite rays at distance two. -/
-theorem hirzebruchFan_zero_opposite (i : Fin (hirzebruchFan 0).rays.size) :
-    (hirzebruchFan 0).rays[finRotate _ (finRotate _ i)] = -(hirzebruchFan 0).rays[i] := by
-  change Fin 4 at i
-  fin_cases i <;> decide
-
-/-- On the square fan, rotating the ruled index exchanges the two rulings. -/
-def hirzebruchRulingSwap : Fan.FrameChange (hirzebruchFan 0) (hirzebruchFan 0) where
-  rays := finRotate _
-  succ_eq _ := rfl
-  det_eq := Fan.rayDet_eq_of_four_opposite_rays rfl _ (fun _ => rfl)
-    hirzebruchFan_zero_opposite hirzebruchFan_zero_opposite
-
-@[simp] theorem hirzebruchRulingSwap_rays (i : Fin (hirzebruchFan 0).rays.size) :
-    hirzebruchRulingSwap.rays i = finRotate _ i := by
-  rfl
 
 private theorem hirzebruchClass_fiber (k r : ℕ) :
     hirzebruchClass k r 1 0 (fun _ => 0) = (hirzebruchFan k).toricBoundary r (hirzebruchFiberRay k) := by

@@ -52,6 +52,8 @@ theorem prepareRoot_zero_corner {input : StructuralInput} (s : AlignedSynchroniz
   rw [centerMultiplicity_corner]
   change (out.source.fan.gram out.source.labels.size).toBilin' H _ = 0
   rw [ite_eq_left inserted, line, corner, map_zero, LinearMap.map_zero] at h
+  dsimp only [H]
+  rw [goalClass_def, planeLinePullback_def]
   exact h
 
 /-- On a previously empty section, preparation adds exactly one incident center. -/
@@ -117,7 +119,6 @@ theorem ruledZeroCorner_degrees {input : StructuralInput} (s : AlignedSynchroniz
   let out := s.prepareRoot source target root
   let full := Fan.StarPath.cons root out.sourcePath
   let first := Fan.StarPath.CornerFirst.head root out.sourcePath
-  let L (r : ℕ) := planeClass r 1 (fun _ => 0)
   let old := hirzebruchPathCoefficients s.source.action.val.target.shape k marking source (s.goalClass marked target)
   let mid := hirzebruchPathCoefficients out.source k marking full (out.synchronized.goalClass marked out.targetPath)
   have zero := s.prepareRoot_zero_corner marked source target root
@@ -135,11 +136,9 @@ theorem ruledZeroCorner_degrees {input : StructuralInput} (s : AlignedSynchroniz
       (p.fan.gram p.labels.size).toBilin' (s.goalClass marked target)
         (source.pullback p.labels.size (x _)) := by
     let x (r : ℕ) := base.toricBoundary r (marking.rays u)
-    have h := s.prepareRoot_pairing marked source target root x L
-    dsimp only at h ⊢
-    rw [Fan.StarPath.pullback_cons, goalClass, goalClass, planeLinePullback, planeLinePullback,
-      planePathClass_line_eq_pullback, planePathClass_line_eq_pullback]
-    exact h
+    dsimp only
+    rw [Fan.StarPath.pullback_cons]
+    exact s.prepareRoot_goalClass_pairing marked source target root x
   have b_eq : mid.sectionCoeff = old.sectionCoeff :=
     (hirzebruchPathCoefficients_pairings out.source k marking full (out.synchronized.goalClass marked out.targetPath)).1.symm.trans
       ((samePair _).trans (hirzebruchPathCoefficients_pairings s.source.action.val.target.shape k marking source (s.goalClass marked target)).1)
@@ -169,7 +168,6 @@ theorem prepareRoot_labelMultiplicity {input : StructuralInput} (s : AlignedSync
   let out := s.prepareRoot source target root
   let x (r : ℕ) : base.Coordinates r :=
     if h : j.val < r then Pi.single (.inr ⟨j.val, h⟩) 1 else 0
-  let y (r : ℕ) := planeClass r 1 (fun _ => 0)
   have hx : x p.labels.size = Pi.single (.inr j) 1 := by
     have hj : j.val < p.labels.size := j.isLt
     simp only [x, dite_eq_left hj, Fin.eta]
@@ -187,9 +185,9 @@ theorem prepareRoot_labelMultiplicity {input : StructuralInput} (s : AlignedSync
     rw [hx', ← base.reduce_exceptional_unit out.source.labels.size (out.labelIndex j),
       base.starPullback_label, (base.starSubdivide root).reduce_exceptional_unit, out.sourcePath.pullback_label]
     rfl
-  have pair := s.prepareRoot_pairing marked source target root x y
+  have pair := s.prepareRoot_goalClass_pairing marked source target root x
   dsimp only at pair
-  rw [new, old, ← planePathClass_line_eq_pullback, ← planePathClass_line_eq_pullback] at pair
+  rw [new, old] at pair
   have a := centerMultiplicity_label out.source (Fan.StarPath.cons root out.sourcePath)
     (out.synchronized.goalClass marked out.targetPath) (out.labelIndex j)
   have b := centerMultiplicity_label p source (s.goalClass marked target) j

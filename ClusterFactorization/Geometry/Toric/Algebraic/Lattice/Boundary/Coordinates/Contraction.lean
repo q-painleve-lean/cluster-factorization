@@ -392,7 +392,7 @@ private theorem Coordinates.boundaryClasses_find {p : PresentationShape} {d : �
     (s : Coordinates p d) (ins : Insertion) :
     s.boundaryClasses.find? (fun v => v.1 == ins.insertedId) =
       (s.node ins).map (Prod.map id s.embedding) := by
-  rw [Coordinates.boundaryClasses, List.find?_map]
+  rw [Coordinates.boundaryClasses_def, List.find?_map]
   rfl
 
 private theorem Coordinates.Corresponds.center {p q : PresentationShape} {d : ℕ}
@@ -409,10 +409,12 @@ private theorem Coordinates.Corresponds.center {p q : PresentationShape} {d : �
   have sourceFound : s.boundary.find? (fun v => v.1 == ins.insertedId) = some c.node := c.found
   have sourceId : c.node.1 = ins.insertedId := beq_iff_eq.mp
     (List.find?_some (p := fun v : ℕ × (Fin d → ℤ) => v.1 == ins.insertedId) (a := c.node) sourceFound)
+  have sourceClass : (c.node.1, s.embedding c.node.2) ∈ s.boundaryClasses :=
+    s.mem_boundaryClasses_iff.mpr ⟨c.node, sourceMem, rfl⟩
   have image : (next.insertedId, L (s.embedding c.node.2)) ∈ t.boundaryClasses :=
-    rel.boundary.subset (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨c.node, sourceMem, rfl⟩,
+    rel.boundary.subset (List.mem_map.mpr ⟨_, sourceClass,
       Prod.ext (show rename c.node.1 = next.insertedId by rw [sourceId, hid]) rfl⟩)
-  obtain ⟨entry, entryMem, entryEq⟩ := List.mem_map.mp image
+  obtain ⟨entry, entryMem, entryEq⟩ := t.mem_boundaryClasses_iff.mp image
   have entryId : entry.1 = next.insertedId := congrArg Prod.fst entryEq
   have existsNode : (t.node next).isSome :=
     List.find?_isSome.mpr ⟨entry, entryMem, by simp [entryId]⟩
@@ -428,9 +430,9 @@ private theorem Coordinates.Corresponds.center {p q : PresentationShape} {d : �
   refine ⟨⟨b, hnode, hbSquare, ?_⟩, he⟩
   intro v hv
   have hv' : (v.1, t.embedding v.2) ∈ s.boundaryClasses.map (Prod.map rename L) :=
-    rel.boundary.symm.subset (List.mem_map.mpr ⟨v, (List.mem_filter.mp hv).1, rfl⟩)
+    rel.boundary.symm.subset (t.mem_boundaryClasses_iff.mpr ⟨v, (List.mem_filter.mp hv).1, rfl⟩)
   obtain ⟨entry, hentry, heq⟩ := List.mem_map.mp hv'
-  obtain ⟨w, hw, hwe⟩ := List.mem_map.mp hentry
+  obtain ⟨w, hw, hwe⟩ := s.mem_boundaryClasses_iff.mp hentry
   have hwv : (rename w.1, L (s.embedding w.2)) = (v.1, t.embedding v.2) :=
     (congrArg (Prod.map rename L) hwe).trans heq
   have wid : rename w.1 = v.1 := congrArg Prod.fst hwv
@@ -465,7 +467,7 @@ private theorem Coordinates.survivors_boundaryClasses {p : PresentationShape} {d
     (s : Coordinates p d) (ins : Insertion) :
     (s.survivors ins).map (Prod.map id s.embedding) =
       s.boundaryClasses.filter (fun v => v.1 != ins.insertedId) := by
-  rw [Coordinates.boundaryClasses, List.filter_map]
+  rw [Coordinates.boundaryClasses_def, List.filter_map]
   rfl
 
 private theorem Coordinates.contractAt_boundaryClasses {p : PresentationShape} {d : ℕ}
@@ -473,7 +475,7 @@ private theorem Coordinates.contractAt_boundaryClasses {p : PresentationShape} {
     (Coordinates.contractAt c).boundaryClasses =
       (s.boundaryClasses.filter (fun v => v.1 != ins.insertedId)).map
         (projectBoundaryEntry p (s.embedding c.node.2)) := by
-  rw [Coordinates.boundaryClasses, Coordinates.contractAt_boundary, ← s.survivors_boundaryClasses ins]
+  rw [Coordinates.boundaryClasses_def, Coordinates.contractAt_boundary, ← s.survivors_boundaryClasses ins]
   simp only [List.map_map]
   apply List.map_congr_left
   intro v _
@@ -499,7 +501,8 @@ private theorem Coordinates.contractAt_insertedSpan {p : PresentationShape} {d :
   have oldQ : Q ∈ s.insertedSpan := by
     apply Coordinates.mem_insertedSpan (v := (c.node.1, Q))
     apply List.mem_append_left
-    exact List.mem_filter.mpr ⟨List.mem_map.mpr ⟨c.node, chosen, rfl⟩, by simpa only [id, decide_eq_true_eq] using inserted⟩
+    exact List.mem_filter.mpr ⟨s.mem_boundaryClasses_iff.mpr ⟨c.node, chosen, rfl⟩,
+      by simpa only [id, decide_eq_true_eq] using inserted⟩
   have newQ : Q ∈ t.insertedSpan :=
     Coordinates.mem_insertedSpan (v := (ins.insertedId, Q)) (List.mem_append_right _ (List.mem_cons_self ..))
   apply le_antisymm
@@ -525,7 +528,7 @@ private theorem Coordinates.contractAt_insertedSpan {p : PresentationShape} {d :
     rcases List.mem_append.mp hv with live | exceptional
     · obtain ⟨hold, hnew⟩ := List.mem_filter.mp live
       by_cases removed : v.1 = ins.insertedId
-      · obtain ⟨w, hw, eq⟩ := List.mem_map.mp hold
+      · obtain ⟨w, hw, eq⟩ := s.mem_boundaryClasses_iff.mp hold
         have sameId : w.1 = c.node.1 := (congrArg Prod.fst eq).trans (removed.trans id.symm)
         have same := List.inj_on_of_nodup_map s.distinct_boundary_ids hw chosen sameId
         rw [← eq, same]
@@ -763,7 +766,7 @@ private theorem Coordinates.tabulateMaps_embedding {p : PresentationShape} {d : 
 
 private theorem Coordinates.tabulateMaps_boundaryClasses {p : PresentationShape} {d : ℕ} (s : Coordinates p d) :
     s.tabulateMaps.boundaryClasses = s.boundaryClasses := by
-  simp only [Coordinates.boundaryClasses, s.tabulateMaps_boundary, s.tabulateMaps_embedding]
+  simp only [Coordinates.boundaryClasses_def, s.tabulateMaps_boundary, s.tabulateMaps_embedding]
 
 private theorem contractHistory_insertedSpan {p : PresentationShape} (records : List Insertion)
     (inserted : ∀ r ∈ records, p.n ≤ r.insertedId) {d e : ℕ} {s : Coordinates p d} {t : Coordinates p e}
@@ -856,6 +859,7 @@ private theorem contractHistory_transport {p q : PresentationShape}
 private theorem initialCoordinates_boundaryClasses (p : PresentationShape) :
     (initialCoordinates p).boundaryClasses = p.markedBoundaryClasses := by
   let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (p.fan.coordinateIndex p.labels.size)
+  rw [Coordinates.boundaryClasses_def]
   -- Evaluate the initial boundary field to cancel its tabulation and coordinate reindexing.
   change ((List.finRange p.cycle.vertices.length).map (fun i =>
     (p.cycle.vertices[i].id, (Vector.ofFn (e (p.boundaryClass (p.rayOfVertex i)))).get))).map
@@ -907,7 +911,7 @@ private theorem Coordinates.center_of_auxiliary {p : PresentationShape} {d : ℕ
     (incidence : ∀ v ∈ s.boundaryClasses, v.1 ≠ ins.insertedId →
       (p.fan.gram p.labels.size).toBilin' v.2 q = ins.expectedIntersection v.1) :
     ∃ c : ContractionCenter s ins, s.embedding c.node.2 = q := by
-  obtain ⟨v, hv, hclass⟩ := List.mem_map.mp mem
+  obtain ⟨v, hv, hclass⟩ := s.mem_boundaryClasses_iff.mp mem
   have hid : v.1 = ins.insertedId := congrArg Prod.fst hclass
   have hq : s.embedding v.2 = q := congrArg Prod.snd hclass
   have found : s.node ins = some v := by
@@ -926,7 +930,7 @@ private theorem Coordinates.center_of_auxiliary {p : PresentationShape} {d : ℕ
   · intro w hw
     rw [← s.pairing, hq]
     exact incidence (w.1, s.embedding w.2)
-      (List.mem_map.mpr ⟨w, (List.mem_filter.mp hw).1, rfl⟩)
+      (s.mem_boundaryClasses_iff.mpr ⟨w, (List.mem_filter.mp hw).1, rfl⟩)
       (bne_iff_ne.mp (List.mem_filter.mp hw).2)
 
 private theorem ContractionTrace.run {p : PresentationShape} {records live final contracted}
@@ -997,12 +1001,12 @@ private theorem contractHistory_trace {p : PresentationShape} (records : List In
           List.find?_some (p := fun v : ℕ × (Fin (d + 1) → ℤ) => v.1 == first.insertedId) center.found
         have id : center.node.1 = first.insertedId := beq_iff_eq.mp test
         have mem : (first.insertedId, q) ∈ s.boundaryClasses :=
-          List.mem_map.mpr ⟨center.node, vertex, Prod.ext id rfl⟩
+          s.mem_boundaryClasses_iff.mpr ⟨center.node, vertex, Prod.ext id rfl⟩
         have square : (p.fan.gram p.labels.size).toBilin' q q = -1 :=
           (s.pairing _ _).trans center.square
         have incidence (v) (mem : v ∈ s.boundaryClasses) (different : v.1 ≠ first.insertedId) :
             (p.fan.gram p.labels.size).toBilin' v.2 q = first.expectedIntersection v.1 := by
-          obtain ⟨w, hw, rfl⟩ := List.mem_map.mp mem
+          obtain ⟨w, hw, rfl⟩ := s.mem_boundaryClasses_iff.mp mem
           exact (s.pairing _ _).trans (center.incidence w (List.mem_filter.mpr ⟨hw, bne_iff_ne.mpr different⟩))
         have nextBoundary :
             next.boundaryClasses = (s.boundaryClasses.filter (fun v => v.1 != first.insertedId)).map
@@ -1087,7 +1091,7 @@ theorem coordinates_exceptionalSpan {p : PresentationShape} {d : ℕ} {s : Coord
   have empty : s.boundaryClasses.filter (fun v => p.n ≤ v.1) = [] := by
     apply List.filter_eq_nil_iff.mpr
     intro v hv
-    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+    obtain ⟨w, hw, rfl⟩ := s.mem_boundaryClasses_iff.mp hv
     simpa only [decide_eq_true_eq, Prod.map_fst, id_eq, not_le] using minimal w hw
   unfold Coordinates.insertedSpan at spanEq
   rw [empty, List.nil_append, initialCoordinates_boundaryClasses,
@@ -1230,7 +1234,7 @@ theorem coordinates_insert {p q : PresentationShape}
   have incidence (v : ℕ × (Fin (n + 1) → ℤ)) (hv : v ∈ start.survivors ins) :
       start.gram.toBilin' v.2 b.2 = ins.expectedIntersection v.1 := by
     have hm : (v.1, start.embedding v.2) ∈ p.markedBoundaryClasses.map transformed := by
-      rw [← surviving, ← hstart, Coordinates.boundaryClasses, List.filter_map]
+      rw [← surviving, ← hstart, Coordinates.boundaryClasses_def, List.filter_map]
       exact List.mem_map.mpr ⟨v, hv, rfl⟩
     obtain ⟨w, _, hw⟩ := List.mem_map.mp hm
     have hid : w.1 = v.1 := congrArg Prod.fst hw

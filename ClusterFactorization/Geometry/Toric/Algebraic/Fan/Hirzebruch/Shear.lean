@@ -6,10 +6,11 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Frame
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Hirzebruch.Frame
 
-import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Winding
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Shear
 import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Ring
 
 /-! # Shears of a marked Hirzebruch fan along a section -/
 
@@ -98,5 +99,31 @@ theorem Sheared.oppositeRay_eq {side : HirzebruchSection k} {frame : FrameChange
   exact (congrArg (fun i : Fin moved.fan.rays.size => moved.fan.rays[i]) he).trans h
 
 end HirzebruchSection
+
+/-- Shearing along the negative section raises the index in the same ordered frame. -/
+theorem hirzebruch_negative_shear (k : ℕ) :
+    (hirzebruchFan k).rays.map (shearRay (1, 0)) = (hirzebruchFan (k + 1)).rays := by
+  rw [← Array.toList_inj, Array.toList_map]
+  change [shearRay (1, 0) (1, 0), shearRay (1, 0) (0, 1), shearRay (1, 0) (-1, 0),
+      shearRay (1, 0) ((k : ℤ), -1)] = [(1, 0), (0, 1), (-1, 0), (↑(k + 1), -1)]
+  have hl : shearRay (1, 0) ((k : ℤ), -1) = ((k : ℤ) + 1, -1) := by
+    simp [shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
+  rw [hl, Nat.cast_add, Nat.cast_one]
+  simp [shearRay_def, rayDet, Matrix.det_fin_two_of]
+
+/-- Shearing along the positive section lowers a positive index. The change of
+frame `(x,y) ↦ (x+y,y)` puts the transformed fan back in the ordered reference frame. -/
+theorem hirzebruch_positive_shear (k : ℕ) :
+    (hirzebruchFan (k + 1)).rays.map (fun u =>
+      let v := shearRay (-1, 0) u
+      (v.1 + v.2, v.2)) = (hirzebruchFan k).rays := by
+  let g (u : ℤ × ℤ) := let v := shearRay (-1, 0) u; (v.1 + v.2, v.2)
+  rw [← Array.toList_inj, Array.toList_map]
+  change [g (1, 0), g (0, 1), g (-1, 0), g (↑(k + 1), -1)] =
+    [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1)]
+  have hl : g ((↑(k + 1) : ℤ), -1) = ((k : ℤ), -1) := by
+    simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
+  rw [hl]
+  simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
 
 end ClusterFactorization.Descent

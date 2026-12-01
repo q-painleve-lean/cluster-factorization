@@ -49,7 +49,7 @@ theorem Boundary.ValidatedPresentation.auxiliary_exceptional_sign (p : Validated
     (s.projection_pairing A y) ▸ nonnegative_A (s.embedding y) ((s.mem_numericalMonoid_iff_embedding y).mp mem)
   have negative : B h (-p.boundarySum) < 0 := by
     have positive : 0 < B h p.boundarySum :=
-      (s.projection_pairing A p.boundarySum) ▸ ((coordinates_identities p.contraction_eq).embedding_delta.symm ▸ positive_boundary)
+      (s.projection_pairing A p.boundarySum) ▸ (p.embedding_boundarySum.symm ▸ positive_boundary)
     exact (map_neg (B h) p.boundarySum).symm ▸ neg_lt_zero.mpr positive
   have decomposition : s.orthogonalCoordinates z = (x, a) :=
     Prod.ext (s.orthogonalCoordinates_fst z) rfl

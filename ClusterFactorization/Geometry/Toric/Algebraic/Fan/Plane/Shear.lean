@@ -7,8 +7,8 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Basic
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Subdivision
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Hirzebruch.Frame
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Plane.Subdivision
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Order
 import Mathlib.Tactic.FinCases
@@ -38,7 +38,7 @@ theorem planePivotBase_rays (axis : Fin planeFan.rays.size) :
       (planeFan.starSubdivide (planeOppositeEdge axis)).rays.map (shearRay planeFan.rays[axis]) := by
   change planePivotRays axis = _
   apply Array.toList_inj.mp
-  rw [Array.toList_map, Fan.starSubdivide_toList]
+  rw [Array.toList_map, Fan.starSubdivide_toList, planeOppositeEdge_def]
   rw [funext (shearRay_def (planeFan.rays[axis]))]
   change Fin 3 at axis
   fin_cases axis <;> decide

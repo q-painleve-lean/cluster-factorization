@@ -26,19 +26,30 @@ structure ValidatedPresentation where
   chargesRankTwo : shape.HasRankTwoCharges
 
 /-- The boundary class is the sum of the ordered retained components. -/
-@[expose] def ValidatedPresentation.boundarySum (p : ValidatedPresentation) : Fin p.rank → ℤ :=
+def ValidatedPresentation.boundarySum (p : ValidatedPresentation) : Fin p.rank → ℤ :=
   ∑ j, p.contracted.boundaryAt j
+
+theorem ValidatedPresentation.boundarySum_def (p : ValidatedPresentation) :
+    p.boundarySum = ∑ j, p.contracted.boundaryAt j := by
+  unfold ValidatedPresentation.boundarySum
+  rfl
+
+theorem ValidatedPresentation.embedding_boundarySum (p : ValidatedPresentation) :
+    p.contracted.embedding p.boundarySum = p.shape.weightedBoundary := by
+  rw [p.boundarySum_def]
+  exact (coordinates_identities p.contraction_eq).embedding_delta
 
 theorem ValidatedPresentation.boundarySum_ne_zero (p : ValidatedPresentation) : p.boundarySum ≠ 0 := by
   intro zero
   have relation := Fintype.linearIndependent_iff.mp
     (Coordinates.boundaryAt_linearIndependent p.contraction_eq p.chargesRankTwo) (fun _ => 1)
-    (by simpa only [one_smul, ValidatedPresentation.boundarySum] using zero)
+    (by simpa only [one_smul, p.boundarySum_def] using zero)
   exact one_ne_zero (relation ⟨0, p.shape.history.base_pos⟩)
 
 theorem ValidatedPresentation.projection_canonicalClass (p : ValidatedPresentation) :
-    p.contracted.projection p.shape.canonicalClass = -p.boundarySum :=
-  coordinates_projection_canonical p.contraction_eq
+    p.contracted.projection p.shape.canonicalClass = -p.boundarySum := by
+  rw [p.boundarySum_def]
+  exact coordinates_projection_canonical p.contraction_eq
 
 /-- The canonical class decomposes into the negative boundary sum and the contracted classes. -/
 theorem ValidatedPresentation.orthogonalCoordinates_canonicalClass (p : ValidatedPresentation) :

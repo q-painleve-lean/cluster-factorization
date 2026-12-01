@@ -129,7 +129,7 @@ theorem StructuralInput.pullbackEquiv_boundary (input : StructuralInput) (j : Fi
 
 theorem StructuralInput.preserves_boundarySum (input : StructuralInput) :
     input.pullbackEquiv input.target.boundarySum = input.source.boundarySum := by
-  simp only [Boundary.ValidatedPresentation.boundarySum, map_sum, input.pullbackEquiv_boundary]
+  simp only [Boundary.ValidatedPresentation.boundarySum_def, map_sum, input.pullbackEquiv_boundary]
   exact Equiv.sum_comp ((finCongr input.sameBoundarySize).trans input.marking.vertices) _
 
 /-- Construct the structural certificate of an exact signed boundary isometry

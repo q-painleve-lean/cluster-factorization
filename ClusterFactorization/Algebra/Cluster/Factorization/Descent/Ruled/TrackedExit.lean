@@ -44,12 +44,11 @@ private theorem fiberToSection_coefficients (p : PresentationShape) {base : Fan}
       apply Fan.FrameChange.ext_rays
       ext j
       simp only [marking, Fan.FrameChange.trans_rays, Fan.FrameChange.symm_rays, Equiv.symm_apply_apply]
-    have swap := hirzebruchPathCoefficients_swap p marking source H
-    change _ = _ ∧ _ = _ at swap
     have forward : (hirzebruchPathCoefficients p 0 (e.trans marking) source H).sectionCoeff =
         (hirzebruchPathCoefficients p 0 marking source H).fiberCoeff ∧
         (hirzebruchPathCoefficients p 0 (e.trans marking) source H).fiberCoeff =
-        (hirzebruchPathCoefficients p 0 marking source H).sectionCoeff := swap
+        (hirzebruchPathCoefficients p 0 marking source H).sectionCoeff :=
+      hirzebruchPathCoefficients_swap p marking source H
     rw [eq] at forward
     simpa only [fiberToSection, ite_eq_right first] using And.intro forward.2.symm forward.1.symm
 

@@ -7,7 +7,7 @@ Authors: The ClusterFactorization contributors
 module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Ruled.State
-public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Shear
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Hirzebruch.Shear
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Mutation
 
 import Mathlib.Data.Multiset.MapFold
@@ -143,20 +143,31 @@ theorem section_eq :
 variable (H : p.LatticeCoordinates)
 
 /-- Pull the target line to the actual mutated presentation. -/
-@[expose] def goalClass : pivot.mutation.shape.LatticeCoordinates :=
+def goalClass : pivot.mutation.shape.LatticeCoordinates :=
   pivot.mutation.auxiliaryPullback.equivalence.symm (H)
 
+theorem goalClass_def : pivot.goalClass H = pivot.mutation.auxiliaryPullback.equivalence.symm H := by
+  unfold goalClass
+  rfl
+
 /-- The computed degrees and multiplicities in the new marked ruled basis. -/
-@[expose] def coefficients : HirzebruchCoordinates (pivot.sourcePath source).val.edges.length pivot.mutation.shape.labels.size :=
+def coefficients : HirzebruchCoordinates (pivot.sourcePath source).val.edges.length pivot.mutation.shape.labels.size :=
   hirzebruchPathCoefficients pivot.mutation.shape side.nextIndex pivot.sheared.marking
     (pivot.sourcePath source).val (pivot.goalClass H)
 
-private theorem goalPairing (x : pivot.mutation.shape.LatticeCoordinates) :
+theorem coefficients_def : pivot.coefficients source H =
+    hirzebruchPathCoefficients pivot.mutation.shape side.nextIndex pivot.sheared.marking
+      (pivot.sourcePath source).val (pivot.goalClass H) := by
+  unfold coefficients
+  rfl
+
+/-- Pairing with the new goal class agrees with pairing against the pullback in the old lattice. -/
+theorem goalClass_pairing (x : pivot.mutation.shape.LatticeCoordinates) :
     let old := p
     let new := pivot.mutation.shape
     (new.fan.gram new.labels.size).toBilin' (pivot.goalClass H) x =
       (old.fan.gram old.labels.size).toBilin' (H) (pivot.mutation.auxiliaryPullback.equivalence x) := by
-  simpa only [goalClass, LinearEquiv.apply_symm_apply] using
+  simpa only [goalClass_def, LinearEquiv.apply_symm_apply] using
     (pivot.mutation.auxiliaryPullback.pairing (pivot.mutation.auxiliaryPullback.equivalence.symm (H)) x).symm
 
 private theorem sourcePath_rayData (j : Fin 4) :
@@ -229,7 +240,7 @@ theorem retainedCorner_multiplicity (j : Fin source.edges.length) :
   let q := pivot.mutation.shape
   let path := (pivot.sourcePath source).val
   let k' := finCongr (congrArg List.length (pivot.sourcePath source).property.symm) j
-  have h := pivot.goalPairing H (path.cornerExceptional q.labels.size k')
+  have h := pivot.goalClass_pairing H (path.cornerExceptional q.labels.size k')
   have hcorner := pivot.mutation.auxiliaryPullback.cornerExceptional_eq source pivot.sheared.fan pivot.rays_eq j
   change pivot.mutation.auxiliaryPullback.equivalence (path.cornerExceptional q.labels.size k') =
     source.cornerExceptional p.labels.size j at hcorner
@@ -245,7 +256,7 @@ theorem retainedLabel_multiplicity (j : Fin p.labels.size) (other : j ≠ i) :
       (hirzebruchPathCoefficients p k frame source H).labelMultiplicity j := by
   let q := pivot.mutation.shape
   let j' := finCongr pivot.mutation.labels_size.symm j
-  have h := pivot.goalPairing H (q.exceptional j')
+  have h := pivot.goalClass_pairing H (q.exceptional j')
   have he := pivot.mutation.auxiliaryPullback.otherExceptional_eq j other
   dsimp only at h
   rw [he] at h
@@ -260,9 +271,9 @@ theorem fiberDegree_eq :
   let q := pivot.mutation.shape
   let F := (pivot.sourcePath source).val.pullback q.labels.size
     (pivot.sheared.fan.toricBoundary q.labels.size (pivot.sheared.marking.rays (hirzebruchFiberRay side.nextIndex)))
-  have h := pivot.goalPairing H F
-  change _ = _ at h
-  rw [show F = _ from rfl, pivot.fiber_eq source, (hirzebruchPathCoefficients_pairings p k frame source H).1] at h
+  have h := pivot.goalClass_pairing H F
+  dsimp only [F] at h
+  rw [pivot.fiber_eq source, (hirzebruchPathCoefficients_pairings p k frame source H).1] at h
   exact (hirzebruchPathCoefficients_pairings q side.nextIndex pivot.sheared.marking
     (pivot.sourcePath source).val (pivot.goalClass H)).1.symm.trans h
 
@@ -272,7 +283,7 @@ theorem inverseMultiplicity_eq :
       (hirzebruchPathCoefficients p k frame source H).sectionCoeff -
         (hirzebruchPathCoefficients p k frame source H).labelMultiplicity i := by
   let q := pivot.mutation.shape
-  have h := pivot.goalPairing H (q.exceptional pivot.inverseCenter)
+  have h := pivot.goalClass_pairing H (q.exceptional pivot.inverseCenter)
   dsimp only at h
   rw [pivot.inverseExceptional_eq source, map_sub, (hirzebruchPathCoefficients_pairings p k frame source H).1] at h
   have m := congrFun (hirzebruchPathCoefficients_centers p frame source H) (.inr i)
@@ -309,9 +320,9 @@ theorem fiberCoefficient_eq :
   let a : Fin 4 := side.ray
   let Q := (pivot.sourcePath source).val.pullback new.labels.size
     (pivot.sheared.fan.toricBoundary new.labels.size (pivot.sheared.marking.rays a))
-  have hh := pivot.goalPairing H Q
-  dsimp only at hh
-  rw [show Q = _ from rfl, pivot.section_eq source, map_sub] at hh
+  have hh := pivot.goalClass_pairing H Q
+  dsimp only [Q] at hh
+  rw [pivot.section_eq source, map_sub] at hh
   have oldSection := section_pairing old k frame source (H) a side.ray_isSection
   have newSection := section_pairing new side.nextIndex pivot.sheared.marking (pivot.sourcePath source).val
     (pivot.goalClass H) a side.ray_isSection
@@ -350,17 +361,11 @@ theorem totalMultiplicity_eq
   let y := hirzebruchPathCoefficients p k frame source H
   let z := pivot.coefficients source H
   have square : (new.fan.gram new.labels.size).toBilin' (pivot.goalClass H) (pivot.goalClass H) = 1 := by
-    rw [pivot.goalPairing H]
-    change (old.fan.gram old.labels.size).toBilin' x
-      (pivot.mutation.auxiliaryPullback.equivalence (pivot.mutation.auxiliaryPullback.equivalence.symm x)) = 1
-    rw [LinearEquiv.apply_symm_apply]
+    rw [pivot.goalClass_pairing H, pivot.goalClass_def, LinearEquiv.apply_symm_apply]
     exact squareOld
   have canonical : (new.fan.gram new.labels.size).toBilin' new.canonicalClass (pivot.goalClass H) = -3 := by
     have h := pivot.mutation.auxiliaryPullback.pairing new.canonicalClass (pivot.goalClass H)
-    rw [pivot.mutation.auxiliaryPullback.canonicalClass_eq] at h
-    change (old.fan.gram old.labels.size).toBilin' old.canonicalClass
-      (pivot.mutation.auxiliaryPullback.equivalence (pivot.mutation.auxiliaryPullback.equivalence.symm x)) = _ at h
-    rw [LinearEquiv.apply_symm_apply] at h
+    rw [pivot.mutation.auxiliaryPullback.canonicalClass_eq, pivot.goalClass_def, LinearEquiv.apply_symm_apply] at h
     exact h.symm.trans (canonicalOld)
   have oldId := (hirzebruchPathCoefficients_identities old k frame source x
     (squareOld) (canonicalOld)).2
@@ -604,8 +609,8 @@ end RuledInteriorMutation
   have same := pivot.replay_coefficients s marking
   have degree : z.sectionCoeff = y.sectionCoeff := by
     simpa only [y, RuledPreparation.coefficients_def] using pivot.fiberDegree_eq s.source H
-  have square := planeLinePullback_square _ (w.pullback_pairing marking) s.target
-  have canonical := planeLinePullback_canonical _ (w.pullback_pairing marking) (w.pullback_canonical marking) s.target
+  have square := w.goalClass_square marking s.target
+  have canonical := w.canonicalClass_pair_goalClass marking s.target
   have total : z.totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * y.labelMultiplicity i := by
     simpa only [y, RuledPreparation.coefficients_def] using pivot.totalMultiplicity_eq s.source H square canonical
   have selected : y.labelMultiplicity i = centerMultiplicity p s.source H (.inr i) := by

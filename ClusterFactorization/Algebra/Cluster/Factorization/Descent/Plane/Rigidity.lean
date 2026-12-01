@@ -26,11 +26,12 @@ def _root_.ClusterFactorization.Boundary.AlignedSynchronization.centerEquiv {inp
     (one : planeDegree _ source (sync.goalClass marked target) = 1) :
     { e : (Fin target.edges.length ⊕ Fin sync.target.action.val.target.shape.labels.size) ≃
         (Fin source.edges.length ⊕ Fin sync.source.action.val.target.shape.labels.size) //
-      ∀ i, sync.pullback marked (centerClass _ target i) = centerClass _ source (e i) } :=
+      ∀ i, sync.pullback marked (centerClass _ target i) = centerClass _ source (e i) } := by
   let L := sync.pullback marked
   let pairing := sync.pullback_pairing marked
-  planeCenterEquiv source target L pairing
-    (eq_planeLine_of_degree_one _ source _ one (planeLinePullback_square L pairing target))
+  have line := eq_planeLine_of_degree_one _ source _ one (sync.goalClass_square marked target)
+  exact planeCenterEquiv source target L pairing
+    (by simpa only [Boundary.AlignedSynchronization.goalClass_def, planeLinePullback_def] using line)
     (sync.pullback_canonical marked)
 
 /-- Recover the decorated frame directly from the synchronized arbitrary-rank plane state. -/

@@ -10,7 +10,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.B
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Subdivision
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Coordinates
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Frame
-public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Frame
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Plane.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Order
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Frame
@@ -22,71 +22,13 @@ public section
 
 namespace ClusterFactorization.Descent
 
-private def planeCornerMatrix (edge : Fin planeFan.rays.size) : Matrix (Fin 2) (Fin 2) ℤ :=
-  let t := planeFan.rays[finRotate _ edge]
-  let v := planeFan.rays[edge] + t
-  !![t.2, -t.1; -v.2, v.1]
-
-private theorem planeCornerMatrix_det (edge : Fin planeFan.rays.size) : (planeCornerMatrix edge).det = 1 := by
-  change Fin 3 at edge
-  fin_cases edge <;> decide
-
-private def planeCornerIndices (edge : Fin planeFan.rays.size) :
-    Fin (hirzebruchFan 1).rays.size ≃ Fin (planeFan.starSubdivide edge).rays.size :=
-  Fin.cycleIndices (by rw [Fan.starSubdivide_size]; rfl) (planeFan.starSubdivideInserted edge)
-
-private theorem planeCornerMatrix_ray (edge : Fin planeFan.rays.size)
-    (i : Fin (hirzebruchFan 1).rays.size) :
-    Matrix.frameRay (planeCornerMatrix edge) (planeFan.starSubdivide edge).rays[planeCornerIndices edge i] =
-      (hirzebruchFan 1).rays[i] := by
-  let f := planeFan.starSubdivide edge
-  let anchor := planeFan.starSubdivideInserted edge
-  let e := planeCornerIndices edge
-  let rays := (planeFan.rays.toList.insertIdx (edge.val + 1)
-    (planeFan.rays[edge] + planeFan.rays[finRotate _ edge])).toArray
-  have hrays : f.rays = rays :=
-    Array.toList_inj.mp ((planeFan.starSubdivide_toList edge).trans List.toList_toArray.symm)
-  have hi : (e i).val = (i.val + edge.val + 1) % 4 := by
-    have hs : f.rays.size = 4 := planeFan.starSubdivide_size edge
-    have hanchor := planeFan.starSubdivideInserted_val edge
-    let size : (hirzebruchFan 1).rays.size = f.rays.size := by rw [Fan.starSubdivide_size]; rfl
-    let _ := anchor.neZero
-    change (Fin.cycleIndices size anchor i).val = _
-    rw [Fin.cycleIndices_apply]
-    calc
-      _ = (i.val + anchor.val) % f.rays.size := Fin.val_add _ _
-      _ = (i.val + anchor.val) % 4 := congrArg ((i.val + anchor.val) % ·) hs
-      _ = _ := by rw [show anchor.val = edge.val + 1 from hanchor, Nat.add_assoc]
-  change Matrix.frameRay (planeCornerMatrix edge) (getElem f.rays (e i).val (e i).isLt) = _
-  rw [getElem_congr hrays hi (e i).isLt]
-  change Fin 4 at i
-  change Fin 3 at edge
-  rw [Matrix.frameRay_apply]
-  fin_cases edge <;> fin_cases i <;> rfl
-
-/-- In the ordered Hirzebruch frame the inserted ray is the negative section. -/
-def planeCornerFrame (edge : Fin planeFan.rays.size) :
-    Fan.FrameChange (hirzebruchFan 1) (planeFan.starSubdivide edge) where
-  rays := planeCornerIndices edge
-  succ_eq := Fin.cycleIndices_succ _ _
-  det_eq i j := by
-    have h := Matrix.frameRay_det (planeCornerMatrix edge)
-      (planeFan.starSubdivide edge).rays[planeCornerIndices edge i]
-      (planeFan.starSubdivide edge).rays[planeCornerIndices edge j]
-    rw [planeCornerMatrix_ray, planeCornerMatrix_ray, planeCornerMatrix_det, one_mul] at h
-    exact h.symm
-
-theorem planeCornerFrame_section (edge : Fin planeFan.rays.size) :
-    (planeCornerFrame edge).rays (hirzebruchSectionRay 1) = planeFan.starSubdivideInserted edge := by
-  exact Fin.cycleIndices_first _ _ _ rfl
-
 /-- The marked fiber is the toric fiber of the opposite plane ray. -/
 theorem planeCornerFrame_fiber (edge : Fin planeFan.rays.size) (r : ℕ) :
     (planeFan.starSubdivide edge).toricBoundary r ((planeCornerFrame edge).rays (hirzebruchFiberRay 1)) =
       (planeFan.starSubdivide edge).fiber r planeFan.rays[(finRotate _).symm edge] := by
   let frame := planeCornerFrame edge
   let axis := (finRotate _).symm edge
-  have hedge : edge = planeOppositeEdge axis := ((finRotate _).apply_symm_apply edge).symm
+  have hedge : edge = planeOppositeEdge axis := (planeOppositeEdge_pred edge).symm
   have ht (j a : Fin planeFan.rays.size) (he : j = planeOppositeEdge a) :
       (planeFan.starSubdivide j).fiber r planeFan.rays[a] =
         (planeFan.starSubdivide j).toricBoundary r (planeFan.starSubdivideLift j (finRotate _ j)) := by
@@ -109,14 +51,8 @@ theorem planeCornerFrame_line (axis : Fin planeFan.rays.size) (r : ℕ) :
       base.toricBoundary r (frame.rays (hirzebruchSectionRay 1)) =
         planeFan.starPullback edge r (planeClass r 1 (fun _ => 0)) := by
   dsimp only
-  have index : (finRotate _).symm (planeOppositeEdge axis) = axis := (finRotate _).symm_apply_apply axis
-  have ray : planeFan.rays[(finRotate _).symm (planeOppositeEdge axis)] = planeFan.rays[axis] :=
-    congrArg (fun i : Fin planeFan.rays.size => planeFan.rays[i]) index
+  have ray := congrArg (fun i : Fin planeFan.rays.size => planeFan.rays[i]) (planeOppositeEdge_symm axis)
   rw [planeCornerFrame_fiber, planeCornerFrame_section, ray, planeOpposite_fiber, sub_add_cancel]
-
-/-- A plane refinement expressed in the standard frame and identified with the
-actual source fan. -/
-abbrev PlaneRefinement (actual : Fan) := Fan.FramedPath planeFan actual
 
 /-- Pull the standard line into the coordinates of the actual fan. -/
 @[expose] def PlaneRefinement.line {actual : Fan} (p : PlaneRefinement actual) (r : ℕ) : actual.Coordinates r :=
@@ -187,7 +123,7 @@ private theorem planeCornerFiber_eq :
       planePathClass p source 1 (fun _ => 0) (fun _ => 0) - source.cornerExceptional p.labels.size c := by
   unfold planeCornerFiber
   have hf : rebase.edge = planeOppositeEdge ((finRotate _).symm rebase.edge) :=
-    ((finRotate _).apply_symm_apply rebase.edge).symm
+    (planeOppositeEdge_pred rebase.edge).symm
   rw [corner_fiber rebase.edge _ hf, map_sub, ← rebase.pullback_eq,
     ← rebase.cornerExceptional_eq, ← planePathClass_line_eq_pullback]
 
@@ -231,21 +167,6 @@ theorem planeCorner_ruledCoefficients (p : PresentationShape)
 
 end
 
-private def ruledOneToPlaneAxis : Fin planeFan.rays.size := ⟨0, by decide⟩
-
-/-- Change the base to a plane while keeping the terminal fan identified with the actual fan. -/
-def ruledOneToPlane {base actual : Fan} (frame : Fan.FrameChange (hirzebruchFan 1) base)
-    (path : Fan.StarPath base actual) : PlaneRefinement actual :=
-  let edge := planeOppositeEdge ruledOneToPlaneAxis
-  let moved := path.reindexTo (frame.symm.trans (planeCornerFrame edge))
-  ⟨moved.fan, .cons edge moved.refinement, moved.frame.symm⟩
-
-/-- The negative section becomes one additional corner in the plane path. -/
-theorem ruledOneToPlane_length {base actual : Fan} (frame : Fan.FrameChange (hirzebruchFan 1) base)
-    (path : Fan.StarPath base actual) :
-    (ruledOneToPlane frame path).path.edges.length = path.edges.length + 1 :=
-  congrArg Nat.succ (path.reindexTo (frame.symm.trans (planeCornerFrame (planeOppositeEdge ruledOneToPlaneAxis)))).length_eq
-
 /-- The first plane corner is the total transform of the old negative section. -/
 theorem ruledOneToPlane_first_corner {base actual : Fan}
     (frame : Fan.FrameChange (hirzebruchFan 1) base) (path : Fan.StarPath base actual) (r : ℕ) :
@@ -253,7 +174,7 @@ theorem ruledOneToPlane_first_corner {base actual : Fan}
     let first : Fin p.path.edges.length := finCongr (ruledOneToPlane_length frame path).symm 0
     p.frame.coordinates r (p.path.cornerExceptional r first) =
       path.pullback r (base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))) := by
-  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let edge := planeOppositeEdge (0 : Fin 3)
   let e := frame.symm.trans (planeCornerFrame edge)
   let moved := path.reindexTo e
   let B := base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))
@@ -279,7 +200,7 @@ theorem ruledOneToPlane_old_corner {base actual : Fan}
     let p := ruledOneToPlane frame path
     let next := finCongr (ruledOneToPlane_length frame path).symm i.succ
     p.frame.coordinates r (p.path.cornerExceptional r next) = path.cornerExceptional r i := by
-  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let edge := planeOppositeEdge (0 : Fin 3)
   let e := frame.symm.trans (planeCornerFrame edge)
   let moved := path.reindexTo e
   have index : finCongr (ruledOneToPlane_length frame path).symm i.succ =
@@ -301,7 +222,7 @@ theorem ruledOneToPlane_line {base actual : Fan} (frame : Fan.FrameChange (hirze
     (ruledOneToPlane frame path).line r = path.pullback r
       (base.toricBoundary r (frame.rays (hirzebruchFiberRay 1)) +
         base.toricBoundary r (frame.rays (hirzebruchSectionRay 1))) := by
-  let edge := planeOppositeEdge ruledOneToPlaneAxis
+  let edge := planeOppositeEdge (0 : Fin 3)
   let e := frame.symm.trans (planeCornerFrame edge)
   let moved := path.reindexTo e
   let x := base.toricBoundary r (frame.rays (hirzebruchFiberRay 1)) +
@@ -309,12 +230,13 @@ theorem ruledOneToPlane_line {base actual : Fan} (frame : Fan.FrameChange (hirze
   have hrays (i : Fin (hirzebruchFan 1).rays.size) : e.rays (frame.rays i) = (planeCornerFrame edge).rays i := by
     simp [e]
   have hx : e.coordinates r x = planeFan.starPullback edge r (planeClass r 1 (fun _ => 0)) := by
-    rw [show x = _ from rfl, map_add, e.coordinates_toricBoundary, e.coordinates_toricBoundary, hrays, hrays]
-    exact planeCornerFrame_line ruledOneToPlaneAxis r
+    dsimp only [x]
+    rw [map_add, e.coordinates_toricBoundary, e.coordinates_toricBoundary, hrays, hrays]
+    exact planeCornerFrame_line (0 : Fin 3) r
   have h := path.reindexTo_pullback e r x
   dsimp only at h
   rw [hx] at h
-  unfold PlaneRefinement.line ruledOneToPlane
+  rw [PlaneRefinement.line, ruledOneToPlane_def]
   -- The pullback along the plane path factors through its first subdivision.
   change moved.frame.symm.coordinates r ((Fan.StarPath.cons edge moved.refinement).pullback r _) = _
   rw [Fan.StarPath.pullback_cons, ← h, ← moved.frame.coordinates_symm, LinearEquiv.symm_apply_apply]

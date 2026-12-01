@@ -42,7 +42,7 @@ theorem coordinates_boundaryClasses_eq_ofFn {p : PresentationShape} {d : ℕ}
     {s : Boundary.Coordinates p d}
     (checked : Boundary.coordinates p = .ok ⟨d, s⟩) :
     s.boundaryClasses.map Prod.snd = List.ofFn (s.embedding ∘ s.boundaryAt) := by
-  rw [Coordinates.boundaryClasses, coordinates_boundary_eq checked, List.ofFn_eq_map]
+  rw [Coordinates.boundaryClasses_def, coordinates_boundary_eq checked, List.ofFn_eq_map]
   simp only [List.map_map]
   rfl
 
@@ -76,9 +76,11 @@ theorem coordinates_boundaryClasses_reindexed {p q : PresentationShape} {d e : �
     rw [coordinates_boundary_eq hs]
     exact List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩
   have id : rename j.val = i.val := by rw [minimum, index.symm_apply_apply]
+  have sourceClass : (j.val, s.embedding (s.boundaryAt j)) ∈ s.boundaryClasses :=
+    s.mem_boundaryClasses_iff.mpr ⟨_, mem, rfl⟩
   have image : (i.val, J (s.embedding (s.boundaryAt j))) ∈ t.boundaryClasses :=
-    matched.subset (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨_, mem, rfl⟩, Prod.ext id rfl⟩)
-  obtain ⟨entry, present, entryEq⟩ := List.mem_map.mp image
+    matched.subset (List.mem_map.mpr ⟨_, sourceClass, Prod.ext id rfl⟩)
+  obtain ⟨entry, present, entryEq⟩ := t.mem_boundaryClasses_iff.mp image
   rw [coordinates_boundary_eq ht] at present
   obtain ⟨k, _, rfl⟩ := List.mem_map.mp present
   have same : k = i := Fin.ext (congrArg Prod.fst entryEq)

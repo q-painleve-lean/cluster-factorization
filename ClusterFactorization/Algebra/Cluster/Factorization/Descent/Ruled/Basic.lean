@@ -100,8 +100,8 @@ theorem ruled_no_high {input : StructuralInput} (s : AlignedSynchronization inpu
     let y := hirzebruchPathCoefficients s.source.action.val.target.shape k frame source (s.goalClass marking target)
     (k = 0 ∧ y.fiberCoeff < y.sectionCoeff) ∨ (k = 1 ∧ 2 * y.fiberCoeff < 3 * y.sectionCoeff) :=
   hirzebruchPathCoefficients_no_high _ frame source _
-    (planeLinePullback_square _ (s.pullback_pairing marking) target)
-    (planeLinePullback_canonical _ (s.pullback_pairing marking) (s.pullback_canonical marking) target)
+    (s.goalClass_square marking target)
+    (s.canonicalClass_pair_goalClass marking target)
     (s.goalClass_toric_nonneg marking valid target) (s.centerMultiplicity_nonnegative marking valid target source) small
 
 end ClusterFactorization.Boundary.AlignedSynchronization
