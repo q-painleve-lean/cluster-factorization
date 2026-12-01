@@ -208,22 +208,22 @@ def matrix : Matrix (Fin 2) (Fin 2) ℤ :=
   !![v.1, w.1; v.2, w.2]
 
 theorem frameRay_matrix (v : ℤ × ℤ) :
-    frameRay e.matrix v = e.rayEquiv v := by
+    Matrix.frameRay e.matrix v = e.rayEquiv v := by
   have split : v.1 • ((1, 0) : ℤ × ℤ) + v.2 • ((0, 1) : ℤ × ℤ) = v := by
     ext <;> simp
   calc
     _ = v.1 • e.rayEquiv (1, 0) + v.2 • e.rayEquiv (0, 1) := by
-      ext <;> simp [frameRay_apply, matrix, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
+      ext <;> simp [Matrix.frameRay_apply, matrix, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
     _ = e.rayEquiv v := by rw [← map_smul, ← map_smul, ← map_add, split]
 
 theorem matrix_det : e.matrix.det = 1 := by
   have preserved := e.rayEquiv_det (1, 0) (0, 1)
-  rw [← e.frameRay_matrix, ← e.frameRay_matrix, frameRay_det] at preserved
+  rw [← e.frameRay_matrix, ← e.frameRay_matrix, Matrix.frameRay_det] at preserved
   have unit : rayDet (1, 0) (0, 1) = 1 := by decide
   simpa only [unit, mul_one] using preserved
 
 /-- The recovered matrix maps each marked ray to its corresponding ray. -/
-theorem matrix_ray (i : Fin f.rays.size) : frameRay e.matrix f.rays[i] = g.rays[e.rays i] :=
+theorem matrix_ray (i : Fin f.rays.size) : Matrix.frameRay e.matrix f.rays[i] = g.rays[e.rays i] :=
   (e.frameRay_matrix _).trans (e.rayEquiv_ray i)
 
 end
@@ -287,18 +287,18 @@ theorem rotateRaysFrame_ray (f : Fan) (origin : Fin f.rays.size)
 
 /-- A unimodular matrix with a known output ray array identifies both cyclic orders. -/
 def frameChangeOfMap (f g : Fan) (A : Matrix (Fin 2) (Fin 2) ℤ) (unit : A.det = 1)
-    (h : g.rays = f.rays.map (frameRay A)) : FrameChange g f := by
+    (h : g.rays = f.rays.map (Matrix.frameRay A)) : FrameChange g f := by
   have size : g.rays.size = f.rays.size := (congrArg Array.size h).trans Array.size_map
   refine ⟨finCongr size, Fin.finCongr_rotate size, ?_⟩
   intro i j
   have get (k : Fin g.rays.size) :
-      g.rays[k] = frameRay A f.rays[finCongr size k] := by
-    have hk : k.val < (f.rays.map (frameRay A)).size := (congrArg Array.size h) ▸ k.isLt
+      g.rays[k] = Matrix.frameRay A f.rays[finCongr size k] := by
+    have hk : k.val < (f.rays.map (Matrix.frameRay A)).size := (congrArg Array.size h) ▸ k.isLt
     exact (getElem_congr h rfl k.isLt).trans (Array.getElem_map _ hk)
-  rw [get, get, frameRay_det, unit, one_mul]
+  rw [get, get, Matrix.frameRay_det, unit, one_mul]
 
 theorem frameChangeOfMap_rays (f g : Fan) (A : Matrix (Fin 2) (Fin 2) ℤ) (unit : A.det = 1)
-    (h : g.rays = f.rays.map (frameRay A)) :
+    (h : g.rays = f.rays.map (Matrix.frameRay A)) :
     (f.frameChangeOfMap g A unit h).rays = finCongr ((congrArg Array.size h).trans Array.size_map) := by
   unfold frameChangeOfMap
   rfl
@@ -319,7 +319,7 @@ theorem FrameChange.rotated_rays_eq {f g : Fan} (e : FrameChange f g)
 
 /-- Rotating to the corresponding first ray puts the mapped array in the reference order. -/
 theorem FrameChange.rotated_map_eq {f g : Fan} (e : FrameChange f g) :
-    (g.rotateRays (e.rays f.first)).rays.map (frameRay e.symm.matrix) = f.rays := by
+    (g.rotateRays (e.rays f.first)).rays.map (Matrix.frameRay e.symm.matrix) = f.rays := by
   let origin := e.rays f.first
   let r := g.rotateRays origin
   let back := g.rotateRaysFrame origin
@@ -330,15 +330,15 @@ theorem FrameChange.rotated_map_eq {f g : Fan} (e : FrameChange f g) :
   intro i hi hj
   have hr : i < r.rays.size := by simpa only [Array.size_map] using hi
   have hx : r.rays[i] = g.rays[back.rays ⟨i, hr⟩] := g.rotateRaysFrame_ray origin ⟨i, hr⟩
-  have hm := Array.getElem_map (frameRay e.symm.matrix) (xs := r.rays) hi
-  let get (j : Fin g.rays.size) := frameRay e.symm.matrix g.rays[j]
+  have hm := Array.getElem_map (Matrix.frameRay e.symm.matrix) (xs := r.rays) hi
+  let get (j : Fin g.rays.size) := Matrix.frameRay e.symm.matrix g.rays[j]
   have h := e.symm.matrix_ray (e.rays (finCongr size ⟨i, hr⟩))
   have hidx : e.symm.rays (e.rays (finCongr size ⟨i, hr⟩)) = (⟨i, hj⟩ : Fin f.rays.size) := by
     rw [e.symm_rays, e.rays.symm_apply_apply]
     rfl
   calc
-    _ = frameRay e.symm.matrix r.rays[i] := hm
-    _ = get (back.rays ⟨i, hr⟩) := congrArg (frameRay e.symm.matrix) hx
+    _ = Matrix.frameRay e.symm.matrix r.rays[i] := hm
+    _ = get (back.rays ⟨i, hr⟩) := congrArg (Matrix.frameRay e.symm.matrix) hx
     _ = get (e.rays (finCongr size ⟨i, hr⟩)) :=
       congrArg get (e.rotated_rays_eq size ⟨i, hr⟩)
     _ = f.rays[i] := h.trans (congrArg (fun j : Fin f.rays.size => f.rays[j]) hidx)

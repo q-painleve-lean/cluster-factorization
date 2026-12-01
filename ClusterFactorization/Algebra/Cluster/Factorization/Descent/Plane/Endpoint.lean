@@ -242,11 +242,11 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
     (one : planeDegree _ s.source (s.synchronized.goalClass marked s.target) = 1) :
     let w := s.synchronized
     let residual := Boundary.synchronizedResidual input w.source.action w.target.action
-    replayStructural w.source.action.val.target (s.recoverFrame marked one).wordToTarget = .ok ⟨residual, rfl⟩ := by
+    replayStructural w.source.action.val.target (s.recoverFrame marked one).wordToTarget =
+      .ok ⟨residual, Boundary.synchronizedResidual_source input w.source.action w.target.action⟩ := by
   let w := s.synchronized
   let p := w.source.action.val.target
   let q := w.target.action.val.target
-  let residual := Boundary.synchronizedResidual input w.source.action w.target.action
   have base : p.shape.n = q.shape.n :=
     (w.source.action.val.sameBoundarySize.trans
       (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) w.source.action.property)).trans
@@ -254,11 +254,8 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
         ((congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) w.target.action.property).symm.trans
           w.target.action.val.sameBoundarySize.symm))
   obtain ⟨step, replayed⟩ := DecoratedFrame.replayToTarget p q w.cycleSize (s.recoverFrame marked one) base w.same_leaves
-  have restriction : residual.RestrictsAuxiliaryMap p q.shape
-      ⟨.preserving, ⟨0, p.shape.history.base_pos⟩⟩ (w.pullback marked).toLinearMap := by
-    refine ⟨rfl, rfl, ?_, w.pullback_embedding marked⟩
-    exact heq_of_eq (residual.hasIdentityMarking_iff.mp (w.residual_hasIdentityMarking marked))
-  have exactStep := StructuralInput.ext_of_restrictsAuxiliaryMap step.restriction restriction
+  have exactStep := StructuralInput.ext_of_restrictsAuxiliaryMap step.restriction
+    (w.residual_restrictsAuxiliaryMap marked)
   exact replayed.trans (congrArg Except.ok (Subtype.ext exactStep))
 
 end ClusterFactorization.Descent.PlanePreparation

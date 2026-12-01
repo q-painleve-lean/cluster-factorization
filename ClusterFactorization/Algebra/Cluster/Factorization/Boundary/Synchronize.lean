@@ -293,18 +293,46 @@ def ReplayedSide.inFrame {start : ValidatedPresentation} {finish : PresentationS
   previous.appendWord (.ofAuxiliary (frameReplayStructural previous.action.val.target e))
 
 /-- The pending action between the synchronized specified lattices. -/
-@[expose] def synchronizedResidual (input : StructuralInput)
+def synchronizedResidual (input : StructuralInput)
     (left : {a : StructuralInput // a.source = input.source})
     (right : {a : StructuralInput // a.source = input.target}) : StructuralInput :=
   (left.val.symm.comp input left.property.symm).comp right.val right.property
 
-private theorem synchronizedResidual_apply (input : StructuralInput)
+@[simp] theorem synchronizedResidual_source (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) :
+    (synchronizedResidual input left right).source = left.val.target := by
+  unfold synchronizedResidual
+  rfl
+
+@[simp] theorem synchronizedResidual_target (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) :
+    (synchronizedResidual input left right).target = right.val.target := by
+  unfold synchronizedResidual
+  rfl
+
+/-- The residual pullback in the coordinate types of the two synchronized endpoints. -/
+def synchronizedResidualEquiv (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) :
+    (Fin right.val.target.rank → ℤ) ≃ₗ[ℤ] (Fin left.val.target.rank → ℤ) :=
+  (synchronizedResidual input left right).pullbackEquiv
+
+theorem synchronizedResidualEquiv_heq (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) :
+    HEq (synchronizedResidualEquiv input left right) (synchronizedResidual input left right).pullbackEquiv := by
+  unfold synchronizedResidualEquiv synchronizedResidual
+  rfl
+
+theorem synchronizedResidualEquiv_apply (input : StructuralInput)
     (left : {a : StructuralInput // a.source = input.source})
     (right : {a : StructuralInput // a.source = input.target}) (x : Fin right.val.target.rank → ℤ) :
     let targetCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank right.property))
     let sourceCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
       (finCongr (congrArg ValidatedPresentation.rank left.property.symm))
-    (synchronizedResidual input left right).pullbackEquiv x =
+    synchronizedResidualEquiv input left right x =
       left.val.pullbackEquiv.symm (sourceCast (input.pullbackEquiv (targetCast (right.val.pullbackEquiv x)))) := by
   let first := left.val.symm.comp input left.property.symm
   let targetCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank right.property))
@@ -313,6 +341,20 @@ private theorem synchronizedResidual_apply (input : StructuralInput)
     ((LinearEquiv.congr_fun (left.val.symm.comp_pullbackEquiv input left.property.symm) y).trans
       (LinearEquiv.congr_fun left.val.symm_pullbackEquiv _))
 
+/-- Replaying the source prefix followed by the residual gives the input followed by the target prefix. -/
+theorem comp_synchronizedResidual (input : StructuralInput)
+    (left : {a : StructuralInput // a.source = input.source})
+    (right : {a : StructuralInput // a.source = input.target}) :
+    left.val.comp (synchronizedResidual input left right) (synchronizedResidual_source input left right) =
+      input.comp right.val right.property := by
+  unfold synchronizedResidual
+  have startsAtInput : left.val.comp (left.val.symm.comp input left.property.symm) rfl = input := by
+    refine (left.val.comp_assoc left.val.symm input rfl left.property.symm).symm.trans ?_
+    exact (StructuralInput.comp_congr left.val.comp_symm rfl left.property.symm left.property.symm).trans
+      (input.refl_comp_of_source_eq left.property.symm)
+  refine (left.val.comp_assoc (left.val.symm.comp input left.property.symm) right.val rfl right.property).symm.trans ?_
+  exact StructuralInput.comp_congr startsAtInput rfl right.property right.property
+
 /-- Appending a source move composes the specified residual with the inverse of that move. -/
 theorem synchronizedResidual_appendSource (input : StructuralInput)
     (left : {a : StructuralInput // a.source = input.source})
@@ -320,9 +362,9 @@ theorem synchronizedResidual_appendSource (input : StructuralInput)
     (step : StructuralInput) (adjacent : step.source = left.val.target)
     (x : Fin right.val.target.rank → ℤ) :
     step.pullbackEquiv
-      ((synchronizedResidual input ⟨left.val.comp step adjacent, left.property⟩ right).pullbackEquiv x) =
+      (synchronizedResidualEquiv input ⟨left.val.comp step adjacent, left.property⟩ right x) =
     (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent).symm))
-      ((synchronizedResidual input left right).pullbackEquiv x) := by
+      (synchronizedResidualEquiv input left right x) := by
   let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent))
   let back := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent).symm)
   let map := step.pullbackEquiv.trans (e.trans left.val.pullbackEquiv)
@@ -333,8 +375,8 @@ theorem synchronizedResidual_appendSource (input : StructuralInput)
   let sourceCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
     (finCongr (congrArg ValidatedPresentation.rank left.property.symm))
   let z := sourceCast (input.pullbackEquiv (targetCast (right.val.pullbackEquiv x)))
-  have new := synchronizedResidual_apply input ⟨left.val.comp step adjacent, left.property⟩ right x
-  have old := synchronizedResidual_apply input left right x
+  have new := synchronizedResidualEquiv_apply input ⟨left.val.comp step adjacent, left.property⟩ right x
+  have old := synchronizedResidualEquiv_apply input left right x
   calc
     _ = step.pullbackEquiv ((left.val.comp step adjacent).pullbackEquiv.symm z) := congrArg step.pullbackEquiv new
     _ = step.pullbackEquiv (map.symm z) := congrArg step.pullbackEquiv (LinearEquiv.congr_fun reverse z)
@@ -347,8 +389,8 @@ theorem synchronizedResidual_appendTarget (input : StructuralInput)
     (right : {a : StructuralInput // a.source = input.target})
     (step : StructuralInput) (adjacent : step.source = right.val.target)
     (x : Fin step.target.rank → ℤ) :
-    (synchronizedResidual input left ⟨right.val.comp step adjacent, right.property⟩).pullbackEquiv x =
-      (synchronizedResidual input left right).pullbackEquiv
+    synchronizedResidualEquiv input left ⟨right.val.comp step adjacent, right.property⟩ x =
+      synchronizedResidualEquiv input left right
         ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent)))
           (step.pullbackEquiv x)) := by
   let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank adjacent))
@@ -356,8 +398,8 @@ theorem synchronizedResidual_appendTarget (input : StructuralInput)
   let sourceCast := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
     (finCongr (congrArg ValidatedPresentation.rank left.property.symm))
   let carry := left.val.pullbackEquiv.symm ∘ sourceCast ∘ input.pullbackEquiv ∘ targetCast
-  have new := synchronizedResidual_apply input left ⟨right.val.comp step adjacent, right.property⟩ x
-  have old := synchronizedResidual_apply input left right (e (step.pullbackEquiv x))
+  have new := synchronizedResidualEquiv_apply input left ⟨right.val.comp step adjacent, right.property⟩ x
+  have old := synchronizedResidualEquiv_apply input left right (e (step.pullbackEquiv x))
   exact new.trans ((congrArg carry (LinearEquiv.congr_fun (right.val.comp_pullbackEquiv step adjacent) x)).trans old.symm)
 
 /-- Synchronization at arbitrary rank when the input's directed origins already match. -/
@@ -484,8 +526,8 @@ theorem AlignedSynchronization.residual_hasIdentityMarking {input : StructuralIn
 /-- Extend the synchronized residual action to the full auxiliary lattices. -/
 def AlignedSynchronization.extend {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) :
-    let residual := synchronizedResidual input sync.source.action sync.target.action
-    residual.source.contracted.HistoryExtension residual.target.contracted residual.pullbackEquiv sync.cycleSize := by
+    sync.source.action.val.target.contracted.HistoryExtension sync.target.action.val.target.contracted
+      (synchronizedResidualEquiv input sync.source.action sync.target.action) sync.cycleSize := by
   let residual := synchronizedResidual input sync.source.action sync.target.action
   exact residual.extendAlignedBoundary (residual.hasIdentityMarking_iff.mp (sync.residual_hasIdentityMarking marking))
     sync.same_leaves sync.same_splits
@@ -505,18 +547,29 @@ def AlignedSynchronization.pullback {input : StructuralInput} (sync : AlignedSyn
     (marking : input.HasIdentityMarking) :
     sync.target.action.val.target.shape.LatticeCoordinates ≃ₗ[ℤ]
       sync.source.action.val.target.shape.LatticeCoordinates :=
-  let residual := synchronizedResidual input sync.source.action sync.target.action
-  residual.source.contracted.extendByExceptional residual.target.contracted residual.pullbackEquiv
+  sync.source.action.val.target.contracted.extendByExceptional sync.target.action.val.target.contracted
+    (synchronizedResidualEquiv input sync.source.action sync.target.action)
     (sync.extend marking).exceptionals
 
 /-- On the embedded specified lattice the auxiliary map acts by the replayed residual. -/
 theorem AlignedSynchronization.pullback_embedding {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) (x : Fin sync.target.action.val.target.rank → ℤ) :
-    let residual := synchronizedResidual input sync.source.action sync.target.action
     sync.pullback marking (sync.target.action.val.target.contracted.embedding x) =
-      sync.source.action.val.target.contracted.embedding (residual.pullbackEquiv x) :=
+      sync.source.action.val.target.contracted.embedding
+        (synchronizedResidualEquiv input sync.source.action sync.target.action x) :=
   let residual := synchronizedResidual input sync.source.action sync.target.action
   residual.source.contracted.extendByExceptional_embedding _ _ (sync.extend marking).exceptionals x
+
+/-- The residual certificate is the restriction of the synchronized auxiliary pullback. -/
+theorem AlignedSynchronization.residual_restrictsAuxiliaryMap {input : StructuralInput}
+    (sync : AlignedSynchronization input) (marked : input.HasIdentityMarking) :
+    let p := sync.source.action.val.target
+    let q := sync.target.action.val.target
+    (synchronizedResidual input sync.source.action sync.target.action).RestrictsAuxiliaryMap p q.shape
+      ⟨.preserving, ⟨0, p.shape.history.base_pos⟩⟩ (sync.pullback marked).toLinearMap := by
+  let residual := synchronizedResidual input sync.source.action sync.target.action
+  refine ⟨rfl, rfl, ?_, sync.pullback_embedding marked⟩
+  exact heq_of_eq (residual.hasIdentityMarking_iff.mp (sync.residual_hasIdentityMarking marked))
 
 theorem AlignedSynchronization.pullback_pairing {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) :
@@ -577,24 +630,23 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
       (cast (out.pullback marking (target.contracted.embedding y))) =
       sync.pullback marking (target.contracted.embedding y)
     rw [transport]
-    let g := synchronizedResidual input sync.source.action sync.target.action
-    let next := synchronizedResidual input out.source.action out.target.action
+    let g := synchronizedResidualEquiv input sync.source.action sync.target.action
+    let next := synchronizedResidualEquiv input out.source.action out.target.action
     -- The source replay ends at the lattice of the certified step.
     have newEmbedding : out.pullback marking (target.contracted.embedding y) =
-        step.input.target.contracted.embedding (next.pullbackEquiv y) := out.pullback_embedding marking y
+        step.input.target.contracted.embedding (next y) := out.pullback_embedding marking y
     rw [newEmbedding, sync.pullback_embedding marking y]
-    have embed := step.restriction.embedding_apply (next.pullbackEquiv y)
+    have embed := step.restriction.embedding_apply (next y)
     have castEmbedding := Coordinates.embedding_castShape step.restriction.target_shape
-      step.input.target.contracted (next.pullbackEquiv y)
+      step.input.target.contracted (next y)
     have restricted := (congrArg L castEmbedding.symm).trans embed
     have update := synchronizedResidual_appendSource input sync.source.action sync.target.action step.input step.restriction.source_eq y
     have acted :
         Eq.rec (motive := fun p _ => Fin p.rank → ℤ)
-          (step.input.pullbackEquiv (next.pullbackEquiv y)) step.restriction.source_eq =
-          g.pullbackEquiv y := by
-      change step.input.pullbackEquiv (next.pullbackEquiv y) = _ at update
-      rw [update]
-      exact ValidatedPresentation.rank_cast_piCongr_symm step.restriction.source_eq (g.pullbackEquiv y)
+          (step.input.pullbackEquiv (next y)) step.restriction.source_eq = g y := by
+      exact (congrArg (fun z : Fin step.input.source.rank → ℤ =>
+        Eq.rec (motive := fun p _ => Fin p.rank → ℤ) z step.restriction.source_eq) update).trans
+          (ValidatedPresentation.rank_cast_piCongr_symm step.restriction.source_eq (g y))
     exact restricted.trans (congrArg endpoint.contracted.embedding acted)
   · intro u
     let i := target.shape.rayOfVertex.symm u

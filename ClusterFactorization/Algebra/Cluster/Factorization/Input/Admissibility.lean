@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.PositiveCone
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.ExceptionalSign
 import Mathlib.Logic.Equiv.Set
 
 /-! # Mathematical admissibility of a structurally certified pullback -/
@@ -148,5 +149,61 @@ theorem StructuralInput.Admissible.comp {first second : StructuralInput} (same :
     rw [coe, Set.image_comp, Set.image_comp, secondImage, image_endpoint sets same, firstImage]
   exact ⟨through Boundary.ValidatedPresentation.positiveCone a.image_positiveCone b.image_positiveCone,
     through Boundary.ValidatedPresentation.positiveNumericalExceptionals a.image_positiveNumericalExceptionals b.image_positiveNumericalExceptionals⟩
+
+/-- Admissibility of an auxiliary isometry descends to its restriction to the specified lattices. -/
+theorem StructuralInput.admissible_of_auxiliary (input : StructuralInput)
+    (L : input.target.shape.LatticeCoordinates ≃ₗ[ℤ] input.source.shape.LatticeCoordinates)
+    (restricts : ∀ x, L (input.target.contracted.embedding x) =
+      input.source.contracted.embedding (input.pullbackEquiv x))
+    (positive : ∀ x, x ∈ LinearMap.BilinForm.positiveCone
+      (input.target.shape.fan.gram input.target.shape.labels.size).toBilin' input.target.shape.numericalMonoid ↔
+      L x ∈ LinearMap.BilinForm.positiveCone
+        (input.source.shape.fan.gram input.source.shape.labels.size).toBilin' input.source.shape.numericalMonoid)
+    (exceptional : ∀ x, x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
+      (input.target.shape.fan.gram input.target.shape.labels.size).toBilin'
+        input.target.shape.canonicalClass input.target.shape.numericalMonoid ↔
+      L x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
+        (input.source.shape.fan.gram input.source.shape.labels.size).toBilin'
+        input.source.shape.canonicalClass input.source.shape.numericalMonoid) :
+    input.Admissible := by
+  apply input.admissible_of_mem
+  · intro x
+    rw [input.target.mem_positiveCone_iff_embedding, input.source.mem_positiveCone_iff_embedding,
+      ← restricts, positive]
+  · intro x
+    rw [input.target.mem_positiveNumericalExceptionals_iff_embedding,
+      input.source.mem_positiveNumericalExceptionals_iff_embedding, ← restricts, exceptional]
+
+/-- Transfer the numerical conditions through a certified restriction. -/
+theorem StructuralInput.AuxiliaryRestriction.admissible {source : Boundary.ValidatedPresentation}
+    {q : PresentationShape} {L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
+    {marking : BoundaryMarking source.shape.n}
+    (step : StructuralInput.AuxiliaryRestriction source q L marking)
+    (positive : ∀ x, x ∈ LinearMap.BilinForm.positiveCone (q.fan.gram q.labels.size).toBilin' q.numericalMonoid ↔
+      L x ∈ LinearMap.BilinForm.positiveCone (source.shape.fan.gram source.shape.labels.size).toBilin'
+        source.shape.numericalMonoid)
+    (exceptional : ∀ x, x ∈ LinearMap.BilinForm.positiveNumericalExceptionals (q.fan.gram q.labels.size).toBilin'
+      q.canonicalClass q.numericalMonoid ↔
+      L x ∈ LinearMap.BilinForm.positiveNumericalExceptionals (source.shape.fan.gram source.shape.labels.size).toBilin'
+        source.shape.canonicalClass source.shape.numericalMonoid) : step.input.Admissible := by
+  rcases step with ⟨input, ⟨hs, ht, _, embedding⟩⟩
+  subst source q
+  exact input.admissible_of_auxiliary L embedding positive exceptional
+
+/-- Numerical monoid preservation survives restriction to independently contracted coordinates. -/
+theorem StructuralInput.AuxiliaryRestriction.admissible_of_numericalMonoid
+    {source : Boundary.ValidatedPresentation} {q : PresentationShape}
+    {L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
+    {marking : BoundaryMarking source.shape.n}
+    (step : StructuralInput.AuxiliaryRestriction source q L marking)
+    (numerical : ∀ x, x ∈ q.numericalMonoid ↔ L x ∈ source.shape.numericalMonoid) :
+    step.input.Admissible := by
+  rcases step with ⟨input, ⟨hs, ht, _, embedding⟩⟩
+  subst source q
+  apply input.admissible_of_numericalMonoid
+  intro x
+  rw [input.target.contracted.mem_numericalMonoid_iff_embedding,
+    input.source.contracted.mem_numericalMonoid_iff_embedding, ← embedding]
+  exact numerical _
 
 end ClusterFactorization

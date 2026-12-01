@@ -271,11 +271,7 @@ theorem replayStructural_append {source : Boundary.ValidatedPresentation} {words
     rw [List.nil_append, suffix]
     apply congrArg Except.ok
     apply Subtype.ext
-    have leftIdentity (a : StructuralInput) (p : Boundary.ValidatedPresentation) (h : a.source = p) :
-        (StructuralInput.refl p).comp a h = a := by
-      subst p
-      exact a.refl_comp
-    exact (leftIdentity _ _ last.property).symm
+    exact (last.val.refl_comp_of_source_eq last.property).symm
   | cons move rest ih =>
     cases checked : move.interpretStructural source with
     | error err =>
@@ -542,7 +538,7 @@ def Move.frameWord {f g : Fan} (e : Fan.FrameChange f g) : List Move :=
 
 private theorem frameWord_target (p q : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (hq : q = p.inFrame (p.fan.rotateRaysFrame (e.rays f.first)))
-    (rays : f.rays = q.fan.rays.map (ClusterFactorization.frameRay e.symm.matrix)) :
+    (rays : f.rays = q.fan.rays.map (Matrix.frameRay e.symm.matrix)) :
     q.inFrame (q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays) = p.inFrame e := by
   subst q
   exact (p.inFrame_trans (p.fan.rotateRaysFrame (e.rays f.first)) _).trans
@@ -557,7 +553,7 @@ private theorem lattice_cast_trans {p q r : PresentationShape} (h₁ : p = q) (h
 
 private theorem frameWord_pullback (p q : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (hq : q = p.inFrame (p.fan.rotateRaysFrame (e.rays f.first)))
-    (rays : f.rays = q.fan.rays.map (ClusterFactorization.frameRay e.symm.matrix)) :
+    (rays : f.rays = q.fan.rays.map (Matrix.frameRay e.symm.matrix)) :
     let d := q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays
     ∀ x : (q.inFrame d).LatticeCoordinates,
       p.inFramePullback e (frameWord_target p q e hq rays ▸ x) =
@@ -589,7 +585,7 @@ def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
   let rotated := first.input.target
   let q := rotated.shape
   have fan : q.fan = p.fan.rotateRays shift := congrArg PresentationShape.fan first.restriction.target_shape
-  have rays : f.rays = q.fan.rays.map (ClusterFactorization.frameRay e.symm.matrix) := by
+  have rays : f.rays = q.fan.rays.map (Matrix.frameRay e.symm.matrix) := by
     rw [fan]
     exact e.rotated_map_eq.symm
   let d := q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays
@@ -599,8 +595,7 @@ def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
     rw [dite_eq_left shift.isLt]
     rfl
   have r₂ : (Move.reframe e.symm.matrix).interpretStructural rotated = .ok ⟨second.input, second.restriction.source_eq⟩ := by
-    change (PresentationShape.reframeStructural rotated e.symm.matrix).mapError MoveError.equivalence = _
-    rw [PresentationShape.reframeStructural_eq rotated f _ e.symm.matrix_det rays]
+    rw [Move.interpretStructural_reframe, PresentationShape.reframeStructural_eq rotated f _ e.symm.matrix_det rays]
     rfl
   have checked := replayStructural_append (replayStructural_single r₁) (replayStructural_single r₂)
   let assembled := first.comp second

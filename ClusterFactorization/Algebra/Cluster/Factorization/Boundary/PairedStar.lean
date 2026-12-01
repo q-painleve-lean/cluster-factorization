@@ -98,39 +98,39 @@ private theorem AlignedSynchronization.pairedStar_pullback_embedding
   let expected := PresentationShape.pairedStarPullback sync.cycleSize (sync.pullback marking) edge
   dsimp only
   intro y
-  let g := synchronizedResidual input sync.source.action sync.target.action
-  let new := synchronizedResidual input next.source.action next.target.action
+  let g := synchronizedResidualEquiv input sync.source.action sync.target.action
+  let new := synchronizedResidualEquiv input next.source.action next.target.action
   let z : Fin last.rank → ℤ := right.source_eq ▸ right.input.pullbackEquiv y
   -- The left replay endpoint is the target of its certified star step.
   have newEmbedding : next.pullback marking (next.target.action.val.target.contracted.embedding y) =
-      left.input.target.contracted.embedding (new.pullbackEquiv y) := next.pullback_embedding marking y
+      left.input.target.contracted.embedding (new y) := next.pullback_embedding marking y
   rw [newEmbedding]
   have embedLeft := (Coordinates.embedding_castShape left.target_shape
-    left.input.target.contracted (new.pullbackEquiv y)).symm.trans (left.embedding_apply (new.pullbackEquiv y))
+    left.input.target.contracted (new y)).symm.trans (left.embedding_apply (new y))
   have embedRight := (Coordinates.embedding_castShape right.target_shape right.input.target.contracted y).symm.trans
     (right.embedding_apply y)
   have hSource := synchronizedResidual_appendSource input sync.source.action next.target.action
     left.input left.source_eq y
   have hTarget := synchronizedResidual_appendTarget input sync.source.action sync.target.action
     right.input right.source_eq y
-  have update : (left.source_eq ▸ left.input.pullbackEquiv (new.pullbackEquiv y) : Fin first.rank → ℤ) =
-      g.pullbackEquiv z := by
-    have source : left.input.pullbackEquiv (new.pullbackEquiv y) =
-        (left.source_eq.symm ▸ g.pullbackEquiv z : Fin left.input.source.rank → ℤ) := by
+  have update : (left.source_eq ▸ left.input.pullbackEquiv (new y) : Fin first.rank → ℤ) =
+      g z := by
+    have source : left.input.pullbackEquiv (new y) =
+        (left.source_eq.symm ▸ g z : Fin left.input.source.rank → ℤ) := by
       exact hSource.trans ((congrArg
         (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank left.source_eq.symm)))
-        (hTarget.trans (congrArg g.pullbackEquiv (ValidatedPresentation.rankPiCongr_apply right.source_eq _)))).trans
+        (hTarget.trans (congrArg g (ValidatedPresentation.rankPiCongr_apply right.source_eq _)))).trans
         (ValidatedPresentation.rankPiCongr_apply left.source_eq.symm _))
     rw [source]
-    exact ValidatedPresentation.rank_cast_cast_symm left.source_eq (g.pullbackEquiv z)
-  have included : p.starInclusion edge (first.contracted.embedding (g.pullbackEquiv z)) =
+    exact ValidatedPresentation.rank_cast_cast_symm left.source_eq (g z)
+  have included : p.starInclusion edge (first.contracted.embedding (g z)) =
       expected (q.starInclusion other (last.contracted.embedding z)) := by
     rw [← sync.pullback_embedding marking z, PresentationShape.starInclusion_apply,
       PresentationShape.starInclusion_apply]
     exact (PresentationShape.pairedStarPullback_apply sync.cycleSize (sync.pullback marking) edge
       (last.contracted.embedding z) 0).symm
   -- The transported embeddings are those supplied by the two individual steps.
-  change (left.target_shape ▸ left.input.target.contracted.embedding (new.pullbackEquiv y) :
+  change (left.target_shape ▸ left.input.target.contracted.embedding (new y) :
     (p.starSubdivide edge).LatticeCoordinates) =
       expected (right.target_shape ▸ right.input.target.contracted.embedding y)
   exact embedLeft.trans

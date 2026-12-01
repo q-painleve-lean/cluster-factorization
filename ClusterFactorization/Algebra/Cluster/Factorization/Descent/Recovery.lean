@@ -40,23 +40,13 @@ theorem wordToPreparedTarget_replay :
   let left := w.source.action
   let right := w.target.action
   let residual := Boundary.synchronizedResidual input left right
+  let sourceEq := Boundary.synchronizedResidual_source input left right
   have terminal : replayStructural left.val.target (s.recoverFrame marked one).wordToTarget =
-      .ok ⟨residual, rfl⟩ := s.replayToTarget marked one
+      .ok ⟨residual, sourceEq⟩ := s.replayToTarget marked one
   have checked := replayStructural_append w.source.replayed terminal
-  have cancel (t : ValidatedPresentation) (h : input.source = t) :
-      (StructuralInput.refl t).comp input h = input := by
-    subst t
-    exact input.refl_comp
-  have startsAtInput : left.val.comp (left.val.symm.comp input left.property.symm) rfl = input := by
-    refine (left.val.comp_assoc left.val.symm input rfl left.property.symm).symm.trans ?_
-    exact (StructuralInput.comp_congr left.val.comp_symm rfl left.property.symm left.property.symm).trans (cancel _ left.property.symm)
-  have whole : left.val.comp residual rfl = input.comp right.val right.property := by
-    have e := (left.val.comp_assoc (left.val.symm.comp input left.property.symm) right.val rfl right.property).symm
-    exact e.trans (StructuralInput.comp_congr startsAtInput rfl right.property right.property)
-  have equal : (⟨left.val.comp residual rfl, left.property⟩ : {a : StructuralInput // a.source = input.source}) =
+  have whole := Boundary.comp_synchronizedResidual input left right
+  have equal : (⟨left.val.comp residual sourceEq, left.property⟩ : {a : StructuralInput // a.source = input.source}) =
       ⟨input.comp right.val right.property, rfl⟩ := Subtype.ext whole
-  change replayStructural input.source (s.wordToPreparedTarget marked one) =
-    .ok ⟨left.val.comp residual rfl, left.property⟩ at checked
   exact checked.trans (congrArg Except.ok equal)
 
 /-- Replaying the prepared word and then the inverse preparation gives the exact input certificate. -/

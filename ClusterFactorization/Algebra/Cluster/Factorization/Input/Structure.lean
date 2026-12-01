@@ -574,6 +574,16 @@ theorem StructuralInput.refl_comp (a : StructuralInput) :
     simp only [LinearEquiv.piCongrLeft'_finCongr_self, StructuralInput.refl_pullbackEquiv]
     exact LinearEquiv.ext fun _ => rfl
 
+theorem StructuralInput.refl_comp_of_source_eq (a : StructuralInput) {p : Boundary.ValidatedPresentation}
+    (same : a.source = p) : (StructuralInput.refl p).comp a same = a := by
+  subst p
+  exact a.refl_comp
+
+theorem StructuralInput.comp_refl_of_target_eq (a : StructuralInput) {p : Boundary.ValidatedPresentation}
+    (same : p = a.target) : a.comp (StructuralInput.refl p) same = a := by
+  subst p
+  exact a.comp_refl
+
 /-- Composition of computed pullbacks and directed markings is associative. -/
 theorem StructuralInput.comp_assoc (a b c : StructuralInput)
     (ab : b.source = a.target) (bc : c.source = b.target) :
@@ -636,11 +646,7 @@ theorem StructuralInput.comp_cancel_right (a b : StructuralInput) (adjacent : b.
     (a.comp b adjacent).comp b.symm rfl = a := by
   refine (a.comp_assoc b b.symm adjacent rfl).trans ?_
   refine (StructuralInput.comp_congr rfl b.comp_symm adjacent adjacent).trans ?_
-  have refl_eq (p : Boundary.ValidatedPresentation) (h : p = a.target) :
-      a.comp (StructuralInput.refl p) h = a := by
-    subst p
-    exact a.comp_refl
-  exact refl_eq _ adjacent
+  exact a.comp_refl_of_target_eq adjacent
 
 @[simp] theorem StructuralInput.symm_symm (a : StructuralInput) : a.symm.symm = a := by
   refine StructuralInput.ext rfl rfl ?_ ?_
@@ -660,11 +666,7 @@ theorem StructuralInput.eq_symm_of_comp_eq_refl (a b : StructuralInput) (adjacen
     (identity : a.comp b adjacent = StructuralInput.refl a.source) : b = a.symm := by
   have atSource : b.symm.source = a.source :=
     (congrArg StructuralInput.target identity)
-  have id_comp (p : Boundary.ValidatedPresentation) (h : b.symm.source = p) :
-      (StructuralInput.refl p).comp b.symm h = b.symm := by
-    subst p
-    exact b.symm.refl_comp
-  have eq := (id_comp _ atSource).symm.trans
+  have eq := (b.symm.refl_comp_of_source_eq atSource).symm.trans
     ((StructuralInput.comp_congr identity rfl rfl atSource).symm.trans (a.comp_cancel_right b adjacent))
   exact b.symm_symm.symm.trans (congrArg StructuralInput.symm eq)
 

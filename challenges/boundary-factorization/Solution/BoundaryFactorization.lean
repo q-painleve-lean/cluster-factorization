@@ -2466,8 +2466,8 @@ private theorem rotateRays_step (S : ValidatedPresentation) (shift : Fin S.shape
   exact frameTransition S e id ray
 
 private theorem frameRay_columns (A : Matrix (Fin 2) (Fin 2) ℤ) (u : Ray) :
-    ClusterFactorization.frameRay A u = u.1 • (A 0 0, A 1 0) + u.2 • (A 0 1, A 1 1) := by
-  apply Prod.ext <;> simp [ClusterFactorization.frameRay, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
+    Matrix.frameRay A u = u.1 • (A 0 0, A 1 0) + u.2 • (A 0 1, A 1 1) := by
+  apply Prod.ext <;> simp [Matrix.frameRay, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
 
 private theorem reframe_step (S : ValidatedPresentation) (A : Matrix (Fin 2) (Fin 2) ℤ)
     (out : {a : StructuralInput // a.source = S}) (checked : PresentationShape.reframeStructural S A = .ok out) :
@@ -2483,7 +2483,7 @@ private theorem reframe_step (S : ValidatedPresentation) (A : Matrix (Fin 2) (Fi
   have determinant : det first second = 1 := by
     change A 0 0 * A 1 1 - A 1 0 * A 0 1 = 1
     simpa only [Matrix.det_fin_two, mul_comm (A 0 1) (A 1 0)] using unit
-  cases decoded : Fan.validate (p.fan.rays.map (ClusterFactorization.frameRay A)) with
+  cases decoded : Fan.validate (p.fan.rays.map (Matrix.frameRay A)) with
   | error err =>
     unfold PresentationShape.reframeStructural at checked
     dsimp only at checked
@@ -2494,7 +2494,7 @@ private theorem reframe_step (S : ValidatedPresentation) (A : Matrix (Fin 2) (Fi
       have impossible : Except.error err = Except.ok fan := decoded.symm.trans accepted
       cases impossible
   | ok f =>
-    have images : f.rays = p.fan.rays.map (ClusterFactorization.frameRay A) := Fan.validate_rays decoded
+    have images : f.rays = p.fan.rays.map (Matrix.frameRay A) := Fan.validate_rays decoded
     let e := p.fan.frameChangeOfMap f A unit images
     have equality := PresentationShape.reframeStructural_eq S f A unit images
     have same := Except.ok.inj (checked.symm.trans equality)
@@ -2508,9 +2508,9 @@ private theorem reframe_step (S : ValidatedPresentation) (A : Matrix (Fin 2) (Fi
       rw [show frame u = (rayDet u second, rayDet first u) from Fan.rayBasisCoordinates_apply _ _ _ _]
       exact Prod.ext (det_eq_rayDet _ _).symm (det_eq_rayDet _ _).symm
     have ray (j : Fin f.rays.size) : f.rays[j] = forward p.fan.rays[e.rays j] := by
-      have bound : j.val < (p.fan.rays.map (ClusterFactorization.frameRay A)).size := (congrArg Array.size images) ▸ j.isLt
+      have bound : j.val < (p.fan.rays.map (Matrix.frameRay A)).size := (congrArg Array.size images) ▸ j.isLt
       have oldBound : j.val < p.fan.rays.size := by simpa only [Array.size_map] using bound
-      have atRay : f.rays[j.val]'j.isLt = ClusterFactorization.frameRay A (p.fan.rays[j.val]'oldBound) :=
+      have atRay : f.rays[j.val]'j.isLt = Matrix.frameRay A (p.fan.rays[j.val]'oldBound) :=
         (getElem_congr images rfl j.isLt).trans (Array.getElem_map _ bound)
       have index : (e.rays j).val = j.val := by
         simp only [e, Fan.frameChangeOfMap_rays, finCongr_apply, Fin.val_cast]

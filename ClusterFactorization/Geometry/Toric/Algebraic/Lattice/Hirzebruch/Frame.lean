@@ -106,20 +106,20 @@ private theorem winding_four (a b k : ℤ) (nonzero : a ≠ 0 ∨ b ≠ 0) :
 /-- The ordered four rays are the image of the reference model in the chosen adjacent basis. -/
 theorem hirzebruchFanFromBasis_rays (u v : ℤ × ℤ) (k : ℕ) (h : rayDet u v = 1) :
     (hirzebruchFanFromBasis u v k h).rays =
-      (hirzebruchFan k).rays.map (frameRay !![u.1, v.1; u.2, v.2]) := by
+      (hirzebruchFan k).rays.map (Matrix.frameRay !![u.1, v.1; u.2, v.2]) := by
   let A : Matrix (Fin 2) (Fin 2) ℤ := !![u.1, v.1; u.2, v.2]
-  have h0 : frameRay A (1, 0) = u := by
-    simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
-  have h1 : frameRay A (0, 1) = v := by
-    simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
-  have h2 : frameRay A (-1, 0) = -u := by
-    simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
+  have h0 : Matrix.frameRay A (1, 0) = u := by
+    simp [A, Matrix.frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
+  have h1 : Matrix.frameRay A (0, 1) = v := by
+    simp [A, Matrix.frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
+  have h2 : Matrix.frameRay A (-1, 0) = -u := by
+    simp [A, Matrix.frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
     rfl
-  have h3 : frameRay A ((k : ℤ), -1) = (k : ℤ) • u - v := by
-    ext <;> simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, sub_eq_add_neg, mul_comm]
+  have h3 : Matrix.frameRay A ((k : ℤ), -1) = (k : ℤ) • u - v := by
+    ext <;> simp [A, Matrix.frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, sub_eq_add_neg, mul_comm]
   rw [← Array.toList_inj, Array.toList_map]
   change [u, v, -u, (k : ℤ) • u - v] =
-    [frameRay A (1, 0), frameRay A (0, 1), frameRay A (-1, 0), frameRay A ((k : ℤ), -1)]
+    [Matrix.frameRay A (1, 0), Matrix.frameRay A (0, 1), Matrix.frameRay A (-1, 0), Matrix.frameRay A ((k : ℤ), -1)]
   rw [h0, h1, h2, h3]
 
 /-- Identify the indexed reference fan with the one in a specified adjacent frame. -/
@@ -132,12 +132,12 @@ theorem hirzebruchFanFromBasis_rays (u v : ℤ × ℤ) (k : ℕ) (h : rayDet u v
     let g := hirzebruchFanFromBasis u v k h
     have point (i : Fin f.rays.size) :
         g.rays[(finCongr rfl : Fin f.rays.size ≃ Fin g.rays.size) i] =
-          frameRay !![u.1, v.1; u.2, v.2] f.rays[i] := by
+          Matrix.frameRay !![u.1, v.1; u.2, v.2] f.rays[i] := by
       change g.rays[i.val]'_ = _
       simp [f, g, hirzebruchFanFromBasis_rays]
     change rayDet g.rays[(finCongr rfl : Fin f.rays.size ≃ Fin g.rays.size) i]
       g.rays[(finCongr rfl : Fin f.rays.size ≃ Fin g.rays.size) j] = _
-    rw [point, point, frameRay_det, show (!![u.1, v.1; u.2, v.2]).det = 1 from h, one_mul]
+    rw [point, point, Matrix.frameRay_det, show (!![u.1, v.1; u.2, v.2]).det = 1 from h, one_mul]
 
 /-- Read each marked ray in the integer basis of the first two reference rays. -/
 theorem hirzebruchFrame_ray {k : ℕ} {base : Fan} (frame : FrameChange (hirzebruchFan k) base)

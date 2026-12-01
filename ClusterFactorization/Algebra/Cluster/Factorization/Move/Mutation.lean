@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Admissibility
+public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Admissibility
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Mutation.Admissibility
 
 /-! # Validated mutation on the standard minimal lattice -/

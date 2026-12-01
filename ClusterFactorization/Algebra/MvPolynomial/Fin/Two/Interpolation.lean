@@ -42,7 +42,7 @@ theorem twice_card_jets (order : ℕ) : 2 * Fintype.card (JetIndex order) = orde
 
 section DimensionBound
 
-variable {K : Type*} [Field K]
+variable {K : Type*} [DivisionRing K]
 
 /-- Fewer scalar jet conditions than monomials leave a nonzero coefficient vector. -/
 theorem exists_nonzero_jet_kernel {d : ℕ} {J : Type*} [Fintype J]
