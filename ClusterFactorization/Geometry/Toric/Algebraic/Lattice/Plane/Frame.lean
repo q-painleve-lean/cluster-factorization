@@ -69,13 +69,11 @@ theorem PlaneRefinement.degree_inFrame (p : PresentationShape) (r : PlaneRefinem
   let path : Fan.StarPath planeFan q.fan := r.path
   let A := p.inFramePullback e
   let line (n : ℕ) := path.pullback n (planeClass n 1 (fun _ => 0))
-  change planeDegree q path (A.symm x) = _
-  rw [planeDegree_apply q path, planePathClass_line_eq_pullback q path]
-  have form := p.inFramePullback_pairing e (A.symm x) (line q.labels.size)
-  change (p.fan.gram p.labels.size).toBilin' (A (A.symm x)) (p.inFramePullback e (line q.labels.size)) = _ at form
-  rw [A.apply_symm_apply, p.inFramePullback_family e line] at form
-  change (r.fan.gram q.labels.size).toBilin' (line q.labels.size) (A.symm x) = _
-  exact ((Matrix.isSymm_toBilin'_iff_isSymm.mpr (r.fan.gram_isSymm q.labels.size)).eq _ _).trans form.symm
+  have degree := planeDegree_apply q path (A.symm x)
+  rw [planePathClass_line_eq_pullback q path] at degree
+  have symmetric := Matrix.isSymm_toBilin'_iff_isSymm.mpr (r.fan.gram_isSymm q.labels.size)
+  exact degree.trans ((symmetric.eq (line q.labels.size) (A.symm x)).trans
+    (p.inFramePullback_symm_pairing_family e x line))
 
 section
 

@@ -131,6 +131,15 @@ theorem inFramePullback_pairing (p : PresentationShape) {f : Fan} (e : Fan.Frame
   rw [inFramePullback_apply, inFramePullback_apply]
   exact (p.fan.castCoordinates_pairing (p.inFrame_labelCount e) _ _).trans (e.coordinates_pairing _ x y)
 
+/-- Compute the pairing with a family in the new frame at the original label count. -/
+theorem inFramePullback_symm_pairing_family (p : PresentationShape) {f : Fan}
+    (e : Fan.FrameChange f p.fan) (x : p.LatticeCoordinates) (y : (r : ℕ) → f.Coordinates r) :
+    (f.gram (p.inFrame e).labels.size).toBilin' ((p.inFramePullback e).symm x) (y _) =
+      (p.fan.gram p.labels.size).toBilin' x (e.coordinates p.labels.size (y _)) := by
+  have pair := p.inFramePullback_pairing e ((p.inFramePullback e).symm x) (y (p.inFrame e).labels.size)
+  rw [LinearEquiv.apply_symm_apply, p.inFramePullback_family e y] at pair
+  exact pair.symm
+
 private theorem castCoordinates_reduce_coefficients {f g : Fan} (e : Fan.FrameChange f g)
     {r t : ℕ} (size : r = t) (a : Fin g.rays.size → ℤ) (b : Fin t → ℤ) :
     LinearEquiv.cast (R := ℤ) (M := g.Coordinates) size

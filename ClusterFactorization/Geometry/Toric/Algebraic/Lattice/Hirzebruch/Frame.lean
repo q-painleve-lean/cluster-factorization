@@ -55,11 +55,7 @@ theorem RuledRefinement.coefficients_inFrame {k : ℕ} {p : PresentationShape}
         (p.fan.gram p.labels.size).toBilin' H (e.coordinates p.labels.size (x _)) := by
     let x (r : ℕ) :=
       refinement.view.path.pullback r (refinement.base.toricBoundary r (refinement.marking.rays j))
-    have h : (refinement.view.fan.gram q.labels.size).toBilin' (A.symm H) (x q.labels.size) =
-        (p.fan.gram p.labels.size).toBilin' H (A (x q.labels.size)) := by
-      simpa only [A, LinearEquiv.apply_symm_apply] using
-        (p.inFramePullback_pairing e (A.symm H) (x q.labels.size)).symm
-    exact h.trans (congrArg ((p.fan.gram p.labels.size).toBilin' H) (p.inFramePullback_family e x))
+    exact p.inFramePullback_symm_pairing_family e H x
   have b := (hirzebruchPathCoefficients_pairings q k refinement.marking refinement.view.path (A.symm H)).1
   have a := hirzebruchPathCoefficients_positive_pairing q k refinement.marking refinement.view.path (A.symm H)
   dsimp only
