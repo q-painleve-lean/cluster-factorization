@@ -10,7 +10,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pos
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Sign
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Signature
-import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
+import ClusterFactorization.LinearAlgebra.BilinearForm.Lorentz
 import ClusterFactorization.Algebra.Order.BigOperators.Finset.SumSquares
 
 /-! # The exceptional sign and positive orientation under the specified contractions -/

@@ -10,20 +10,13 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Mutation.Bas
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Mutation.Shear
 import Mathlib.Tactic.Ring
+import ClusterFactorization.Algebra.Group.Pi
 
 /-! # Intersection pairing of the auxiliary mutation -/
 
 public section
 
 namespace ClusterFactorization.PresentationShape
-
-private theorem single_one_mul {ι : Type*} [DecidableEq ι] (a i j : ι) :
-    (Pi.single a 1 : ι → ℤ) i * (Pi.single a 1 : ι → ℤ) j =
-      if j = i then (Pi.single a 1 : ι → ℤ) i else 0 := by
-  by_cases hi : i = a
-  · subst i
-    simp [Pi.single_apply]
-  · simp [Pi.single_apply, hi]
 
 private theorem MutationResult.generatorImage_toric_smul {p : PresentationShape} {k : Fin p.labels.size}
     (r : MutationResult p k) (b : Fin p.fan.rays.size) (hb : p.fan.rays[b] = -p.charge k)
@@ -62,7 +55,7 @@ private theorem MutationResult.fullGram_toric {p : PresentationShape} {k : Fin p
       (if p.fan.rays[i] = -p.charge k then 1 else 0) at formula
     simpa only [positive, negative, Pi.single_apply] using formula
   change q.fan.fullGram q.labels.size (.inl (tr i)) (.inl (tr j)) = _
-  simp only [Fan.fullGram, prev, next, tr.apply_eq_iff_eq, wall, single_one_mul]
+  simp only [Fan.fullGram, prev, next, tr.apply_eq_iff_eq, wall, Pi.single_one_apply_mul]
   by_cases same : j = i <;> simp only [same, ite_true, ite_false] <;> ring
 
 private theorem MutationResult.generatorImage_toric_pairing {p : PresentationShape} {k : Fin p.labels.size}

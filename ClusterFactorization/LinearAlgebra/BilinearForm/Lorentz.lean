@@ -10,18 +10,20 @@ public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 
 import Mathlib.Tactic.Ring
-import TauCeti.Data.Int.SumSquares
+import Mathlib.Algebra.Order.Ring.Defs
 import ClusterFactorization.Algebra.BigOperators.Ring.SumSquares
 
-/-! # Integral identities for the plane lattice with a negative diagonal summand -/
+/-! # Pairing inequalities for the Lorentz form -/
 
 public section
 
 namespace ClusterFactorization.Lattice
 
+variable {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+
 /-- A vector orthogonal to a nonzero isotropic vector in a form of signature
 `(1, n)` has square at most zero. At equality, the two vectors are proportional. -/
-theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : R) (x y : I → R)
     (ha : a ≠ 0) (iso : ∑ i, x i ^ 2 = a ^ 2) (orthogonal : ∑ i, x i * y i = a * b) :
     (b ^ 2 ≤ ∑ i, y i ^ 2) ∧
       ((∑ i, y i ^ 2) = b ^ 2 → ∀ i, a * y i = b * x i) := by
@@ -39,7 +41,7 @@ theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : ℤ) (x y : I → �
 
 /-- A positive Lorentz pairing between two nonnegative-square vectors forces their
 time coordinates to have the same nonzero sign. -/
-theorem time_mul_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+theorem time_mul_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : R) (x y : I → R)
     (square_x : ∑ i, x i ^ 2 ≤ a ^ 2) (square_y : ∑ i, y i ^ 2 ≤ b ^ 2)
     (pairing : 0 < a * b - ∑ i, x i * y i) : 0 < a * b := by
   by_contra! product
@@ -49,19 +51,20 @@ theorem time_mul_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : ℤ) (x y
       (mul_le_mul square_x square_y (Finset.sum_nonneg fun i _ => sq_nonneg (y i)) (sq_nonneg a))
   have abs_bound := sq_le_sq.mp bound
   rw [abs_of_nonpos product] at abs_bound
-  have lower := (abs_le.mp abs_bound).1
-  omega
+  have lower : a * b ≤ ∑ i, x i * y i := by
+    simpa only [neg_neg] using (abs_le.mp abs_bound).1
+  exact (not_lt_of_ge lower) (sub_pos.mp pairing)
 
 /-- A positive pairing with a future nonnegative-square vector places any
 nonnegative-square vector on the future side. -/
-theorem time_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+theorem time_pos_of_lorentzPair_pos {I : Type*} [Fintype I] (a b : R) (x y : I → R)
     (ha : 0 < a) (square_x : ∑ i, x i ^ 2 ≤ a ^ 2) (square_y : ∑ i, y i ^ 2 ≤ b ^ 2)
     (pairing : 0 < a * b - ∑ i, x i * y i) : 0 < b :=
   pos_of_mul_pos_right (time_mul_pos_of_lorentzPair_pos a b x y square_x square_y pairing) ha.le
 
 /-- A positive-square vector pairs positively with every nonzero nonnegative-square
 vector whose time coordinate has the same sign. -/
-theorem lorentzPair_pos_of_time_mul_pos {I : Type*} [Fintype I] (a b : ℤ) (x y : I → ℤ)
+theorem lorentzPair_pos_of_time_mul_pos {I : Type*} [Fintype I] (a b : R) (x y : I → R)
     (product : 0 < a * b) (square_x : ∑ i, x i ^ 2 ≤ a ^ 2)
     (square_y : ∑ i, y i ^ 2 < b ^ 2) : 0 < a * b - ∑ i, x i * y i := by
   have a_ne : a ≠ 0 := fun eq => product.ne' (by rw [eq, zero_mul])

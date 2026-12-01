@@ -8,7 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.PositiveFunctional
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Identities
-public import TauCeti.Algebra.Module.Primitive
+public import ClusterFactorization.Algebra.Module.Primitive
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
@@ -24,19 +24,6 @@ import Mathlib.Tactic.Linarith
 public section
 
 namespace ClusterFactorization.Boundary
-
-private theorem primitive_proportional {d : ℕ} {delta : Fin d → ℤ}
-    (primitive : TauCeti.IsPrimitive delta) (x : Fin d → ℤ)
-    (a b : ℤ) (ha : a ≠ 0) (h : a • x = b • delta) :
-    ∃ t : ℤ, x = t • delta := by
-  obtain ⟨L, one⟩ := TauCeti.isPrimitive_def.mp primitive
-  have scale : a * L x = b := by
-    simpa only [map_smul, smul_eq_mul, one, mul_one] using congrArg L h
-  refine ⟨L x, funext fun i => ?_⟩
-  apply mul_left_cancel₀ ha
-  change a * x i = a * (L x * delta i)
-  rw [← mul_assoc, scale]
-  exact congrFun h i
 
 /-- A square-minus-one class of canonical degree minus one and zero total-boundary
 intersection is a contracted node class plus an integral multiple of the total boundary. -/
@@ -106,7 +93,7 @@ theorem Coordinates.exists_exceptional_eq_add_zsmul_of_boundary_orthogonal
   have hx : a • x = b • delta := by
     have hh := congrArg s.projection hab
     simpa only [z, map_smul, s.project_embed] using hh
-  obtain ⟨t, ht⟩ := primitive_proportional primitive x a b ha hx
+  obtain ⟨t, ht⟩ := primitive.exists_eq_zsmul_of_smul_eq_smul ha hx
   have hsumP : (∑ j, B e (P j) • P j) = -P i := by
     have hn (j : Fin s.exceptional.length) : B e (P j) • P j = if j = i then -P i else 0 := by
       by_cases h : j = i

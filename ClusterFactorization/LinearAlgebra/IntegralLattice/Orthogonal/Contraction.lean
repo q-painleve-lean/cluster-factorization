@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.LinearAlgebra.FreeModule.Int.Coordinates
 public import Mathlib.LinearAlgebra.Matrix.BilinearForm
+import ClusterFactorization.LinearAlgebra.Matrix.BilinearForm
 
 /-!
 # Removing a negative unit from integer Gram coordinates
@@ -52,12 +53,6 @@ private def splitRow {m : ℕ}
     change a • x.1.val + (a * x.2) • q = a • (x.1.val + x.2 • q)
     rw [smul_add, mul_smul]
 
-private theorem pairing_row {m : ℕ} (G : Matrix (Fin m) (Fin m) ℤ)
-    (q x : Fin m → ℤ) :
-    dotProductBilin ℤ ℤ (G *ᵥ q) x = G.toBilin' x q := by
-  rw [Matrix.toBilin'_apply', dotProduct_comm]
-  rfl
-
 /-- Compute the old coordinates from coordinates on the orthogonal complement and the exceptional
 coefficient. The inverse computes both projections. -/
 def contractionCoordinates {m : ℕ} (G : Matrix (Fin (m + 1)) (Fin (m + 1)) ℤ)
@@ -65,7 +60,8 @@ def contractionCoordinates {m : ℕ} (G : Matrix (Fin (m + 1)) (Fin (m + 1)) ℤ
     ((Fin m → ℤ) × ℤ) ≃ₗ[ℤ] (Fin (m + 1) → ℤ) :=
   let table := Vector.ofFn (G *ᵥ q)
   let row := table.get
-  have hrow : dotProductBilin ℤ ℤ row q = -1 := by simpa only [row, table, Vector.get_ofFn_eq, pairing_row] using hq
+  have hrow : dotProductBilin ℤ ℤ row q = -1 := by
+    simpa only [row, table, Vector.get_ofFn_eq, Matrix.dotProductBilin_mulVec] using hq
   let e := kernelCoordinates row ⟨q, by
     change dotProductBilin ℤ ℤ row q ≠ 0
     rw [hrow]
@@ -79,7 +75,7 @@ theorem contractionCoordinates_exceptional {m : ℕ}
     (hq : G.toBilin' q q = -1) :
     ((contractionCoordinates G q hq).symm x).2 = -G.toBilin' x q := by
   change -dotProductBilin ℤ ℤ ((Vector.ofFn (G *ᵥ q)).get) x = _
-  rw [Vector.get_ofFn_eq, pairing_row]
+  rw [Vector.get_ofFn_eq, Matrix.dotProductBilin_mulVec]
 
 /-- Setting the exceptional coordinate to zero projects orthogonally off the contracted class. -/
 theorem contractionCoordinates_project {m : ℕ}
@@ -90,7 +86,7 @@ theorem contractionCoordinates_project {m : ℕ}
   let table := Vector.ofFn (G *ᵥ q)
   let row := table.get
   let f := dotProductBilin ℤ ℤ row
-  have hrow : f q = -1 := by simpa only [f, row, table, Vector.get_ofFn_eq, pairing_row] using hq
+  have hrow : f q = -1 := by simpa only [f, row, table, Vector.get_ofFn_eq, Matrix.dotProductBilin_mulVec] using hq
   let e := kernelCoordinates row ⟨q, by
     change f q ≠ 0
     rw [hrow]
@@ -102,7 +98,7 @@ theorem contractionCoordinates_project {m : ℕ}
   change (Vector.ofFn (x + f x • q)).get = _
   rw [Vector.get_ofFn_eq]
   rw [show f x = G.toBilin' x q from
-    by simp only [f, row, table, Vector.get_ofFn_eq, pairing_row]]
+    by simp only [f, row, table, Vector.get_ofFn_eq, Matrix.dotProductBilin_mulVec]]
 
 /-- The old vector with no exceptional coefficient is perpendicular to the contracted class. -/
 theorem contractionCoordinates_orthogonal {m : ℕ}

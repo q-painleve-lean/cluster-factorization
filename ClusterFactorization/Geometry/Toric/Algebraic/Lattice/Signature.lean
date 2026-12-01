@@ -9,7 +9,7 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Intersection
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
-import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
+import ClusterFactorization.LinearAlgebra.BilinearForm.Lorentz
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Basic
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path
 

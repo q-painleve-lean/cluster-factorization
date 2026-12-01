@@ -8,7 +8,8 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Comparison
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Frame
-
+import ClusterFactorization.Algebra.Group.NSMul
+import ClusterFactorization.Algebra.Module.Primitive
 
 /-!
 # Inserting a primitive ray by stars
@@ -77,14 +78,6 @@ structure RayRefinement (f : Fan) (u : ℤ × ℤ) where
   position : Fin fan.rays.size
   ray_eq : fan.rays[position] = u
 
-private theorem rewriteLeft (a b : ℕ) (h : b ≤ a) (u v : ℤ × ℤ) :
-    ((a - b : ℕ) : ℤ) • u + (b : ℤ) • (u + v) = (a : ℤ) • u + (b : ℤ) • v := by
-  rw [smul_add, ← add_assoc, ← add_smul, Nat.cast_sub h, sub_add_cancel]
-
-private theorem rewriteRight (a b : ℕ) (h : a ≤ b) (u v : ℤ × ℤ) :
-    (a : ℤ) • (u + v) + ((b - a : ℕ) : ℤ) • v = (a : ℤ) • u + (b : ℤ) • v := by
-  rw [smul_add, add_assoc, ← add_smul, Nat.cast_sub h, add_sub_cancel]
-
 /-- Insert the primitive vector with positive coordinates `(a,b)` at edge `j`. -/
 def insertInCone (u : ℤ × ℤ) (f : Fan) (j : Fin f.rays.size) (a b : ℕ)
     (ha : 0 < a) (hb : 0 < b) (hab : a.Coprime b)
@@ -95,7 +88,9 @@ def insertInCone (u : ℤ × ℤ) (f : Fan) (j : Fin f.rays.size) (a b : ℕ)
     let edge := f.starSubdivideInserted j
     have hu' : (a : ℤ) • g.rays[edge] + ((b - a : ℕ) : ℤ) • g.rays[finRotate _ edge] = u := by
       simp only [edge, g, f.starSubdivide_succ_inserted, f.starSubdivide_get_lift, f.starSubdivide_get_inserted]
-      exact (rewriteRight a b hlt.le _ _).trans hu
+      have coeff := nsmul_add_sub_nsmul_add a b hlt.le f.rays[j] f.rays[finRotate _ j]
+      simp only [natCast_zsmul]
+      exact coeff.trans (by simpa only [natCast_zsmul] using hu)
     let r := insertInCone u g edge a (b - a) ha (Nat.sub_pos_of_lt hlt)
       ((Nat.coprime_sub_self_right hlt.le).mpr hab) hu'
     ⟨r.fan, .cons j r.path, r.position, r.ray_eq⟩
@@ -103,7 +98,9 @@ def insertInCone (u : ℤ × ℤ) (f : Fan) (j : Fin f.rays.size) (a b : ℕ)
     let edge := f.starSubdivideLift j j
     have hu' : ((a - b : ℕ) : ℤ) • g.rays[edge] + (b : ℤ) • g.rays[finRotate _ edge] = u := by
       simp only [edge, g, f.starSubdivide_succ_edge, f.starSubdivide_get_lift, f.starSubdivide_get_inserted]
-      exact (rewriteLeft a b hgt.le _ _).trans hu
+      have coeff := sub_nsmul_add_nsmul_add a b hgt.le f.rays[j] f.rays[finRotate _ j]
+      simp only [natCast_zsmul]
+      exact coeff.trans (by simpa only [natCast_zsmul] using hu)
     let r := insertInCone u g edge (a - b) b (Nat.sub_pos_of_lt hgt) hb
       ((Nat.coprime_sub_self_left hgt.le).mpr hab) hu'
     ⟨r.fan, .cons j r.path, r.position, r.ray_eq⟩
@@ -117,26 +114,6 @@ def insertInCone (u : ℤ × ℤ) (f : Fan) (j : Fin f.rays.size) (a b : ℕ)
 termination_by a + b
 decreasing_by all_goals omega
 
-
-private theorem coprime_coords {u v w : ℤ × ℤ} {a b : ℕ}
-    (hw : w.1.gcd w.2 = 1) (heq : (a : ℤ) • u + (b : ℤ) • v = w) : a.Coprime b := by
-  let d : ℤ := Nat.gcd a b
-  have ha : d ∣ (a : ℤ) := by
-    exact Int.ofNat_dvd.mpr (Nat.gcd_dvd_left a b)
-  have hb : d ∣ (b : ℤ) := by
-    exact Int.ofNat_dvd.mpr (Nat.gcd_dvd_right a b)
-  have h₁ : d ∣ w.1 := by
-    rw [← heq]
-    exact dvd_add (dvd_mul_of_dvd_left ha _) (dvd_mul_of_dvd_left hb _)
-  have h₂ : d ∣ w.2 := by
-    rw [← heq]
-    exact dvd_add (dvd_mul_of_dvd_left ha _) (dvd_mul_of_dvd_left hb _)
-  have h : d ∣ (1 : ℤ) := by
-    have eq := Int.gcd_eq_gcd_ab w.1 w.2
-    have heq' : (1 : ℤ) = w.1 * w.1.gcdA w.2 + w.2 * w.1.gcdB w.2 := by simpa [hw] using eq
-    rw [heq']
-    exact dvd_add (dvd_mul_of_dvd_left h₁ _) (dvd_mul_of_dvd_left h₂ _)
-  exact Nat.dvd_one.mp (by exact_mod_cast (show (Nat.gcd a b : ℤ) ∣ (1 : ℤ) from h))
 
 /-- Locate a primitive ray or insert it in the smooth cone whose interior contains it. -/
 def ensureRay (f : Fan) (u : ℤ × ℤ) : Option (RayRefinement f u) := do
@@ -163,7 +140,10 @@ def ensureRay (f : Fan) (u : ℤ × ℤ) : Option (RayRefinement f u) := do
         have hu : (a : ℤ) • f.rays[j] + (b : ℤ) • f.rays[finRotate _ j] = u := by
           rw [ha, hb]
           exact determinant_coordinates _ _ _ (f.smoothCycle.det_succ j)
-        some (insertInCone u f j a b (by omega) (by omega) (coprime_coords h hu) hu)
+        have coprime : a.Coprime b :=
+          (TauCeti.isPrimitive_pair_of_gcd_eq_one h).coprime_of_eq_nsmul_add_nsmul
+            (by simpa only [natCast_zsmul] using hu)
+        some (insertInCone u f j a b (by omega) (by omega) coprime hu)
   else
     none
 
@@ -198,7 +178,8 @@ private theorem existing_or_interior (f : Fan) (u : ℤ × ℤ) (hprim : u.1.gcd
   have huv : (A.toNat : ℤ) • f.rays[j] + (B.toNat : ℤ) • f.rays[finRotate _ j] = u := by
     rw [hA', hB']
     exact eq
-  have hc := coprime_coords hprim huv
+  have hc := (TauCeti.isPrimitive_pair_of_gcd_eq_one hprim).coprime_of_eq_nsmul_add_nsmul
+    (by simpa only [natCast_zsmul] using huv)
   by_cases hA0 : A = 0
   · left
     have hAz : A.toNat = 0 := by simp [hA0]

@@ -12,7 +12,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivis
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Refinement
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.ExceptionalCount
-import ClusterFactorization.LinearAlgebra.IntegralLattice.Orthogonal.Lorentz
+import ClusterFactorization.LinearAlgebra.BilinearForm.Lorentz
 import Mathlib.Tactic.FinCases
 import ClusterFactorization.Algebra.Order.BigOperators.Finset.SumSquares
 

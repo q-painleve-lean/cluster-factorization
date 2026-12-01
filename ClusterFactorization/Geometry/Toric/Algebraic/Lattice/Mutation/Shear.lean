@@ -24,25 +24,6 @@ private theorem rayScalar_injective (f : Fan) (i : Fin f.rays.size) :
   have h' := congrArg (fun u => rayDet u f.rays[finRotate _ i]) h
   simpa only [rayDet_smul_left, f.smoothCycle.det_succ i, mul_one] using h'
 
-private theorem axis_of_det_zero (f : Fan) (i k : Fin f.rays.size)
-    (h : rayDet f.rays[i] f.rays[k] = 0) : f.rays[i] = f.rays[k] ∨ f.rays[i] = -f.rays[k] := by
-  let u := f.rays[i]
-  let v := f.rays[k]
-  let w := f.rays[finRotate _ k]
-  let a := rayDet u w
-  have h' : rayDet v u = 0 := by rw [rayDet_flip v u, h, neg_zero]
-  have hu : u = a • v := by
-    have hs := determinant_coordinates v w u (f.smoothCycle.det_succ k)
-    rw [h', zero_smul, add_zero] at hs
-    exact hs.symm
-  have hunit : a * rayDet v f.rays[finRotate _ i] = 1 := by
-    rw [← rayDet_smul_left, ← hu]
-    exact f.smoothCycle.det_succ i
-  change u = v ∨ u = -v
-  rcases Int.mul_eq_one_iff_eq_one_or_neg_one.mp hunit with hn | hn
-  · exact Or.inl (by rw [hu, hn.1, one_smul])
-  · exact Or.inr (by rw [hu, hn.1, neg_one_smul])
-
 private theorem shear_wall_relation (f g : Fan) (v : ℤ × ℤ)
     (h : g.rays = f.rays.map (shearRay v)) (i : Fin f.rays.size) :
     let e : Fin f.rays.size ≃ Fin g.rays.size := finCongr (by rw [h, Array.size_map])
@@ -112,7 +93,7 @@ theorem shear_wall_and_fiber (f g : Fan) (k : Fin f.rays.size)
     (rayDet p v)⁺ + (rayDet q v)⁺ - b * (rayDet u v)⁺ =
       (if u = v then 1 else 0) + (if u = -v then 1 else 0)
   by_cases hz : rayDet u v = 0
-  · rcases f.axis_of_det_zero i k hz with ha | hb
+  · rcases f.eq_or_eq_neg_of_det_eq_zero i k hz with ha | hb
     · change u = v at ha
       have hn : u ≠ -v := fun he => hv (ha.symm.trans he)
       have hp' : rayDet p v = 1 := by simpa only [ha] using hp

@@ -152,29 +152,6 @@ theorem rayDet_adjacent_same_halfPlane (f : Fan) (v : ℤ × ℤ)
       exact right
   omega
 
-private theorem eq_or_eq_neg_of_det_eq_zero (f : Fan) (i j : Fin f.rays.size)
-    (zero : rayDet f.rays[i] f.rays[j] = 0) :
-    f.rays[i] = f.rays[j] ∨ f.rays[i] = -f.rays[j] := by
-  let u := f.rays[i]
-  let v := f.rays[j]
-  let a := f.rays[(finRotate _).symm j]
-  let e := rayDet a u
-  have det : rayDet a v = 1 := by
-    simpa only [a, v, Equiv.apply_symm_apply] using f.smoothCycle.det_succ ((finRotate f.rays.size).symm j)
-  have eq : u = e • v := by
-    have coordinates := determinant_coordinates a v u det
-    change rayDet u v = 0 at zero
-    rw [zero, zero_smul, zero_add] at coordinates
-    exact coordinates.symm
-  have unit : IsUnit e := by
-    apply IsUnit.of_mul_eq_one (rayDet v f.rays[finRotate _ i])
-    have adjacent := f.smoothCycle.det_succ i
-    change rayDet u f.rays[finRotate _ i] = 1 at adjacent
-    rwa [eq, rayDet_smul_left] at adjacent
-  rcases Int.isUnit_iff.mp unit with one | neg
-  · exact Or.inl (eq.trans (by rw [one, one_smul]))
-  · exact Or.inr (eq.trans (by rw [neg, neg_one_zsmul]))
-
 /-- With both axis rays present, the fiber meets each of them once and every
 other toric generator zero times. -/
 theorem toricBoundary_pairing_fiber_eq (f : Fan) (r : ℕ) (v : ℤ × ℤ)
@@ -216,7 +193,7 @@ theorem toricBoundary_pairing_fiber_eq (f : Fan) (r : ℕ) (v : ℤ × ℤ)
     intro zero
     change rayDet f.rays[i] v = 0 at zero
     rw [← hp] at zero
-    rcases eq_or_eq_neg_of_det_eq_zero f i pos zero with same | same
+    rcases f.eq_or_eq_neg_of_det_eq_zero i pos zero with same | same
     · exact left_axis (f.ray_index_injective same)
     · rw [hp, ← hn] at same
       exact right_axis (f.ray_index_injective same)

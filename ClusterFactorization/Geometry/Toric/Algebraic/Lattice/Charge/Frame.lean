@@ -11,6 +11,7 @@ import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Norm
 import ClusterFactorization.Data.ZMod.Two
 import ClusterFactorization.Data.ZMod.Three
 import ClusterFactorization.LinearAlgebra.Matrix.Minors
+import ClusterFactorization.Algebra.Module.Primitive
 
 /-! # Extending a signed identification of charge minors to the ray lattice -/
 
@@ -19,13 +20,6 @@ public section
 open scoped BigOperators
 
 namespace ClusterFactorization
-
-private theorem not_dvd_first_of_primitive {v : ℤ × ℤ} (primitive : TauCeti.IsPrimitive v)
-    {d : ℕ} (nonunit : d ≠ 1) (second : (d : ℤ) ∣ v.2) : ¬ (d : ℤ) ∣ v.1 := by
-  rintro ⟨a, ha⟩
-  obtain ⟨b, hb⟩ := second
-  refine nonunit (primitive.eq_one_of_eq_nsmul (w := (a, b)) ?_)
-  ext <;> simp [ha, hb]
 
 private theorem PresentationShape.charge_isPrimitive (p : PresentationShape) (i : Fin p.labels.size) :
     TauCeti.IsPrimitive (p.charge i) := by
@@ -163,9 +157,9 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
   obtain ⟨c, t, scaled, ⟨u, bezout⟩, slope⟩ := Matrix.exists_primitiveRow_eq_add_mul_of_minors_eq a a' b _ dpos.ne' normalizedGcd invariant
   have bzero : b i = 0 := (bs i).trans (rayDet_self _)
   have before (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a l :=
-    not_dvd_first_of_primitive (E.isPrimitive_iff.mpr (p.charge_isPrimitive l)) hn ⟨c l, scaled l⟩
+    (E.isPrimitive_iff.mpr (p.charge_isPrimitive l)).not_dvd_fst_of_dvd_snd hn ⟨c l, scaled l⟩
   have after (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a' l := by
-    apply not_dvd_first_of_primitive (E'.isPrimitive_iff.mpr (q.charge_isPrimitive (labels l))) hn
+    apply (E'.isPrimitive_iff.mpr (q.charge_isPrimitive (labels l))).not_dvd_fst_of_dvd_snd hn
     change (p.chargeIndex : ℤ) ∣ b' l
     rw [bt]
     exact (show (p.chargeIndex : ℤ) ∣ b l from ⟨c l, scaled l⟩).mul_left _

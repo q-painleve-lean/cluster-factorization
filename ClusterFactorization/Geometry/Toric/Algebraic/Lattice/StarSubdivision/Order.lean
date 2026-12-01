@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Order
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
+import ClusterFactorization.Data.Fin.Tuple.RemoveNth
 
 /-! # Lattice coordinates for commuting subdivisions -/
 
@@ -366,29 +367,6 @@ theorem front_intact_of_no_incidence {f g : Fan} (path : StarPath f g) (u : Fin 
       · simpa only [rayIncidence_cons_zero] using first
       · simpa only [rayIncidence_cons_succ] using continued j
 
-private theorem removeNth_zero_transport {α : Type*} {n : ℕ} (m : Fin (n + 1) → α) :
-    (0 : Fin (n + 1)).removeNth (m ∘ finCongr rfl) = fun i => m i.succ := by
-  rw [Fin.removeNth_zero]
-  rfl
-
-private theorem removeNth_succ_transport {α : Type*} {n N : ℕ} (h : n + 1 = N)
-    (c : Fin N) (m : Fin (N + 1) → α) :
-    let H := congrArg Nat.succ h
-    (finCongr H.symm c.succ).removeNth (m ∘ finCongr H) =
-      Fin.cons (m 0) ((finCongr h.symm c).removeNth ((fun i => m i.succ) ∘ finCongr h)) := by
-  cases h
-  change m ∘ c.succ.succAbove = Fin.cons (m 0) (c.removeNth (fun i => m i.succ))
-  conv_lhs => rw [← Fin.cons_self_tail m]
-  exact Fin.cons_comp_succ_succAbove (m 0) (fun i => m i.succ) c
-
-private theorem removeNth_transport {α : Type*} {m n N : ℕ} (e : m = n) (h : n + 1 = N)
-    (i : Fin N) (a : Fin N → α) :
-    let H := (congrArg Nat.succ e).trans h
-    (finCongr H.symm i).removeNth (a ∘ finCongr H) =
-      ((finCongr h.symm i).removeNth (a ∘ finCongr h)) ∘ finCongr e := by
-  cases e
-  rfl
-
 /-- Moving the selected proper corner to the front gives a new base and the same
 coordinate splitting. The remaining corners keep their relative order. -/
 structure CornerFirst {f g : Fan} (path : StarPath f g) (c : Fin path.edges.length) where
@@ -412,13 +390,14 @@ def CornerFirst.head {f g : Fan} (edge : Fin f.rays.size)
       (tail.rayPosition_ray (f.starSubdivideInserted edge)).trans (f.starSubdivide_get_inserted edge)
   · change tail.cornerPosition = (0 : Fin (tail.edges.length + 1)).removeNth
       ((StarPath.cons edge tail).cornerPosition ∘ finCongr rfl)
-    rw [removeNth_zero_transport]
+    rw [Fin.removeNth_zero]
     exact funext (fun j => (cornerPosition_cons_succ edge tail j).symm)
   · intro r x m
     rw [coordinates_cons]
     change tail.coordinates r (_, _) = tail.coordinates r
       (_, (0 : Fin (tail.edges.length + 1)).removeNth (m ∘ finCongr rfl))
-    rw [removeNth_zero_transport]
+    rw [Fin.removeNth_zero]
+    rfl
 
 @[simp] theorem CornerFirst.head_edge {f g : Fan} (edge : Fin f.rays.size)
     (tail : StarPath (f.starSubdivide edge) g) : (CornerFirst.head edge tail).edge = edge := by
@@ -508,9 +487,9 @@ def cornerFirst {f g : Fan} (path : StarPath f g) :
         simp only [Fan.starEndpointCoefficient, hl, hr]
       · change rest.cornerPosition = (finCongr (congrArg Nat.succ shorter).symm c.succ).removeNth
           ((StarPath.cons first tail).cornerPosition ∘ finCongr (congrArg Nat.succ shorter))
-        rw [removeNth_succ_transport shorter c]
+        rw [Fin.removeNth_succ_finCongr shorter c]
         simp only [cornerPosition_cons_succ]
-        rw [removeNth_transport len result.length_eq c, ← result.remainingPositions_eq]
+        rw [Fin.removeNth_finCongr len result.length_eq c, ← result.remainingPositions_eq]
         funext i
         refine Fin.cases ?_ (fun i => ?_) i
         · simp only [rest, cornerPosition_cons_zero, Fin.cons_zero]
@@ -530,7 +509,7 @@ def cornerFirst {f g : Fan} (path : StarPath f g) :
             (f.starCoordinatesEquiv edge r (x, m c.succ),
               (finCongr (congrArg Nat.succ shorter).symm c.succ).removeNth
                 (m ∘ finCongr (congrArg Nat.succ shorter)))
-        rw [removeNth_succ_transport shorter c m, coordinates_cons first, coordinates_cons j']
+        rw [Fin.removeNth_succ_finCongr shorter c m, coordinates_cons first, coordinates_cons j']
         simp only [Fin.cons_zero, Fin.cons_succ]
         rw [result.coordinates_eq]
         have hswap (lifted : Fin next.rays.size) (hv : lift edge = lifted)
@@ -543,7 +522,7 @@ def cornerFirst {f g : Fan} (path : StarPath f g) :
           subst lifted
           exact f.starCoordinatesEquiv_comm first edge (Ne.symm he) r x (m 0) (m c.succ)
         rw [← hswap result.edge hEdge swap', coordinates_castBase,
-          removeNth_transport len result.length_eq c (fun i => m i.succ)]
+          Fin.removeNth_finCongr len result.length_eq c (fun i => m i.succ)]
         congr 1
 termination_by structural path
 

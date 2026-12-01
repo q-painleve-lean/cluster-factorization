@@ -11,6 +11,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coo
 public import Mathlib.Algebra.GCDMonoid.Finset
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pairing
+import ClusterFactorization.Algebra.Module.Primitive
 
 /-! # Standard rank-ten boundary coordinates and their transport -/
 
@@ -93,25 +94,6 @@ private theorem rankTenCoordinatesWithShape_of_contraction (p : PresentationShap
     cases eq
     rfl
 
-private theorem primitive_of_linear_image (A : (Fin 10 → ℤ) →ₗ[ℤ] (Fin 10 → ℤ))
-    (x : Fin 10 → ℤ) (h : Finset.univ.gcd (fun i => (A x i).natAbs) = 1) :
-    Finset.univ.gcd (fun i => (x i).natAbs) = 1 := by
-  let d := Finset.univ.gcd (fun i => (x i).natAbs)
-  have hd (i : Fin 10) : (d : ℤ) ∣ x i :=
-    Int.dvd_natAbs.mp (Int.natCast_dvd_natCast.mpr (Finset.gcd_dvd (Finset.mem_univ i)))
-  choose y hy using hd
-  have hx : x = (d : ℤ) • y := funext hy
-  change d = 1
-  apply Nat.dvd_one.mp
-  rw [← h]
-  apply Finset.dvd_gcd
-  intro i _
-  apply Int.natCast_dvd_natCast.mp
-  apply Int.dvd_natAbs.mpr
-  refine ⟨A y i, ?_⟩
-  rw [hx, map_smul]
-  rfl
-
 private theorem checkContracted_complete {q : PresentationShape} (t : Boundary.Coordinates q 10)
     (computed : Boundary.coordinates q = .ok ⟨10, t⟩)
     (hprimitive : Finset.univ.gcd (fun i => ((∑ j, t.boundaryAt j) i).natAbs) = 1)
@@ -147,7 +129,7 @@ private theorem checkContracted_isometry {c : RankTenBoundaryCoordinates} {q : P
     exact Finset.sum_congr rfl (fun j _ => hclasses j)
   have hprimitive : Finset.univ.gcd (fun i => (dt i).natAbs) = 1 := by
     let A := c.contracted.projection.comp (L.toLinearMap.comp t.embedding)
-    apply primitive_of_linear_image A
+    apply TauCeti.gcd_natAbs_eq_one_of_map A
     have ht : A dt = c.delta := by
       change c.contracted.projection (L (t.embedding dt)) = c.delta
       rw [hdelta, c.contracted.project_embed]
@@ -267,7 +249,7 @@ private theorem checkContracted_insert {c : RankTenBoundaryCoordinates} {q : Pre
     exact Finset.sum_congr rfl (fun j _ => hclasses j)
   have hprimitive : Finset.univ.gcd (fun i => (dt i).natAbs) = 1 := by
     let A := c.contracted.projection.comp (P.comp t.embedding)
-    apply primitive_of_linear_image A
+    apply TauCeti.gcd_natAbs_eq_one_of_map A
     have he : A dt = c.delta := by
       change c.contracted.projection (P (t.embedding dt)) = c.delta
       rw [hdelta, left, c.contracted.project_embed]

@@ -10,6 +10,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Matrix
 public import ClusterFactorization.Combinatorics.Graph.Cycle.Marking
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Presentation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
+import ClusterFactorization.LinearAlgebra.Pi
 
 /-! # Finite data and structural certification of a signed boundary isometry -/
 
@@ -493,10 +494,11 @@ theorem StructuralInput.comp_refl (a : StructuralInput) :
     cases orientation <;> simp [BoundaryMarking.comp, BoundaryMarking.vertices, Equiv.trans_apply]
   · apply heq_of_eq
     refine (a.comp_pullbackEquiv (StructuralInput.refl a.target) rfl).trans ?_
+    -- Both sides of the intermediate reindexing use the target rank of a.
     change (StructuralInput.refl a.target).pullbackEquiv.trans
-      ((LinearEquiv.refl ℤ _).trans a.pullbackEquiv) = a.pullbackEquiv
-    refine (congrArg (fun g => g.trans ((LinearEquiv.refl ℤ _).trans a.pullbackEquiv))
-      (StructuralInput.refl_pullbackEquiv a.target)).trans ?_
+      ((LinearEquiv.piCongrLeft' ℤ (fun _ : Fin a.target.rank => ℤ) (finCongr rfl)).trans
+        a.pullbackEquiv) = a.pullbackEquiv
+    simp only [LinearEquiv.piCongrLeft'_finCongr_self, StructuralInput.refl_pullbackEquiv]
     exact LinearEquiv.ext fun _ => rfl
 
 theorem StructuralInput.refl_comp (a : StructuralInput) :
@@ -509,10 +511,11 @@ theorem StructuralInput.refl_comp (a : StructuralInput) :
     cases orientation <;> simp [BoundaryMarking.comp]
   · apply heq_of_eq
     refine ((StructuralInput.refl a.source).comp_pullbackEquiv a rfl).trans ?_
-    change a.pullbackEquiv.trans ((LinearEquiv.refl ℤ _).trans
-      (StructuralInput.refl a.source).pullbackEquiv) = a.pullbackEquiv
-    refine (congrArg (fun g => a.pullbackEquiv.trans ((LinearEquiv.refl ℤ _).trans g))
-      (StructuralInput.refl_pullbackEquiv a.source)).trans ?_
+    -- The intermediate coordinates come from the source rank of a.
+    change a.pullbackEquiv.trans
+      ((LinearEquiv.piCongrLeft' ℤ (fun _ : Fin a.source.rank => ℤ) (finCongr rfl)).trans
+        (StructuralInput.refl a.source).pullbackEquiv) = a.pullbackEquiv
+    simp only [LinearEquiv.piCongrLeft'_finCongr_self, StructuralInput.refl_pullbackEquiv]
     exact LinearEquiv.ext fun _ => rfl
 
 /-- Composition of computed pullbacks and directed markings is associative. -/
@@ -558,8 +561,12 @@ theorem StructuralInput.comp_symm (a : StructuralInput) :
     exact a.marking.comp_symm a.source.shape.history.base_pos
   · apply heq_of_eq
     refine (a.comp_pullbackEquiv a.symm rfl).trans ?_
-    change a.symm.pullbackEquiv.trans ((LinearEquiv.refl ℤ _).trans a.pullbackEquiv) = _
-    rw [StructuralInput.symm_pullbackEquiv, StructuralInput.refl_pullbackEquiv]
+    -- The source of a.symm is the target of a, so the reindexing uses the same rank.
+    change a.symm.pullbackEquiv.trans
+      ((LinearEquiv.piCongrLeft' ℤ (fun _ : Fin a.target.rank => ℤ) (finCongr rfl)).trans
+        a.pullbackEquiv) = (StructuralInput.refl a.source).pullbackEquiv
+    rw [LinearEquiv.piCongrLeft'_finCongr_self, LinearEquiv.refl_trans,
+      StructuralInput.symm_pullbackEquiv, StructuralInput.refl_pullbackEquiv]
     exact LinearEquiv.ext fun x => a.pullbackEquiv.apply_symm_apply x
 
 /-- Cancelling an appended certificate restores the original action with its exact marking. -/

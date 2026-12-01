@@ -191,6 +191,26 @@ theorem eq_cycleIndices {n m : ℕ} (e : Fin n ≃ Fin m) (first : Fin n) (hfirs
       have ep := ih pred prev
       rw [← rotate, succ, hs, ep]
 
+/-- On a smooth fan, collinear rays have equal or opposite primitive generators. -/
+theorem eq_or_eq_neg_of_det_eq_zero (f : Fan) (i k : Fin f.rays.size)
+    (h : rayDet f.rays[i] f.rays[k] = 0) : f.rays[i] = f.rays[k] ∨ f.rays[i] = -f.rays[k] := by
+  let u := f.rays[i]
+  let v := f.rays[k]
+  let w := f.rays[finRotate _ k]
+  let a := rayDet u w
+  have h' : rayDet v u = 0 := by rw [rayDet_flip v u, h, neg_zero]
+  have hu : u = a • v := by
+    have hs := determinant_coordinates v w u (f.smoothCycle.det_succ k)
+    rw [h', zero_smul, add_zero] at hs
+    exact hs.symm
+  have hunit : a * rayDet v f.rays[finRotate _ i] = 1 := by
+    rw [← rayDet_smul_left, ← hu]
+    exact f.smoothCycle.det_succ i
+  change u = v ∨ u = -v
+  rcases Int.mul_eq_one_iff_eq_one_or_neg_one.mp hunit with hn | hn
+  · exact Or.inl (by rw [hu, hn.1, one_smul])
+  · exact Or.inr (by rw [hu, hn.1, neg_one_smul])
+
 end Fan
 
 end ClusterFactorization

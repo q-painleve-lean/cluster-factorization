@@ -12,6 +12,7 @@ public import Mathlib.Logic.Equiv.Fin.Rotate
 
 import Mathlib.Data.Fin.Rev
 import Mathlib.Tactic.SplitIfs
+import ClusterFactorization.Data.Nat.Mod
 
 /-! # Inserting into a finite cyclic order -/
 
@@ -19,7 +20,8 @@ public section
 
 namespace Fin
 
-private theorem val_rotate {n : ℕ} (i : Fin n) :
+/-- The cyclic successor wraps exactly at the last index. -/
+theorem val_finRotate {n : ℕ} (i : Fin n) :
     (finRotate n i).val = if i.val + 1 < n then i.val + 1 else 0 := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero i.pos.ne'
   rw [coe_finRotate]
@@ -46,14 +48,14 @@ theorem finCongr_rotate {n m : ℕ} (h : n = m) (k : Fin n) :
 theorem rotate_succAbove_self {n : ℕ} (j : Fin n) :
     finRotate (n + 1) (j.succ.succAbove j) = j.succ := by
   apply Fin.val_injective
-  simp only [val_rotate, succAbove_succ_val, le_rfl, ite_true, Fin.val_succ]
+  simp only [val_finRotate, succAbove_succ_val, le_rfl, ite_true, Fin.val_succ]
   simp [Nat.succ_lt_succ j.isLt]
 
 /-- The inserted position is followed by the lifted head of the split edge. -/
 theorem rotate_inserted_succ {n : ℕ} (j : Fin n) :
     finRotate (n + 1) j.succ = j.succ.succAbove (finRotate n j) := by
   apply Fin.val_injective
-  simp only [val_rotate, succAbove_succ_val, Fin.val_succ]
+  simp only [val_finRotate, succAbove_succ_val, Fin.val_succ]
   split <;> split <;> simp_all
 
 /-- Away from the split edge the lifted position keeps its successor. -/
@@ -61,7 +63,7 @@ theorem rotate_succAbove_of_ne {n : ℕ} {j k : Fin n} (h : k ≠ j) :
     finRotate (n + 1) (j.succ.succAbove k) = j.succ.succAbove (finRotate n k) := by
   have hval : k.val ≠ j.val := fun heq => h (Fin.val_injective heq)
   apply Fin.val_injective
-  simp only [val_rotate, succAbove_succ_val]
+  simp only [val_finRotate, succAbove_succ_val]
   split <;> split <;> split <;> simp_all <;> omega
 
 /-- Match two cyclic index types, sending zero to the chosen origin. -/
@@ -89,12 +91,6 @@ theorem cycleIndices_first {n m : ℕ} (size : n = m) (origin : Fin m) (i : Fin 
     simpa only [Nat.zero_mod] using hi
   rw [hz, zero_add]
 
-private theorem add_mod_bounded {n a b : ℕ} (ha : a < n) (hb : b < n) :
-    (a + b) % n = if a + b < n then a + b else a + b - n := by
-  split
-  · exact Nat.mod_eq_of_lt (by omega)
-  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-
 /-- Inserting the same edge in two cyclically aligned lists preserves the alignment of old
 positions. The new offset is the lifted position of the original start. -/
 theorem finCycle_succAbove_insert {n : ℕ} (edge k offset : Fin n) :
@@ -106,9 +102,9 @@ theorem finCycle_succAbove_insert {n : ℕ} (edge k offset : Fin n) :
   apply Fin.ext
   change ((edge.succ.succAbove k).val + (j.succ.succAbove offset).val) % (n + 1) =
     (j.succ.succAbove (finCycle offset k)).val
-  rw [add_mod_bounded h₁ h₂]
+  rw [Nat.add_mod_eq_if_lt_of_lt h₁ h₂]
   simp only [Fin.succAbove_succ_val, j, finCycle_apply, Fin.val_add,
-    add_mod_bounded edge.isLt offset.isLt, add_mod_bounded k.isLt offset.isLt]
+    Nat.add_mod_eq_if_lt_of_lt edge.isLt offset.isLt, Nat.add_mod_eq_if_lt_of_lt k.isLt offset.isLt]
   have hi := edge.isLt
   have hk := k.isLt
   have ho := offset.isLt
@@ -123,9 +119,9 @@ theorem finCycle_inserted {n : ℕ} (edge offset : Fin n) :
   have h₂ := (j.succ.succAbove offset).isLt
   apply Fin.ext
   change (edge.succ.val + (j.succ.succAbove offset).val) % (n + 1) = j.succ.val
-  rw [add_mod_bounded h₁ h₂]
+  rw [Nat.add_mod_eq_if_lt_of_lt h₁ h₂]
   simp only [Fin.succAbove_succ_val, j, finCycle_apply, Fin.val_add, Fin.val_succ,
-    add_mod_bounded edge.isLt offset.isLt]
+    Nat.add_mod_eq_if_lt_of_lt edge.isLt offset.isLt]
   have hi := edge.isLt
   have ho := offset.isLt
   split_ifs <;> omega
@@ -284,5 +280,16 @@ theorem strictMono_of_lt_finRotate {α : Type*} [Preorder α] {n : ℕ} (g : Fin
       rw [coe_finRotate_of_ne_last (by simpa [Fin.ext_iff] using i.isLt.ne)]
       rfl
     simpa only [heq] using h i.castSucc (Nat.succ_lt_succ i.isLt)
+
+/-- Two lifted positions are consecutive precisely when their original edge was not split. -/
+theorem succAbove_eq_finRotate_succAbove_iff {n : ℕ} (edge i j : Fin n) :
+    edge.succ.succAbove j = finRotate (n + 1) (edge.succ.succAbove i) ↔
+      i ≠ edge ∧ j = finRotate n i := by
+  by_cases same : i = edge
+  · subst i
+    rw [Fin.rotate_succAbove_self]
+    simp only [Fin.succAbove_ne, ne_eq, not_true_eq_false, false_and]
+  · rw [Fin.rotate_succAbove_of_ne same, Fin.succAbove_right_inj]
+    simp only [same, ne_eq, not_false_eq_true, true_and]
 
 end Fin

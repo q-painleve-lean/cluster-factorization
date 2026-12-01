@@ -73,16 +73,6 @@ theorem cyclePairing_subdivide_inserted {n : ℕ} (edge i : Fin n) :
       (h.symm.trans (Fin.rotate_succAbove_self edge).symm))
   simp only [Fin.succAbove_right_inj, incoming, add_comm]
 
-private theorem rotate_lift_eq {n : ℕ} (edge i j : Fin n) :
-    edge.succ.succAbove j = finRotate (n + 1) (edge.succ.succAbove i) ↔
-      i ≠ edge ∧ j = finRotate n i := by
-  by_cases same : i = edge
-  · subst i
-    rw [Fin.rotate_succAbove_self]
-    simp only [Fin.succAbove_ne, ne_eq, not_true_eq_false, false_and]
-  · rw [Fin.rotate_succAbove_of_ne same, Fin.succAbove_right_inj]
-    simp only [same, ne_eq, not_false_eq_true, true_and]
-
 /-- Contracting the inserted vertex restores off-diagonal intersection counts.
 This identity also handles the two edges of a two-component boundary. -/
 theorem cyclePairing_subdivide_lift_ne {n : ℕ} (edge : Fin n) {i j : Fin n}
@@ -93,7 +83,7 @@ theorem cyclePairing_subdivide_lift_ne {n : ℕ} (edge : Fin n) {i j : Fin n}
       cyclePairing n i j := by
   rw [cyclePairing_ne different, cyclePairing_ne (fun h => different (Fin.succAbove_right_inj.mp h)),
     cyclePairing_subdivide_inserted, cyclePairing_subdivide_inserted]
-  simp only [rotate_lift_eq]
+  simp only [Fin.succAbove_eq_finRotate_succAbove_iff]
   by_cases hi : i = edge
   · subst i
     by_cases hj : j = finRotate n edge

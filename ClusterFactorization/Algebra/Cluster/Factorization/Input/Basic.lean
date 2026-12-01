@@ -12,6 +12,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
 import Mathlib.Tactic.Abel
+import ClusterFactorization.LinearAlgebra.Pi
 
 /-!
 # The specified minimal-lattice pullback
@@ -503,9 +504,11 @@ def RankTenInput.comp (first second : RankTenInput) (agrees : second.source = fi
     (first.comp second h).pullbackEquiv = second.pullbackEquiv.trans first.pullbackEquiv := by
   have action := first.toStructuralInput.comp_pullbackEquiv second.toStructuralInput
     (congrArg RankTenBoundaryCoordinates.toValidatedPresentation h)
-  change (first.comp second h).pullbackEquiv =
-    second.pullbackEquiv.trans ((LinearEquiv.refl ℤ _).trans first.pullbackEquiv) at action
-  simpa only [LinearEquiv.refl_trans] using action
+  -- The structural certificates use the same maps on Fin 10 at both endpoints.
+  change (first.comp second h).pullbackEquiv = second.pullbackEquiv.trans
+    ((LinearEquiv.piCongrLeft' ℤ (fun _ : Fin 10 => ℤ) (finCongr rfl)).trans
+      first.pullbackEquiv) at action
+  simpa only [LinearEquiv.piCongrLeft'_finCongr_self, LinearEquiv.refl_trans] using action
 
 /-- Retaining the directed numbering is closed under concatenation. -/
 theorem RankTenInput.comp_hasIdentityMarking {first second : RankTenInput} (h : second.source = first.target)

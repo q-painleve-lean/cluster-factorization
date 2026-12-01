@@ -12,7 +12,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.Constructions
 
-import Mathlib.Algebra.BigOperators.Intervals
+import ClusterFactorization.Algebra.BigOperators.Nat.Sum
 
 /-! # The triangular monomial count and the finite jet dimension bound -/
 
@@ -26,22 +26,10 @@ abbrev MonomialIndex (d : ℕ) := Σ p : Fin (d + 1), Fin (d + 1 - p.val)
 /-- Normal and tangent exponents of total degree strictly below the order. -/
 abbrev JetIndex (order : ℕ) := Σ n : Fin order, Fin (order - n.val)
 
-private theorem triangular_sum (d : ℕ) :
-    2 * (∑ p : Fin (d + 1), ((d + 1) - p.val)) = (d + 1) * (d + 2) := by
-  rw [Fin.sum_univ_eq_sum_range]
-  have sum_eq :
-      (∑ p ∈ Finset.range (d + 1), (d + 1 - p)) = ∑ n ∈ Finset.range (d + 2), n := by
-    calc
-      _ = ∑ p ∈ Finset.range (d + 2), (d + 1 - p) := by
-        rw [Finset.sum_range_succ (fun p => d + 1 - p) (d + 1), Nat.sub_self, add_zero]
-      _ = _ := Finset.sum_range_reflect (fun n => n) (d + 2)
-  rw [sum_eq, Nat.mul_comm 2, Finset.sum_range_id_mul_two]
-  exact Nat.mul_comm _ _
-
 /-- Twice the number of monomials has the integral triangular formula. -/
 theorem twice_card_monomials (d : ℕ) :
     2 * Fintype.card (MonomialIndex d) = (d + 1) * (d + 2) := by
-  simpa using triangular_sum d
+  simpa using Nat.two_mul_sum_sub_range d
 
 /-- Twice the number of retained coefficients in a jet of the given order. -/
 theorem twice_card_jets (order : ℕ) : 2 * Fintype.card (JetIndex order) = order * (order + 1) := by
