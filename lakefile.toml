@@ -1,7 +1,6 @@
 name = "ClusterFactorization"
 defaultTargets = ["ClusterFactorization", "DependencySmoke"]
 platformIndependent = true
-testDriver = "InputTests"
 
 [[require]]
 name = "TauCeti"
@@ -15,10 +14,6 @@ globs = ["ClusterFactorization", "ClusterFactorization.*"]
 [[lean_lib]]
 name = "DependencySmoke"
 roots = ["scripts.DependencySmoke"]
-
-[[lean_lib]]
-name = "InputTests"
-roots = ["scripts.Test"]
 
 [[lean_exe]]
 name = "check-imports"

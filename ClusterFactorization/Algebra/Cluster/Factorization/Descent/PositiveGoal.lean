@@ -1,0 +1,277 @@
+/-
+Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The ClusterFactorization contributors
+-/
+
+module
+
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Interpolation.Sign
+public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Mutation
+public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.PairedStar
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Hirzebruch.Basic
+
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
+
+/-! # The degrees and multiplicities of an admissible plane-line pullback -/
+
+public section
+
+namespace ClusterFactorization.Descent
+
+variable {p q : PresentationShape}
+
+open Fan
+
+/-- The goal vector determined by the residual isometry and the target plane basis. -/
+def planeLinePullback (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (target : Fan.StarPath planeFan q.fan) : p.LatticeCoordinates :=
+  L (planePathClass q target 1 (fun _ => 0) (fun _ => 0))
+
+theorem planeLinePullback_def (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (target : Fan.StarPath planeFan q.fan) :
+    planeLinePullback L target = L (planePathClass q target 1 (fun _ => 0) (fun _ => 0)) := by
+  unfold planeLinePullback
+  rfl
+
+theorem planeLinePullback_pairing (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
+      (q.fan.gram q.labels.size).toBilin' x y)
+    (target : Fan.StarPath planeFan q.fan) (x : p.LatticeCoordinates) :
+    (p.fan.gram p.labels.size).toBilin' (planeLinePullback L target) x = planeDegree q target (L.symm x) := by
+  rw [planeLinePullback_def, planeDegree_apply]
+  conv_lhs => arg 2; rw [← L.apply_symm_apply x]
+  exact pairing _ _
+
+theorem planeLinePullback_square (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
+      (q.fan.gram q.labels.size).toBilin' x y) (target : Fan.StarPath planeFan q.fan) :
+    (p.fan.gram p.labels.size).toBilin'
+      (planeLinePullback L target) (planeLinePullback L target) = 1 := by
+  simp only [planeLinePullback_def, pairing, planePathClass_pairing, Fintype.sum_sum_type, Sum.elim_inl,
+    Sum.elim_inr, zero_mul, one_mul, Finset.sum_const_zero, add_zero, sub_zero]
+
+theorem planeLinePullback_canonical (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
+      (q.fan.gram q.labels.size).toBilin' x y) (canonical : L q.canonicalClass = p.canonicalClass)
+    (target : Fan.StarPath planeFan q.fan) :
+    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (planeLinePullback L target) = -3 := by
+  rw [planeLinePullback_def, ← canonical, pairing, canonicalClass_planePath _ target, planePathClass_pairing]
+  simp
+
+/-- An admissible pullback of a target plane line has positive degree in the source plane basis. -/
+theorem planeDegree_pos_of_auxiliary_preserves_positiveCone
+    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (positive : ∀ x, x ∈ LinearMap.BilinForm.positiveCone (q.fan.gram q.labels.size).toBilin' q.numericalMonoid →
+      L x ∈ LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid)
+    (source : Fan.StarPath planeFan p.fan) (target : Fan.StarPath planeFan q.fan) :
+    0 < planeDegree p source (planeLinePullback L target) :=
+  planeDegree_pos_of_mem_positiveCone p source _ (positive _ (planeLine_mem_positiveCone q target))
+
+/-- The multiple at any positive numerical exceptional class can be read as a
+nonnegative plane degree on the target. -/
+theorem planeLine_pairing_nonneg_of_auxiliary_preserves_exceptionals
+    (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
+    (pairing : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
+      (q.fan.gram q.labels.size).toBilin' x y)
+    (exceptional : ∀ x, x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
+      (q.fan.gram q.labels.size).toBilin' q.canonicalClass q.numericalMonoid ↔
+      L x ∈ LinearMap.BilinForm.positiveNumericalExceptionals
+        (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid)
+    (target : Fan.StarPath planeFan q.fan) (P : p.LatticeCoordinates)
+    (positive : P ∈ LinearMap.BilinForm.positiveNumericalExceptionals
+      (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid) :
+    0 ≤ (p.fan.gram p.labels.size).toBilin'
+      (planeLinePullback L target) P := by
+  have before : L.symm P ∈ LinearMap.BilinForm.positiveNumericalExceptionals
+      (q.fan.gram q.labels.size).toBilin' q.canonicalClass q.numericalMonoid := by
+    apply (exceptional _).mpr
+    rwa [L.apply_symm_apply]
+  have member : L.symm P ∈ q.numericalMonoid :=
+    ((LinearMap.BilinForm.mem_positiveNumericalExceptionals _ _ _ _).mp before).2.2
+  rw [planeLinePullback_pairing L pairing]
+  exact planeDegree_nonnegative_on_numericalMonoid q target member
+
+end ClusterFactorization.Descent
+
+namespace ClusterFactorization.Boundary.AlignedSynchronization
+
+open Descent
+
+variable {input : StructuralInput} (sync : AlignedSynchronization input)
+  (marking : input.HasIdentityMarking)
+
+/-- The class whose degree the descent reduces, in the synchronized source lattice. -/
+def goalClass (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    sync.source.action.val.target.shape.LatticeCoordinates :=
+  planeLinePullback (sync.pullback marking) path
+
+theorem goalClass_def (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    sync.goalClass marking path = planeLinePullback (sync.pullback marking) path := by
+  unfold goalClass
+  rfl
+
+theorem goalClass_square (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let p := sync.source.action.val.target.shape
+    let H := sync.goalClass marking path
+    (p.fan.gram p.labels.size).toBilin' H H = 1 := by
+  dsimp only
+  rw [goalClass_def]
+  exact planeLinePullback_square _ (sync.pullback_pairing marking) path
+
+theorem canonicalClass_pair_goalClass (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let p := sync.source.action.val.target.shape
+    (p.fan.gram p.labels.size).toBilin' p.canonicalClass (sync.goalClass marking path) = -3 := by
+  dsimp only
+  rw [goalClass_def]
+  exact planeLinePullback_canonical _ (sync.pullback_pairing marking) (sync.pullback_canonical marking) path
+
+/-- Padding a root preserves the goal pairing against classes pulled back from the source base. -/
+theorem prepareRoot_goalClass_pairing {base : Fan}
+    (source : Fan.StarPath base sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (root : Fin base.rays.size) (x : ∀ r, base.Coordinates r) :
+    let p := sync.source.action.val.target.shape
+    let out := sync.prepareRoot source target root
+    let r := out.source.labels.size
+    (out.source.fan.gram r).toBilin' (out.synchronized.goalClass marking out.targetPath)
+      (out.sourcePath.pullback r (base.starPullback root r (x r))) =
+    (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target)
+      (source.pullback p.labels.size (x p.labels.size)) := by
+  simpa only [goalClass_def, planeLinePullback_def, planePathClass_line_eq_pullback] using
+    sync.prepareRoot_pairing marking source target root x (fun r => planeClass r 1 (fun _ => 0))
+
+/-- The plane goal class is transported by the inverse of an actual source mutation. -/
+theorem goalClass_mutateSource {k : Fin sync.source.action.val.target.shape.labels.size}
+    {r : PresentationShape.MutationResult sync.source.action.val.target.shape k}
+    (computed : sync.source.action.val.target.shape.mutate k = .ok r)
+    (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let out := sync.mutateSource computed
+    let shape : out.source.action.val.target.shape = r.shape := out.source.shape
+    (shape ▸ out.goalClass marking path : r.shape.LatticeCoordinates) =
+      r.auxiliaryPullback.equivalence.symm (sync.goalClass marking path) := by
+  apply r.auxiliaryPullback.equivalence.eq_symm_apply.mpr
+  exact sync.mutateSource_pullback marking computed (planePathClass _ path 1 (fun _ => 0) (fun _ => 0))
+
+/-- Reframing the source transports the pulled back target line by the inverse frame change. -/
+theorem goalClass_inSourceFrame {f : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let out := sync.inSourceFrame e
+    let shape := sync.inSourceFrame_source_shape e
+    let p := sync.source.action.val.target.shape
+    (shape ▸ out.val.goalClass marking (sync.inSourceFrame_targetPath e target) :
+      (p.inFrame e).LatticeCoordinates) = (p.inFramePullback e).symm (sync.goalClass marking target) := by
+  let p := sync.source.action.val.target.shape
+  let out := sync.inSourceFrame e
+  let shape := sync.inSourceFrame_source_shape e
+  let target_eq := congrArg (fun step => step.val.target.shape) out.property.2
+  let line := planePathClass sync.target.action.val.target.shape target 1 (fun _ => 0) (fun _ => 0)
+  apply (p.inFramePullback e).eq_symm_apply.mpr
+  have replay := sync.inSourceFrame_pullback marking e line
+  dsimp only at replay
+  change p.inFramePullback e (shape ▸ out.val.pullback marking (target_eq.symm ▸ line)) = _ at replay
+  rw [planePathClass_toEndpoint target_eq target 1 (fun _ => 0) (fun _ => 0)] at replay
+  rw [sync.inSourceFrame_targetPath_eq e target]
+  exact replay
+
+theorem goalClass_mem_positiveCone (valid : input.Admissible)
+    (path : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let p := sync.source.action.val.target.shape
+    sync.goalClass marking path ∈ LinearMap.BilinForm.positiveCone (p.fan.gram p.labels.size).toBilin' p.numericalMonoid := by
+  let q := sync.target.action.val.target.shape
+  dsimp only
+  rw [goalClass_def, planeLinePullback_def]
+  rw [← (sync.pullback_admissible marking valid).1]
+  exact ⟨_, planeLine_mem_positiveCone q path, rfl⟩
+
+theorem goalClass_planeDegree_pos (valid : input.Admissible)
+    (source : Fan.StarPath planeFan sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    0 < planeDegree _ source (sync.goalClass marking target) :=
+  planeDegree_pos_of_mem_positiveCone _ source _ (sync.goalClass_mem_positiveCone marking valid target)
+
+/-- Every total-transform center on the source meets the plane goal class nonnegatively. -/
+theorem goalClass_pairing_nonneg (valid : input.Admissible)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (P : sync.source.action.val.target.shape.LatticeCoordinates)
+    (positive : let p := sync.source.action.val.target.shape
+      P ∈ LinearMap.BilinForm.positiveNumericalExceptionals (p.fan.gram p.labels.size).toBilin'
+        p.canonicalClass p.numericalMonoid) :
+    let p := sync.source.action.val.target.shape
+    0 ≤ (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) P := by
+  apply planeLine_pairing_nonneg_of_auxiliary_preserves_exceptionals (sync.pullback marking)
+    (sync.pullback_pairing marking) _ target P positive
+  intro x
+  rw [← (sync.pullback_admissible marking valid).2]
+  exact ⟨fun mem => ⟨x, mem, rfl⟩, fun ⟨y, mem, eq⟩ => (sync.pullback marking).injective eq ▸ mem⟩
+
+theorem goalClass_boundary (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (u : Fin sync.source.action.val.target.shape.fan.rays.size) :
+    let p := sync.source.action.val.target.shape
+    let B := (p.fan.gram p.labels.size).toBilin'
+    B (sync.goalClass marking target) (p.boundaryClass u) = 0 ∨
+      B (sync.goalClass marking target) (p.boundaryClass u) = 1 := by
+  let p := sync.source.action.val.target.shape
+  let q := sync.target.action.val.target.shape
+  let e : Fin q.cycle.vertices.length ≃ Fin p.cycle.vertices.length := finCongr sync.cycleSize
+  let i := e.symm (p.rayOfVertex.symm u)
+  have onBoundary : sync.pullback marking (q.boundaryClass (q.rayOfVertex i)) = p.boundaryClass u := by
+    exact (sync.pullback_boundary marking i).trans (congrArg p.boundaryClass
+      ((congrArg p.rayOfVertex (e.apply_symm_apply (p.rayOfVertex.symm u))).trans
+        (p.rayOfVertex.apply_symm_apply u)))
+  dsimp only
+  rw [goalClass_def, planeLinePullback_pairing _ (sync.pullback_pairing marking), ← onBoundary,
+    LinearEquiv.symm_apply_apply]
+  exact planeDegree_boundary_zero_or_one q target _
+
+theorem goalClass_toric_nonneg (valid : input.Admissible)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (u : Fin sync.source.action.val.target.shape.fan.rays.size) :
+    let p := sync.source.action.val.target.shape
+    0 ≤ (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target)
+      (p.fan.toricBoundary p.labels.size u) := by
+  dsimp only
+  rw [PresentationShape.toricBoundary_eq_boundary_add_exceptional, map_add, map_sum]
+  apply add_nonneg
+  · rcases sync.goalClass_boundary marking target u with h | h
+    · rw [h]
+    · rw [h]
+      decide
+  · exact Finset.sum_nonneg fun i _ =>
+      sync.goalClass_pairing_nonneg marking valid target _ (PresentationShape.label_mem_positiveNumericalExceptionals _ i)
+
+/-- The pullback of the target line pairs with a strict boundary by an integer between zero and one. -/
+theorem goalClass_boundary_bounds {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (u : Fin sync.source.action.val.target.shape.fan.rays.size) :
+    let p := sync.source.action.val.target.shape
+    let pairing := (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) (p.boundaryClass u)
+    0 ≤ pairing ∧ pairing ≤ 1 := by
+  dsimp only
+  rcases sync.goalClass_boundary marking target u with h | h
+  · simp [h]
+  · simp [h]
+
+/-- The pullback of the target line has nonnegative intersection with every strict boundary. -/
+theorem goalClass_boundary_nonnegative {input : StructuralInput} (sync : AlignedSynchronization input)
+    (marking : input.HasIdentityMarking)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan)
+    (u : Fin sync.source.action.val.target.shape.fan.rays.size) :
+    let p := sync.source.action.val.target.shape
+    0 ≤ (p.fan.gram p.labels.size).toBilin' (sync.goalClass marking target) (p.boundaryClass u) := by
+  exact (sync.goalClass_boundary_bounds marking target u).1
+
+/-- The two Hirzebruch coefficients satisfy the descent bounds in arbitrary rank. -/
+theorem goalClass_ruled_bounds (valid : input.Admissible) (k : ℕ) {base : Fan}
+    (frame : Fan.FrameChange (hirzebruchFan k) base)
+    (source : Fan.StarPath base sync.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan sync.target.action.val.target.shape.fan) :
+    let p := sync.source.action.val.target.shape
+    let classes := hirzebruchPathCoefficients p k frame source (sync.goalClass marking target)
+    0 < classes.sectionCoeff ∧ k * classes.sectionCoeff ≤ classes.fiberCoeff :=
+  hirzebruchPathCoefficients_bounds _ k frame source _
+    (sync.goalClass_square marking target)
+    (sync.goalClass_toric_nonneg marking valid target)
+
+end ClusterFactorization.Boundary.AlignedSynchronization

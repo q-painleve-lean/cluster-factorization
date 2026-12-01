@@ -1,0 +1,190 @@
+/-
+Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The ClusterFactorization contributors
+-/
+
+module
+
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null.Index
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Norm
+import ClusterFactorization.Data.ZMod.Two
+import ClusterFactorization.Data.ZMod.Three
+import ClusterFactorization.LinearAlgebra.Matrix.Minors
+import ClusterFactorization.Algebra.Module.Primitive
+import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
+
+/-! # Extending a signed identification of charge minors to the ray lattice -/
+
+public section
+
+open scoped BigOperators
+
+namespace ClusterFactorization.Boundary
+
+private theorem PrimitiveNullCoordinates.exists_weight_not_dvd (data : PrimitiveNullCoordinates) {d : ℕ}
+    (positive : 0 < d) (nonunit : d ≠ 1) :
+    ∃ i, ¬(d : ℤ) ∣ ((Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i := by
+  let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
+  have primitive : TauCeti.IsPrimitive w := data.chargeKernelEquiv_symm_delta_isPrimitive
+  by_contra! all
+  classical
+  let y (i : Fin data.shape.labels.size) := (all i).choose
+  have value : w.val = d • y := by
+    ext i
+    exact (all i).choose_spec
+  have kernel : y ∈ (chargeMap data.shape.charge).ker := by
+    have h : (d : ℤ) • chargeMap data.shape.charge y = 0 := by
+      rw [natCast_zsmul, ← map_nsmul, ← value]
+      exact w.property
+    exact LinearMap.mem_ker.mpr ((smul_eq_zero.mp h).resolve_left (by exact_mod_cast positive.ne'))
+  exact nonunit (primitive.eq_one_of_eq_nsmul (w := ⟨y, kernel⟩) (Subtype.ext value))
+
+private theorem normalized_slope_dvd (data : PrimitiveNullCoordinates)
+    (E : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ) (a a' b c u : Fin data.shape.labels.size → ℤ)
+    (t : ℤ) (pivot : Fin data.shape.labels.size)
+    (first : ∀ i, (E (data.shape.charge i)).1 = a i)
+    (second : ∀ i, (E (data.shape.charge i)).2 = b i)
+    (atPivot : b pivot = 0) (scaled : ∀ i, b i = (data.shape.chargeIndex : ℤ) * c i)
+    (slope : ∀ i, a' i = a i + t * c i) (bezout : ∑ i, c i * u i = 1)
+    (before : data.shape.chargeIndex ≠ 1 → ∀ i, ¬ (data.shape.chargeIndex : ℤ) ∣ a i)
+    (after : data.shape.chargeIndex ≠ 1 → ∀ i, ¬ (data.shape.chargeIndex : ℤ) ∣ a' i) :
+    (data.shape.chargeIndex : ℤ) ∣ t := by
+  rcases data.chargeIndex_cases with ⟨_, h⟩ | ⟨_, h⟩ | ⟨nine, h⟩
+  · simp [h]
+  · have hn : data.shape.chargeIndex ≠ 1 := by omega
+    simpa only [h, Nat.cast_ofNat] using
+      ZMod.two_dvd_scalar_of_odd_rows a a' c t (by simpa only [h, Nat.cast_ofNat] using before hn)
+        (by simpa only [h, Nat.cast_ofNat] using after hn) slope u bezout
+  · have hn : data.shape.chargeIndex ≠ 1 := by omega
+    let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
+    have min : ∀ i j, (3 : ℤ) ∣ rayDet (data.shape.charge i) (data.shape.charge j) := by
+      apply (data.shape.dvd_chargeIndex_iff _).mp
+      rw [h, Nat.cast_ofNat]
+    have square := Boundary.Coordinates.chargeKernelEquiv_square_mod data.contraction_eq w 3 min
+    dsimp only at square
+    rw [LinearEquiv.apply_symm_apply, data.delta_square, Int.modEq_iff_dvd, sub_neg_eq_add, zero_add] at square
+    have zero : ∑ i, w.val i • E (data.shape.charge i) = 0 := by
+      have kernel := (chargeMap_apply data.shape.charge w.val).symm.trans (LinearMap.mem_ker.mp w.property)
+      simpa only [map_sum, map_smul, map_zero] using congrArg E kernel
+    have sumA : ∑ i, a i * w.val i = 0 := by
+      have eq := congrArg (fun v : ℤ × ℤ => v.1) zero
+      change (∑ i, w.val i • E (data.shape.charge i)).1 = (0 : ℤ) at eq
+      simpa only [Prod.fst_sum, Prod.smul_fst, smul_eq_mul, first, mul_comm (w.val _)] using eq
+    have sumC : ∑ i, c i * w.val i = 0 := by
+      apply mul_left_cancel₀ (show (3 : ℤ) ≠ 0 by decide)
+      have eq := congrArg (fun v : ℤ × ℤ => v.2) zero
+      change (∑ i, w.val i • E (data.shape.charge i)).2 = (0 : ℤ) at eq
+      simpa only [Prod.snd_sum, Prod.smul_snd, smul_eq_mul, second, mul_comm (w.val _),
+        scaled, h, Nat.cast_ofNat, mul_assoc, ← Finset.mul_sum, mul_zero] using eq
+    have cp : c pivot = 0 := by
+      have eq := scaled pivot
+      rw [atPivot, h, Nat.cast_ofNat] at eq
+      exact (mul_eq_zero.mp eq.symm).resolve_left (by decide)
+    have size : data.shape.labels.size = 3 := by
+      have count := data.labelCount_add_boundary
+      omega
+    let e := finCongr size.symm
+    rw [h, Nat.cast_ofNat]
+    apply ZMod.three_dvd_scalar_of_weighted_rows (a ∘ e) (a' ∘ e) (c ∘ e) (w.val ∘ e) (u ∘ e) t (e.symm pivot)
+    · intro i
+      exact (show ∀ j, ¬ (3 : ℤ) ∣ a j by simpa only [h, Nat.cast_ofNat] using before hn) (e i)
+    · intro i
+      exact (show ∀ j, ¬ (3 : ℤ) ∣ a' j by simpa only [h, Nat.cast_ofNat] using after hn) (e i)
+    · simpa only [Function.comp_apply, Equiv.apply_symm_apply] using cp
+    · exact fun i => slope (e i)
+    · exact (e.sum_comp fun i => c i * u i).trans bezout
+    · exact (e.sum_comp fun i => a i * w.val i).trans sumA
+    · exact (e.sum_comp fun i => c i * w.val i).trans sumC
+    · exact (e.sum_comp fun i => w.val i ^ 2).symm ▸ square
+    · obtain ⟨j, hj⟩ := data.exists_weight_not_dvd (d := 3) (by decide) (by decide)
+      have hj' : ¬ (3 : ℤ) ∣ w.val j := hj
+      exact ⟨e.symm j, by simpa only [Function.comp_apply, Equiv.apply_symm_apply] using hj'⟩
+
+/-- A signed identification of the charge minors extends uniquely to an integral
+linear equivalence of the entire ray lattice. The sign is its action on determinants. -/
+theorem PrimitiveNullCoordinates.existsUnique_chargeLatticeEquiv (source target : PrimitiveNullCoordinates)
+    (labels : Fin source.shape.labels.size ≃ Fin target.shape.labels.size) (s : ℤˣ)
+    (signed : ∀ i j, rayDet (target.shape.charge (labels i)) (target.shape.charge (labels j)) =
+      (s : ℤ) * rayDet (source.shape.charge i) (source.shape.charge j)) :
+    ∃! F : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ,
+      (∀ i, F (source.shape.charge i) = target.shape.charge (labels i)) ∧
+      ∀ x y, rayDet (F x) (F y) = (s : ℤ) * rayDet x y := by
+  -- Normalize both coordinate systems using the corresponding charge as first basis vector.
+  obtain ⟨i, j, indep⟩ := source.shape.hasRankTwoCharges_iff.mp source.hasRankTwoCharges
+  let p := source.shape
+  let q := target.shape
+  let E := Fan.rayBasisCoordinates (p.charge i) (p.chargeSuccessorRay i) (p.det_chargeSuccessorRay i)
+  let E' := Fan.rayBasisCoordinates (q.charge (labels i)) (q.chargeSuccessorRay (labels i))
+    (q.det_chargeSuccessorRay (labels i))
+  let a (l : Fin p.labels.size) := (E (p.charge l)).1
+  let b (l : Fin p.labels.size) := (E (p.charge l)).2
+  let a' (l : Fin p.labels.size) := (E' (q.charge (labels l))).1
+  let b' (l : Fin p.labels.size) := (E' (q.charge (labels l))).2
+  have bs (l : Fin p.labels.size) : b l = rayDet (p.charge i) (p.charge l) := by
+    simp only [b, E, Fan.rayBasisCoordinates_apply]
+  have bt (l : Fin p.labels.size) : b' l = (s : ℤ) * b l := by
+    simpa only [b', E', Fan.rayBasisCoordinates_apply, bs] using signed i l
+  have invariant (k l : Fin p.labels.size) : a' k * b l - a' l * b k = a k * b l - a l * b k := by
+    apply mul_left_cancel₀ (Units.ne_zero s)
+    have targetEq : rayDet (E' (q.charge (labels k))) (E' (q.charge (labels l))) =
+        rayDet (q.charge (labels k)) (q.charge (labels l)) :=
+      Fan.rayBasisCoordinates_preserves_det _ _ (q.det_chargeSuccessorRay (labels i)) _ _
+    have sourceEq : rayDet (E (p.charge k)) (E (p.charge l)) = rayDet (p.charge k) (p.charge l) :=
+      Fan.rayBasisCoordinates_preserves_det _ _ (p.det_chargeSuccessorRay i) _ _
+    have h := (targetEq.trans (signed k l)).trans (congrArg ((s : ℤ) * ·) sourceEq.symm)
+    simp only [rayDet, Matrix.det_fin_two_of] at h
+    change a' k * b' l - a' l * b' k = (s : ℤ) * (a k * b l - a l * b k) at h
+    rw [bt, bt] at h
+    linear_combination h
+  have normalizedGcd : Finset.univ.gcd b = (p.chargeIndex : ℤ) := by
+    rw [show b = (fun l => rayDet (p.charge i) (p.charge l)) from funext bs]
+    exact (p.int_chargeIndex_eq_transverse_gcd i).symm
+  have dpos : 0 < (p.chargeIndex : ℤ) := by exact_mod_cast (PresentationShape.chargeIndex_pos source.hasRankTwoCharges)
+  obtain ⟨c, t, scaled, ⟨u, bezout⟩, slope⟩ := Matrix.exists_primitiveRow_eq_add_mul_of_minors_eq a a' b _ dpos.ne' normalizedGcd invariant
+  have bzero : b i = 0 := (bs i).trans (rayDet_self _)
+  have before (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a l :=
+    (E.isPrimitive_iff.mpr (p.charge_isPrimitive l)).not_dvd_fst_of_dvd_snd hn ⟨c l, scaled l⟩
+  have after (hn : p.chargeIndex ≠ 1) (l : Fin p.labels.size) : ¬ (p.chargeIndex : ℤ) ∣ a' l := by
+    apply (E'.isPrimitive_iff.mpr (q.charge_isPrimitive (labels l))).not_dvd_fst_of_dvd_snd hn
+    change (p.chargeIndex : ℤ) ∣ b' l
+    rw [bt]
+    exact (show (p.chargeIndex : ℤ) ∣ b l from ⟨c l, scaled l⟩).mul_left _
+  -- The slope difference is integral, so a signed shear aligns the two coordinate systems.
+  obtain ⟨k, shift⟩ := normalized_slope_dvd source E a a' b c u t i
+    (fun _ => rfl) (fun _ => rfl) bzero scaled slope bezout before after
+  let F := E.trans ((signedShear s k).trans E'.symm)
+  have charges (l : Fin p.labels.size) : F (p.charge l) = q.charge (labels l) := by
+    apply E'.injective
+    simp only [F, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply, signedShear_apply]
+    change (a l + k * b l, (s : ℤ) * b l) = (a' l, b' l)
+    rw [bt, slope, shift, scaled]
+    congr 1
+    ring
+  have det (x y : ℤ × ℤ) : rayDet (F x) (F y) = (s : ℤ) * rayDet x y := by
+    calc
+      _ = rayDet (E' (F x)) (E' (F y)) :=
+        (Fan.rayBasisCoordinates_preserves_det _ _ (q.det_chargeSuccessorRay (labels i)) _ _).symm
+      _ = (s : ℤ) * rayDet (E x) (E y) := by
+        simpa only [F, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply] using
+          rayDet_signedShear s k (E x) (E y)
+      _ = _ := congrArg ((s : ℤ) * ·)
+        (Fan.rayBasisCoordinates_preserves_det _ _ (p.det_chargeSuccessorRay i) _ _)
+  -- Agreement on the independent charges determines both basis images.
+  refine ⟨F, ⟨charges, det⟩, fun F' h => ?_⟩
+  have first_equal : F' (p.charge i) = F (p.charge i) := (h.1 i).trans (charges i).symm
+  have second_equal : F' (p.chargeSuccessorRay i) = F (p.chargeSuccessorRay i) := by
+    apply smul_right_injective (M := ℤ × ℤ) indep
+    have coords := Fan.determinant_coordinates (p.charge i) (p.chargeSuccessorRay i) (p.charge j)
+      (p.det_chargeSuccessorRay i)
+    have fj := congrArg F coords
+    have fj' := congrArg F' coords
+    simp only [map_add, map_smul] at fj fj'
+    rw [first_equal, h.1 j, ← charges j] at fj'
+    exact add_left_cancel (fj'.trans fj.symm)
+  apply LinearEquiv.ext
+  intro x
+  rw [← Fan.determinant_coordinates (p.charge i) (p.chargeSuccessorRay i) x (p.det_chargeSuccessorRay i)]
+  simp only [map_add, map_smul, first_equal, second_equal]
+
+end ClusterFactorization.Boundary
