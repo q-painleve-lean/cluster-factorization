@@ -9,6 +9,8 @@ module
 public import ClusterFactorization.LinearAlgebra.FreeModule.Int.Coordinates
 public import Mathlib.LinearAlgebra.Matrix.BilinearForm
 
+import Mathlib.LinearAlgebra.Determinant
+
 /-! # Finite matrix certification of boundary pullbacks -/
 
 public section
@@ -101,6 +103,18 @@ theorem BoundaryPullback.equiv_boundary {d n : ℕ}
   calc
     _ = A.toLin' (targetBoundary j) := DFunLike.congr_fun pullback.equiv_eq _
     _ = _ := by rw [Matrix.toLin'_apply, pullback.boundary_eq]
+
+/-- The matrix of a certified integral pullback is unimodular in every rank. -/
+theorem BoundaryPullback.isUnit_det {d n : ℕ}
+    {sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ}
+    {sourceBoundary targetBoundary : Fin n → Fin d → ℤ} {A : Matrix (Fin d) (Fin d) ℤ}
+    (pullback : BoundaryPullback sourceGram targetGram sourceBoundary targetBoundary A) :
+    IsUnit A.det := by
+  let standard := Pi.basisFun ℤ (Fin d)
+  have unit := pullback.equiv.isUnit_det standard standard
+  -- The matrix in the two standard bases is the standard-coordinate matrix.
+  change IsUnit pullback.equiv.toLinearMap.toMatrix'.det at unit
+  rwa [pullback.equiv_eq, LinearMap.toMatrix'_toLin'] at unit
 
 @[expose] def BoundaryPullback.refl {d n : ℕ} (gram : Matrix (Fin d) (Fin d) ℤ)
     (boundary : Fin n → Fin d → ℤ) : BoundaryPullback gram gram boundary boundary 1 :=

@@ -6,7 +6,6 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Basic
 public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Admissibility
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Frame
 
@@ -17,13 +16,6 @@ import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalT
 public section
 
 namespace ClusterFactorization.PresentationShape
-
-/-- Restrict a fan frame change without recomputing the source certificate. -/
-def frameRankTenStep (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
-    (source : { c : RankTenBoundaryCoordinates // c.shape = p }) :
-    RankTenInput.AuxiliaryStep (p.inFramePullback e) source := by
-  exact RankTenInput.ofMarkedAuxiliary (p.inFramePullback e) (p.inFramePullback_pairing e)
-    (p.inFrame_coordinateCount e) rfl rfl rfl (p.inFramePullback_marked e) source
 
 /-- Restrict a frame change on any validated contracted lattice. -/
 def frameStructuralStep (source : Boundary.ValidatedPresentation) {f : Fan}

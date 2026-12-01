@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
 public import ClusterFactorization.Combinatorics.Graph.Cycle.Addresses
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Contraction
 
@@ -24,7 +24,6 @@ open Boundary
 inductive HistoryOrderError
   | invalidHistory (error : History.InputError)
   | differentLeaves
-  | invalidPullback (error : RankTenInputError)
   | invalidStructure (error : StructuralInput.Error)
   deriving DecidableEq, Repr
 
@@ -151,11 +150,6 @@ private theorem decodeHistoryOrder_serializes {p : PresentationShape} {steps : A
       exact History.validate_serializes decoded
     · cases checked
 
-/-- Check and replay a new insertion order for the same marked subdivision trees. -/
-def reorderHistoryRankTen (p : PresentationShape) (steps : Array ℕ) : Except HistoryOrderError RankTenInput := do
-  let order ← p.decodeHistoryOrder steps
-  (RankTenInput.validatePreservingStep p order.shape rfl LinearMap.id).mapError .invalidPullback
-
 /-- Change the insertion order using the general specified lattices. -/
 def reorderHistoryStructural (source : ValidatedPresentation) (steps : Array ℕ) :
     Except HistoryOrderError {step : StructuralInput // step.source = source} := do
@@ -262,62 +256,6 @@ private theorem HistoryOrder.structuralStep (source : ValidatedPresentation) (or
     (LinearEquiv.refl ℤ _).toLinearMap from rfl, seen]
   rfl
 
-private def HistoryOrder.step (source : RankTenBoundaryCoordinates) (order : HistoryOrder source.shape)
-    (target : RankTenBoundaryCoordinates) (shape : target.shape = order.shape) :
-    RankTenInput.AuxiliaryStep (q := order.shape) (LinearEquiv.refl ℤ source.shape.LatticeCoordinates) ⟨source, rfl⟩ := by
-  let p := source.shape
-  let q := order.shape
-  let t : Coordinates order.shape 10 := shape ▸ target.contracted
-  have computed (z : PresentationShape) (hz : target.shape = z) :
-      Boundary.coordinates z = .ok ⟨10, (hz ▸ target.contracted : Coordinates z 10)⟩ := by
-    subst z
-    exact target.contraction_eq
-  let R := order.restriction source.contraction_eq (computed q shape)
-  have hn : target.shape.n = source.shape.n :=
-    (congrArg PresentationShape.n shape).trans (show order.shape.n = source.shape.n from rfl)
-  let marking : BoundaryMarking source.shape.n := ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩
-  have hpair (x y : Fin 10 → ℤ) :
-      source.contracted.gram.toBilin' (R.val x) (R.val y) = target.contracted.gram.toBilin' x y := by
-    rw [← source.contracted.pairing, R.property, R.property]
-    exact (t.pairing x y).trans (congrArg (fun A => A.toBilin' x y) (target.contracted.gram_castShape shape))
-  have hboundary (i : Fin target.shape.n) :
-      R.val (target.boundary i) = source.boundary (marking.vertices (finCongr hn i)) := by
-    rw [BoundaryMarking.vertices_preserving_zero, ← source.boundaryAt_eq]
-    have atTarget (z : PresentationShape) (hz : target.shape = z) :
-        (hz ▸ target.contracted : Coordinates z 10).boundaryAt (finCongr (congrArg PresentationShape.n hz) i) =
-          target.boundary i := by
-      subst z
-      exact target.boundaryAt_eq _
-    rw [← atTarget q shape]
-    exact order.restriction_boundaryAt source.contraction_eq (computed q shape) (finCongr hn i)
-  let action := RankTenInput.ofLinearEquiv source target hn marking R.val hpair hboundary
-  have hs : action.source = source := RankTenInput.ofLinearEquiv_source
-  have ht : action.target = target := RankTenInput.ofLinearEquiv_target
-  have hm : action.HasIdentityMarking := by
-    apply action.hasIdentityMarking_iff.mpr
-    have chosen : HEq action.marking marking := RankTenInput.ofLinearEquiv_marking
-    exact eq_of_heq (chosen.trans (BoundaryMarking.heq_of_fields
-      (congrArg (fun d : RankTenBoundaryCoordinates => d.shape.n) hs.symm) rfl rfl))
-  refine ⟨action, hs, (congrArg RankTenBoundaryCoordinates.shape ht).trans shape, hm, ?_⟩
-  intro x
-  rw [RankTenBoundaryCoordinates.contracted_cast_of_eq ht shape, RankTenInput.ofLinearEquiv_pullbackEquiv]
-  exact (R.property x).symm
-
-private theorem HistoryOrder.step_reorders (source : RankTenBoundaryCoordinates) (order : HistoryOrder source.shape)
-    (target : RankTenBoundaryCoordinates) (shape : target.shape = order.shape) :
-    source.shape.reorderHistoryRankTen order.history.edgeIndices.toArray = .ok (order.step source target shape).input := by
-  let result := order.step source target shape
-  have validated : RankTenInput.validatePreservingStep source.shape order.shape rfl LinearMap.id = .ok result.input := by
-    apply result.input.validatePreservingStep_eq_ok (congrArg RankTenBoundaryCoordinates.shape result.source_eq)
-      result.target_shape rfl result.marking_eq LinearMap.id
-    intro x
-    rw [RankTenBoundaryCoordinates.contracted_cast_of_eq result.source_eq rfl]
-    exact result.embedding_apply x
-  unfold reorderHistoryRankTen decodeHistoryOrder
-  rw [order.history.validate_edgeIndices]
-  simp only [Except.mapError, bind, Except.bind, dite_eq_left order.leaves, pure, Except.pure]
-  exact congrArg (fun check => check.mapError HistoryOrderError.invalidPullback) validated
-
 private theorem transportHistoryRecord {n m : ℕ} (size : n = m)
     (h : Σ c : Cycle n, History n c) :
     let k : Σ c : Cycle m, History m c := size ▸ h
@@ -374,35 +312,5 @@ theorem reorderHistoryStructural_toShape (source target : ValidatedPresentation)
   change reorderHistoryStructural source target.shape.history.edgeIndices.toArray = _
   rw [← endpoint.property.2, seen]
   exact congrArg Except.ok (Subtype.ext input.symm)
-
-/-- Two checked histories with the same ordered leaves and the same decorated fan
-are related by the history move with identity auxiliary action. -/
-def reorderHistoryRankTen_toShape {p : PresentationShape} (source : {c : RankTenBoundaryCoordinates // c.shape = p})
-    (target : RankTenBoundaryCoordinates)
-    (raw : { p.toRaw with nodeHistory := target.shape.toRaw.nodeHistory } = target.shape.toRaw)
-    (leaves : target.shape.history.addressed.leaves = p.history.addressed.leaves)
-    (sameFan : target.shape.fan = p.fan) (labelCount : target.shape.labels.size = p.labels.size) :
-    {step : RankTenInput.AuxiliaryStep (p := p) (q := target.shape)
-        (Eq.ndrec (motive := fun f => target.shape.LatticeCoordinates ≃ₗ[ℤ] f.Coordinates p.labels.size)
-          (LinearEquiv.cast (R := ℤ) (M := target.shape.fan.Coordinates) labelCount) sameFan) source //
-      source.val.shape.reorderHistoryRankTen target.shape.toRaw.nodeHistory = .ok step.input } := by
-  obtain ⟨source, sourceEq⟩ := source
-  subst p
-  let endpoint := HistoryOrder.toShape source.shape target.shape raw leaves
-  let order := endpoint.val
-  have eq : order.shape = target.shape := endpoint.property.1
-  have certificate := order.step_reorders source target eq.symm
-  change source.shape.reorderHistoryRankTen order.history.edgeIndices.toArray = _ at certificate
-  rw [endpoint.property.2] at certificate
-  let castStep (q : PresentationShape)
-      (h : q = order.shape) (hFan : q.fan = source.shape.fan) (hCount : q.labels.size = source.shape.labels.size) :
-      {step : RankTenInput.AuxiliaryStep (q := q)
-          (Eq.ndrec (motive := fun f => q.LatticeCoordinates ≃ₗ[ℤ] f.Coordinates source.shape.labels.size)
-            (LinearEquiv.cast (R := ℤ) (M := q.fan.Coordinates) hCount) hFan) ⟨source, rfl⟩ //
-        step.input = (order.step source target eq.symm).input } := by
-    subst q
-    exact ⟨order.step source target eq.symm, rfl⟩
-  let out := castStep target.shape eq.symm sameFan labelCount
-  exact ⟨out.val, certificate.trans (congrArg Except.ok out.property.symm)⟩
 
 end ClusterFactorization.PresentationShape

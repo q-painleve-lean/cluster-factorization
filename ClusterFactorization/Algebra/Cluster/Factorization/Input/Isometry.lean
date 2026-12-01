@@ -6,7 +6,7 @@ Authors: The ClusterFactorization contributors
 
 module
 
-public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Basic
+public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.IntegralLattice
 public import TauCeti.LinearAlgebra.IntegralLattice.Isometry.Matrix
 
@@ -19,7 +19,7 @@ namespace ClusterFactorization
 open Matrix TauCeti
 
 /-- A validated pullback determines an integral lattice isometry from target to source. -/
-noncomputable def RankTenInput.integralIsometry (input : RankTenInput) :
+noncomputable def StructuralInput.integralIsometry (input : StructuralInput) :
     IntegralLattice.Isometry input.target.contracted.integralLattice input.source.contracted.integralLattice := by
   let e := input.target.contracted.integralCoordinatesEquiv.symm.trans
     (input.pullbackEquiv.trans input.source.contracted.integralCoordinatesEquiv)
@@ -32,10 +32,10 @@ noncomputable def RankTenInput.integralIsometry (input : RankTenInput) :
     ← Boundary.Coordinates.integralCoordinatesEquiv_pairing, LinearEquiv.apply_symm_apply,
     LinearEquiv.apply_symm_apply]
 
-/-- Tau Ceti's matrix of the pullback in the two minimal bases is the validated input matrix. -/
-theorem RankTenInput.integralIsometry_toMatrix (input : RankTenInput) :
+/-- In the two minimal bases, the validated matrix uses the target numbering for its columns. -/
+theorem StructuralInput.integralIsometry_toMatrix (input : StructuralInput) :
     LinearMap.toMatrix input.target.contracted.integralBasis input.source.contracted.integralBasis
-      input.integralIsometry.carrierEquiv.toLinearMap = input.pullback := by
+      input.integralIsometry.carrierEquiv.toLinearMap = input.matrix.submatrix id (finCongr input.sameRank) := by
   ext i j
   rw [LinearMap.toMatrix_apply]
   unfold integralIsometry
@@ -45,20 +45,32 @@ theorem RankTenInput.integralIsometry_toMatrix (input : RankTenInput) :
   change (input.source.contracted.integralCoordinatesEquiv.symm (input.source.contracted.integralCoordinatesEquiv
     (input.pullbackEquiv (input.target.contracted.integralCoordinatesEquiv.symm (input.target.contracted.integralBasis j))))) i = _
   rw [LinearEquiv.symm_apply_apply, ← input.target.contracted.integralCoordinatesEquiv_single,
-    LinearEquiv.symm_apply_apply, ← LinearEquiv.coe_coe, input.pullbackEquiv_toLinearMap, Matrix.toLin'_apply]
-  rw [Matrix.mulVec_single, MulOpposite.op_one, one_smul, Matrix.col_apply]
+    LinearEquiv.symm_apply_apply]
+  let e := finCongr input.sameRank
+  let reindex : (Fin input.target.rank → ℤ) ≃ₗ[ℤ] (Fin input.source.rank → ℤ) :=
+    LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e
+  have basisVector : reindex (Pi.single j (1 : ℤ)) = Pi.single (e j) 1 := by
+    funext k
+    change (Pi.single j 1 : Fin input.target.rank → ℤ) (e.symm k) =
+      (Pi.single (e j) 1 : Fin input.source.rank → ℤ) k
+    simp [Pi.single_apply, Equiv.symm_apply_eq]
+  -- The certificate stores columns in the source numbering after reindexing.
+  change (input.pullback.equiv.toLinearMap (reindex (Pi.single j 1))) i = _
+  rw [basisVector, input.pullback.equiv_eq, Matrix.toLin'_apply, Matrix.mulVec_single_one, Matrix.col_apply]
+  rfl
 
 /-- With equal endpoint presentations, the validated matrix is the matrix of the
 corresponding Tau Ceti self-isometry. -/
-theorem RankTenInput.exists_toIsometryMatrices_eq (input : RankTenInput) (same : input.target = input.source) :
+theorem StructuralInput.exists_toIsometryMatrices_eq (input : StructuralInput) (same : input.target = input.source) :
     ∃ e : IntegralLattice.Isometry input.source.contracted.integralLattice input.source.contracted.integralLattice,
-      (e.toIsometryMatrices input.source.contracted.integralBasis : Matrix (Fin 10) (Fin 10) ℤ) = input.pullback := by
-  rcases input with ⟨source, target, size, marking, matrix, cert⟩
+      (e.toIsometryMatrices input.source.contracted.integralBasis :
+        Matrix (Fin input.source.rank) (Fin input.source.rank) ℤ) = input.matrix := by
+  rcases input with ⟨source, target, rank, size, marking, matrix, cert⟩
   dsimp only at same
   subst target
-  let input : RankTenInput := ⟨source, source, size, marking, matrix, cert⟩
+  let input : StructuralInput := ⟨source, source, rank, size, marking, matrix, cert⟩
   refine ⟨input.integralIsometry, ?_⟩
   rw [IntegralLattice.Isometry.coe_toIsometryMatrices_apply]
-  exact input.integralIsometry_toMatrix
+  exact input.integralIsometry_toMatrix.trans (Matrix.submatrix_id_id input.matrix)
 
 end ClusterFactorization

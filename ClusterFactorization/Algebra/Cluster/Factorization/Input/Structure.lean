@@ -333,6 +333,16 @@ theorem StructuralInput.refl_marking (p : Boundary.ValidatedPresentation) :
 theorem StructuralInput.symm_marking (input : StructuralInput) :
     input.symm.marking = input.marking.symm.transport input.sameBoundarySize.symm := rfl
 
+theorem StructuralInput.symm_marking_heq (input : StructuralInput)
+    {n : ℕ} (size : input.source.shape.n = n) {marking : BoundaryMarking n}
+    (same : HEq input.marking marking) : HEq input.symm.marking marking.symm := by
+  have forward := eq_of_heq ((input.marking.transport_heq size).symm.trans same)
+  have backward := congrArg BoundaryMarking.symm forward
+  rw [BoundaryMarking.symm_transport] at backward
+  exact (heq_of_eq input.symm_marking).trans
+    ((input.marking.symm.transport_heq input.sameBoundarySize.symm).symm.trans
+      ((input.marking.symm.transport_heq size).trans (heq_of_eq backward)))
+
 theorem StructuralInput.symm_hasIdentityMarking (input : StructuralInput)
     (marking : input.HasIdentityMarking) : input.symm.HasIdentityMarking := by
   rw [hasIdentityMarking_iff, input.symm_marking, input.hasIdentityMarking_iff.mp marking]
@@ -859,6 +869,38 @@ theorem StructuralInput.validateAuxiliaryMove_eq_ok (input : StructuralInput)
   dsimp only
   dsimp only [source, target, t, field] at matrixChecked
   simp only [matrixChecked, Except.mapError, bind, Except.bind, pure, Except.pure]
+
+/-- Checking the inverse auxiliary equivalence recovers the inverse contracted action. -/
+theorem StructuralInput.RestrictsAuxiliaryMap.validateInverse {a : StructuralInput}
+    {source : Boundary.ValidatedPresentation} {q r : PresentationShape}
+    {marking : BoundaryMarking source.shape.n}
+    {L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
+    (forward : a.RestrictsAuxiliaryMap source q marking L.toLinearMap)
+    (restored : r = source.shape) (size : r.n = a.target.shape.n)
+    (back : BoundaryMarking a.target.shape.n) (signed : HEq back marking.symm)
+    (K : r.LatticeCoordinates →ₗ[ℤ] a.target.shape.LatticeCoordinates)
+    (inverse : HEq K L.symm.toLinearMap) :
+    StructuralInput.validateAuxiliaryMove a.target r size back K =
+      .ok ⟨a.symm, rfl, (congrArg Boundary.ValidatedPresentation.shape forward.source_eq).trans restored.symm⟩ := by
+  have same := a.symm_marking_heq
+    (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) forward.source_eq) forward.marking_eq
+  have inverseMark : a.symm.marking = back := eq_of_heq (same.trans signed.symm)
+  let shape : a.symm.target.shape = r :=
+    (congrArg Boundary.ValidatedPresentation.shape forward.source_eq).trans restored.symm
+  refine (congrArg (fun m => StructuralInput.validateAuxiliaryMove a.target r size m K) inverseMark.symm).trans ?_
+  refine a.symm.validateAuxiliaryMove_eq_ok shape size K ?_
+  obtain ⟨source_eq, target_shape, _, embedding⟩ := forward
+  subst source q r
+  -- The inverse has the original source as target, and the endpoint casts are reflexive.
+  change ∀ x : Fin a.source.rank → ℤ,
+    K (a.source.contracted.embedding x) = a.target.contracted.embedding (a.symm.pullbackEquiv x)
+  intro x
+  have image := embedding (a.pullbackEquiv.symm x)
+  change L (a.target.contracted.embedding (a.pullbackEquiv.symm x)) =
+    a.source.contracted.embedding (a.pullbackEquiv (a.pullbackEquiv.symm x)) at image
+  rw [LinearEquiv.apply_symm_apply] at image
+  rw [eq_of_heq inverse, a.symm_pullbackEquiv, ← image]
+  exact L.symm_apply_apply _
 
 /-- The finite restriction checker recovers an exact isometry of the
 contracted lattices when its action is induced by the supplied auxiliary map. -/
