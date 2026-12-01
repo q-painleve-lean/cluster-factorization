@@ -68,7 +68,7 @@ private theorem actual_sectionMultiplicities (p : PresentationShape) {f : Fan}
   apply Multiset.map_congr
   · apply congrArg Finset.val
     ext c
-    cases c <;> simp [OnBaseRay]
+    cases c <;> simp
   · intro c _
     cases c <;> simp only [Sum.elim_inl, Sum.elim_inr, centerMultiplicity_corner, centerMultiplicity_label]
     rfl
@@ -103,7 +103,7 @@ private theorem normalizedCorner_erases {k : ℕ} (s : RuledPreparation input (k
   let u := s.frame.rays side.ray
   let next := side.rebaseCorner neighbor s.frame first edge
   have updated := side.rebaseCorner_sectionMultiplicities neighbor s.frame first edge p.labels.size
-    (fun j => p.labels[j]) ((p.fan.gram p.labels.size).toBilin' H) hit
+    (fun j => p.labels[j]) ((p.fan.gram p.labels.size).toBilin' H) ((onBaseRay_inl p s.source u i).mp hit)
   dsimp only at updated
   have old := actual_sectionMultiplicities p s.source u H
   dsimp only at old
@@ -174,8 +174,8 @@ def positivePivot {k : ℕ} (s : RuledPreparation input (k + 1)) (marked : input
   match found : findMaxCenterOnRay p s.source H nonnegative boundary u with
   | some ⟨.inl i, proper, hit, max⟩ =>
     let next := s.pivotAtCorner side marked i proper hit
-    let first := s.source.cornerFirst i proper
-    let neighbor := side.neighborAt s.frame first hit
+    let first := s.source.cornerFirst i ((isProperCenter_inl p s.source i).mp proper)
+    let neighbor := side.neighborAt s.frame first ((onBaseRay_inl p s.source u i).mp hit)
     let out : RuledPreparation input k := next.val
     have fiber : (out.coefficients marked).fiberCoeff =
         (s.coefficients marked).fiberCoeff + (if k + 1 < side.nextIndex then (s.coefficients marked).sectionCoeff else 0) -
@@ -198,7 +198,7 @@ def positivePivot {k : ℕ} (s : RuledPreparation input (k + 1)) (marked : input
     have empty := (findMaxCenterOnRay_none_iff p s.source H nonnegative boundary u).mp found
     have absent (i : Fin s.source.edges.length) : s.source.rayIncidence u i = 0 := by
       by_contra h
-      exact empty (.inl i) h
+      exact empty (.inl i) ((onBaseRay_inl p s.source u i).mpr h)
     let out := w.prepareRoot s.source s.target u
     let r := out.rebaseRuledCorner side s.frame
     let next := normalizeRuled out.synchronized r out.targetPath
@@ -330,7 +330,7 @@ private theorem atExistingCorner_hasFiber {s : Boundary.AlignedSynchronization i
     | inr j =>
       have pos := side.rebaseCorner_rayPosition neighbor marking first edge u same
       have onRay : p.labels[j] = next.view.frame.rays (next.view.path.rayPosition (next.marking.rays u)) :=
-        (show p.labels[j] = source.rayPosition (marking.rays u) from hit).trans pos.symm
+        ((onBaseRay_inr p source (marking.rays u) j).mp hit).trans pos.symm
       exact atCorner_hasLabel next target marked u j lower onRay
         (by simpa only [centerMultiplicity_label] using weight)
     | inl j =>
@@ -342,9 +342,11 @@ private theorem atExistingCorner_hasFiber {s : Boundary.AlignedSynchronization i
       change next.view.path.rayIncidence (next.marking.rays u) keep = _ at inc
       have keepWeight := side.rebaseCorner_oldCorner neighbor marking first edge p.labels.size t
       change next.view.frame.coordinates p.labels.size (next.view.path.cornerExceptional p.labels.size keep) = _ at keepWeight
+      have incident := (onBaseRay_inl p source (marking.rays u) (first.remainingIndex t)).mp hit
+      have separated := (isProperCenter_inl p source (first.remainingIndex t)).mp proper
       refine atCorner_hasCorner next target marked u keep lower
-        (side.rebaseCorner_remainingFiberProper neighbor marking first edge u fiber same t hit proper)
-        (fun hz => hit (inc.symm.trans hz)) ?_
+        (side.rebaseCorner_remainingFiberProper neighbor marking first edge u fiber same t incident separated)
+        (fun hz => incident (inc.symm.trans hz)) ?_
       change lower ≤ (p.fan.gram p.labels.size).toBilin' (s.goalClass marked target)
         (next.view.frame.coordinates p.labels.size (next.view.path.cornerExceptional p.labels.size keep))
       rw [keepWeight]
@@ -374,7 +376,8 @@ private theorem prepareRoot_retains_center_on_otherFiber {s : Boundary.AlignedSy
     have charged : out.source.charge j' = base.rays[marking.rays u] :=
       (out.preservesCharges j).trans hit.charge_eq
     have onRay : OnBaseRay out.source full (marking.rays u) (.inr j') :=
-      out.source.fan.ray_index_injective (charged.trans (full.rayPosition_ray (marking.rays u)).symm)
+      (onBaseRay_inr out.source full (marking.rays u) j').mpr
+        (out.source.fan.ray_index_injective (charged.trans (full.rayPosition_ray (marking.rays u)).symm))
     exact ⟨.inr j', onRay.label_proper, onRay,
       weight.trans_eq (s.prepareRoot_labelMultiplicity marked source target root j).symm⟩
   | inl j =>
@@ -383,7 +386,7 @@ private theorem prepareRoot_retains_center_on_otherFiber {s : Boundary.AlignedSy
     -- Transport the incidence and properness of the old corner through the retained-index equivalence.
     have onRay : full.rayIncidence (marking.rays u) j' ≠ 0 := by
       rw [Fan.StarPath.rayIncidence_cons_succ, rays]
-      exact hit
+      exact (onBaseRay_inl p source (marking.rays u) j).mp hit
     -- The newly inserted corner has endpoints on the chosen section and its following fiber.
     let zero : Fin (out.sourcePath.edges.length + 1) := 0
     have off : full.rayIncidence (marking.rays u) zero = 0 := by
@@ -401,7 +404,7 @@ private theorem prepareRoot_retains_center_on_otherFiber {s : Boundary.AlignedSy
         out.sourcePath.cornerIncidence i (e j) = 0 := by
       obtain ⟨earlier, rfl⟩ := e.surjective i
       rw [corners]
-      exact proper earlier
+      exact (isProperCenter_inl p source j).mp proper earlier
     have proper' := Fan.StarPath.cornerIncidence_cons_eq_zero_of_rayIncidence root
       out.sourcePath (marking.rays u) (e j) onRay off tailProper
     -- The pairing with the transported exceptional class gives the retained multiplicity.
@@ -409,7 +412,8 @@ private theorem prepareRoot_retains_center_on_otherFiber {s : Boundary.AlignedSy
     have eq := classes j y
     dsimp only at eq
     rw [← planePathClass_line_eq_pullback, ← planePathClass_line_eq_pullback] at eq
-    refine ⟨.inl j', proper', onRay, ?_⟩
+    refine ⟨.inl j', (isProperCenter_inl out.source full j').mpr proper',
+      (onBaseRay_inl out.source full (marking.rays u) j').mpr onRay, ?_⟩
     have old := centerMultiplicity_corner p source (s.goalClass marked target) j
     have new := centerMultiplicity_corner out.source full (out.synchronized.goalClass marked out.targetPath) j'
     have changeClass : full.cornerExceptional out.source.labels.size j' =
@@ -498,8 +502,8 @@ private theorem positivePivot_hasCenterOnFiber {k : ℕ} (s : RuledPreparation i
   dsimp only
   split
   · rename_i i proper hit maximum found
-    let first := s.source.cornerFirst i proper
-    let neighbor := side.neighborAt s.frame first hit
+    let first := s.source.cornerFirst i ((isProperCenter_inl p s.source i).mp proper)
+    let neighbor := side.neighborAt s.frame first ((onBaseRay_inl p s.source ray i).mp hit)
     apply atExistingCorner_hasFiber side s.frame s.source s.target neighbor.val first neighbor.property
       marked valid u fiber lower tracked
     intro c _ weight eq
@@ -515,7 +519,7 @@ private theorem positivePivot_hasCenterOnFiber {k : ℕ} (s : RuledPreparation i
       (w.centerMultiplicity_nonnegative marked valid s.target s.source) (w.goalClass_boundary_nonnegative marked s.target) ray).mp missing
     have absent (i : Fin s.source.edges.length) : s.source.rayIncidence ray i = 0 := by
       by_contra h
-      exact empty (.inl i) h
+      exact empty (.inl i) ((onBaseRay_inl p s.source ray i).mpr h)
     have positive : 0 < (s.coefficients marked).sectionCoeff := (s.coefficients_bounds marked valid).1
     rw [RuledPreparation.coefficients_def] at positive high
     exact atZeroCorner_hasFiber side s.frame s.source s.target marked valid absent u fiber lower (by omega) tracked

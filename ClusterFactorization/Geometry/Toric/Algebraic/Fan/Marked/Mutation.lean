@@ -48,30 +48,15 @@ theorem MutationResult.otherLabel_eq {p : PresentationShape} {k : Fin p.labels.s
   rw [r.charges_eq, mutateCharges_apply, ite_eq_right other]
   exact (p.fan.shear_ray_at r.shape.fan (p.charge k) r.rays_eq p.labels[i]).symm
 
-private theorem vertexList_of_heq {n m : ℕ} {a : Boundary.Cycle n} {b : Boundary.Cycle m}
-    (h : n = m) (he : HEq a b) : a.vertices = b.vertices := by
-  cases h
-  cases eq_of_heq he
-  rfl
-
-private theorem reverseInsertions_of_heq {n m : ℕ} {a : Boundary.Cycle n} {b : Boundary.Cycle m}
-    {A : Boundary.History n a} {B : Boundary.History m b}
-    (h : n = m) (he : HEq a b) (hh : HEq A B) :
-    A.reverseInsertions = B.reverseInsertions := by
-  cases h
-  cases eq_of_heq he
-  cases eq_of_heq hh
-  rfl
-
 /-- The full list of marked vertices is unchanged by mutation. -/
 theorem MutationResult.vertices_eq {p : PresentationShape} {k : Fin p.labels.size}
     (r : MutationResult p k) : r.shape.cycle.vertices = p.cycle.vertices :=
-  vertexList_of_heq r.n_eq r.cycle_eq
+  Boundary.Cycle.vertices_of_heq r.n_eq r.cycle_eq
 
 /-- The node history for the successive marked contractions is unchanged by mutation. -/
 theorem MutationResult.reverseInsertions_eq {p : PresentationShape} {k : Fin p.labels.size}
     (r : MutationResult p k) : r.shape.history.reverseInsertions = p.history.reverseInsertions :=
-  reverseInsertions_of_heq r.n_eq r.cycle_eq r.history_eq
+  Boundary.History.reverseInsertions_of_heq r.n_eq r.cycle_eq r.history_eq
 
 /-- A mutation preserves the length of the directed boundary. -/
 theorem MutationResult.cycleSize_eq {p : PresentationShape} {k : Fin p.labels.size}

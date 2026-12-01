@@ -542,7 +542,7 @@ def Move.frameWord {f g : Fan} (e : Fan.FrameChange f g) : List Move :=
 
 private theorem frameWord_target (p q : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (hq : q = p.inFrame (p.fan.rotateRaysFrame (e.rays f.first)))
-    (rays : f.rays = q.fan.rays.map (Fan.frameRay e.symm.matrix)) :
+    (rays : f.rays = q.fan.rays.map (ClusterFactorization.frameRay e.symm.matrix)) :
     q.inFrame (q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays) = p.inFrame e := by
   subst q
   exact (p.inFrame_trans (p.fan.rotateRaysFrame (e.rays f.first)) _).trans
@@ -557,7 +557,7 @@ private theorem lattice_cast_trans {p q r : PresentationShape} (h₁ : p = q) (h
 
 private theorem frameWord_pullback (p q : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (hq : q = p.inFrame (p.fan.rotateRaysFrame (e.rays f.first)))
-    (rays : f.rays = q.fan.rays.map (Fan.frameRay e.symm.matrix)) :
+    (rays : f.rays = q.fan.rays.map (ClusterFactorization.frameRay e.symm.matrix)) :
     let d := q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays
     ∀ x : (q.inFrame d).LatticeCoordinates,
       p.inFramePullback e (frameWord_target p q e hq rays ▸ x) =
@@ -589,7 +589,7 @@ def frameReplayStructural (source : Boundary.ValidatedPresentation) {f : Fan}
   let rotated := first.input.target
   let q := rotated.shape
   have fan : q.fan = p.fan.rotateRays shift := congrArg PresentationShape.fan first.restriction.target_shape
-  have rays : f.rays = q.fan.rays.map (Fan.frameRay e.symm.matrix) := by
+  have rays : f.rays = q.fan.rays.map (ClusterFactorization.frameRay e.symm.matrix) := by
     rw [fan]
     exact e.rotated_map_eq.symm
   let d := q.fan.frameChangeOfMap f e.symm.matrix e.symm.matrix_det rays

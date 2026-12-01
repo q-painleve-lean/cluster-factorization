@@ -103,7 +103,7 @@ private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : F
   cases c with
   | inr j =>
     refine ⟨True.intro, ?_, ?_⟩
-    · exact (show p.labels[j] = source.rayPosition (marking.rays (2 : Fin 4)) from hit).trans
+    · exact ((onBaseRay_inr p source (marking.rays (2 : Fin 4)) j).mp hit).trans
         (side.rebaseCorner_rayPosition neighbor marking first edge 2 twoOff).symm
     · exact (centerMultiplicity_label p source H j).symm
   | inl j =>
@@ -111,7 +111,7 @@ private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : F
       oppositeSections_distinct p marking source (.inl i) (.inl j) iProper iHit hit
         (congrArg Sum.inl eq.symm)
     have iFiber : OnBaseRay p source (marking.rays v) (.inl i) := by
-      change source.rayIncidence (marking.rays v) i ≠ 0
+      rw [onBaseRay_inl]
       have inc := side.rebaseCorner_selectedFiberIncidence neighbor marking first edge
       change source.rayIncidence (marking.rays v) i = 1 at inc
       rw [inc]
@@ -137,10 +137,12 @@ private theorem oppositeCenterAfterCorner_data (p : PresentationShape) {base : F
     dsimp only
     rw [index]
     simp only [Sum.elim_inl]
-    refine ⟨side.rebaseCorner_remainingFiberProper neighbor marking first edge u uFiber other t jFiber proper,
-      ?_, ?_⟩
+    have incident := (onBaseRay_inl p source (marking.rays u) (first.remainingIndex t)).mp jFiber
+    have separated := (isProperCenter_inl p source (first.remainingIndex t)).mp proper
+    refine ⟨side.rebaseCorner_remainingFiberProper neighbor marking first edge u uFiber other t incident separated, ?_, ?_⟩
     · have inc := side.rebaseCorner_remainingRayIncidence neighbor marking first edge 2 twoOff t
-      exact fun zero => hit (inc.symm.trans zero)
+      exact fun zero =>
+        (onBaseRay_inl p source (marking.rays (2 : Fin 4)) (first.remainingIndex t)).mp hit (inc.symm.trans zero)
     · rw [centerMultiplicity_corner]
       exact congrArg ((p.fan.gram p.labels.size).toBilin' H)
         (side.rebaseCorner_oldCorner neighbor marking first edge p.labels.size t)
@@ -279,8 +281,8 @@ private def pivotAtWithOppositeCenter (s : RuledPreparation input 0)
     have data := pivot.replay_retainedCenterData s marked 2 d otherProper otherHit distinct.symm
     exact ⟨out.val, second, data.1, data.2.1, data.2.2, out.property.2.1⟩
   | inl i =>
-    let first := s.source.cornerFirst i proper
-    let neighbor := side.neighborAt s.frame first hit
+    let first := s.source.cornerFirst i ((isProperCenter_inl p s.source i).mp proper)
+    let neighbor := side.neighborAt s.frame first ((onBaseRay_inl p s.source (s.frame.rays side.ray) i).mp hit)
     let r := side.rebaseCorner neighbor.val s.frame first neighbor.property
     let retained := oppositeCenterAfterCorner p s.frame first neighbor.val neighbor.property d
     let out := s.pivotAtCorner side marked i proper hit

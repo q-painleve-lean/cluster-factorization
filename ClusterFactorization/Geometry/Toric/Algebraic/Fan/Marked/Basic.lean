@@ -21,7 +21,7 @@ public section
 namespace ClusterFactorization
 
 /-- Finite input data for a decorated fan with a specified boundary subdivision history. -/
-structure RawPresentation where
+@[ext] structure RawPresentation where
   /-- Candidate primitive rays in positive cyclic order. -/
   rays : Array (ℤ × ℤ)
   /-- The position of the ray carrying each interior label. -/
@@ -65,6 +65,9 @@ structure PresentationShape where
 
 namespace PresentationShape
 
+theorem toRaw_finalCycleMap (p : PresentationShape) :
+    p.toRaw.finalCycleMap = Array.ofFn (fun i => (p.rayOfVertex i).val) := rfl
+
 /-- The ray vector at a label. -/
 @[expose] def charge (p : PresentationShape) (i : Fin p.labels.size) : ℤ × ℤ :=
   p.fan.rays[p.labels[i]]
@@ -102,6 +105,11 @@ theorem rayOfVertex_succ (p : PresentationShape) (i : Fin p.cycle.vertices.lengt
     (p q : PresentationShape) (size : q.cycle.vertices.length = p.cycle.vertices.length) :
     Fin q.fan.rays.size ≃ Fin p.fan.rays.size :=
   (q.rayOfVertex.symm.trans (finCongr size)).trans p.rayOfVertex
+
+theorem boundaryRayEquiv_rayOfVertex (p q : PresentationShape)
+    (size : q.cycle.vertices.length = p.cycle.vertices.length) (i : Fin q.cycle.vertices.length) :
+    p.boundaryRayEquiv q size (q.rayOfVertex i) = p.rayOfVertex (finCongr size i) := by
+  simp only [boundaryRayEquiv, Equiv.trans_apply, Equiv.symm_apply_apply]
 
 theorem boundaryRayEquiv_succ
     (p q : PresentationShape) (size : q.cycle.vertices.length = p.cycle.vertices.length)

@@ -10,6 +10,8 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.IntegralLattice
 public import TauCeti.LinearAlgebra.IntegralLattice.Isometry.Matrix
 
+import ClusterFactorization.LinearAlgebra.Pi
+
 /-! # Comparison of checked pullbacks with Tau Ceti integral isometries -/
 
 public section
@@ -49,11 +51,8 @@ theorem StructuralInput.integralIsometry_toMatrix (input : StructuralInput) :
   let e := finCongr input.sameRank
   let reindex : (Fin input.target.rank → ℤ) ≃ₗ[ℤ] (Fin input.source.rank → ℤ) :=
     LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e
-  have basisVector : reindex (Pi.single j (1 : ℤ)) = Pi.single (e j) 1 := by
-    funext k
-    change (Pi.single j 1 : Fin input.target.rank → ℤ) (e.symm k) =
-      (Pi.single (e j) 1 : Fin input.source.rank → ℤ) k
-    simp [Pi.single_apply, Equiv.symm_apply_eq]
+  have basisVector : reindex (Pi.single j (1 : ℤ)) = Pi.single (e j) 1 :=
+    LinearEquiv.piCongrLeft'_single (R := ℤ) e j 1
   -- The certificate stores columns in the source numbering after reindexing.
   change (input.pullback.equiv.toLinearMap (reindex (Pi.single j 1))) i = _
   rw [basisVector, input.pullback.equiv_eq, Matrix.toLin'_apply, Matrix.mulVec_single_one, Matrix.col_apply]

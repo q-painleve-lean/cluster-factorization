@@ -35,7 +35,7 @@ private def planeCornerIndices (edge : Fin planeFan.rays.size) :
 
 private theorem planeCornerMatrix_ray (edge : Fin planeFan.rays.size)
     (i : Fin (hirzebruchFan 1).rays.size) :
-    Fan.frameRay (planeCornerMatrix edge) (planeFan.starSubdivide edge).rays[planeCornerIndices edge i] =
+    ClusterFactorization.frameRay (planeCornerMatrix edge) (planeFan.starSubdivide edge).rays[planeCornerIndices edge i] =
       (hirzebruchFan 1).rays[i] := by
   let f := planeFan.starSubdivide edge
   let anchor := planeFan.starSubdivideInserted edge
@@ -55,11 +55,11 @@ private theorem planeCornerMatrix_ray (edge : Fin planeFan.rays.size)
       _ = (i.val + anchor.val) % f.rays.size := Fin.val_add _ _
       _ = (i.val + anchor.val) % 4 := congrArg ((i.val + anchor.val) % ·) hs
       _ = _ := by rw [show anchor.val = edge.val + 1 from hanchor, Nat.add_assoc]
-  change Fan.frameRay (planeCornerMatrix edge) (getElem f.rays (e i).val (e i).isLt) = _
+  change ClusterFactorization.frameRay (planeCornerMatrix edge) (getElem f.rays (e i).val (e i).isLt) = _
   rw [getElem_congr hrays hi (e i).isLt]
   change Fin 4 at i
   change Fin 3 at edge
-  rw [Fan.frameRay_apply]
+  rw [ClusterFactorization.frameRay_apply]
   fin_cases edge <;> fin_cases i <;> rfl
 
 /-- In the ordered Hirzebruch frame the inserted ray is the negative section. -/
@@ -68,7 +68,7 @@ def planeCornerFrame (edge : Fin planeFan.rays.size) :
   rays := planeCornerIndices edge
   succ_eq := Fin.cycleIndices_succ _ _
   det_eq i j := by
-    have h := Fan.frameRay_det (planeCornerMatrix edge)
+    have h := ClusterFactorization.frameRay_det (planeCornerMatrix edge)
       (planeFan.starSubdivide edge).rays[planeCornerIndices edge i]
       (planeFan.starSubdivide edge).rays[planeCornerIndices edge j]
     rw [planeCornerMatrix_ray, planeCornerMatrix_ray, planeCornerMatrix_det, one_mul] at h

@@ -249,6 +249,11 @@ theorem map_subdivide {n : ℕ} (c : Cycle n) (hn : n ≤ c.vertices.length)
   simp only [List.map_insertIdx, List.map_map]
   rfl
 
+theorem vertices_of_heq {n m : ℕ} {a : Cycle n} {b : Cycle m}
+    (h : n = m) (he : HEq a b) : a.vertices = b.vertices := by
+  cases h
+  exact congrArg Cycle.vertices (eq_of_heq he)
+
 end Cycle
 
 /-- An insertion records both endpoints even when their IDs coincide. -/
@@ -971,6 +976,14 @@ theorem eraseNewest_oldPosition {n : ℕ} {c : Cycle n} (h : History n c) (lower
     (h.eraseNewest lower edge).oldPosition i = c.subdivideLift lower edge i := by
   unfold Erasure.oldPosition Cycle.subdivideLift
   rfl
+
+theorem reverseInsertions_of_heq {n m : ℕ} {a : Cycle n} {b : Cycle m}
+    {A : History n a} {B : History m b}
+    (h : n = m) (he : HEq a b) (hh : HEq A B) :
+    A.reverseInsertions = B.reverseInsertions := by
+  cases h
+  cases eq_of_heq he
+  exact congrArg History.reverseInsertions (eq_of_heq hh)
 
 end History
 

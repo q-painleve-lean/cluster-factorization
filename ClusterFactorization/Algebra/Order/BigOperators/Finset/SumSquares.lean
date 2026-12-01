@@ -21,24 +21,26 @@ public section
 namespace Finset
 
 /-- Bound a weighted square sum by multiplying pointwise upper bounds by nonnegative entries. -/
-theorem mul_sum_sq_le_mul_sum {I R : Type*} [Fintype I] [CommSemiring R] [PartialOrder R] [IsOrderedRing R]
-    (m : I → R) (c b : R)
-    (nonneg : ∀ i, 0 ≤ m i) (h : ∀ i, c * m i ≤ b) :
-    c * (∑ i, m i ^ 2) ≤ b * (∑ i, m i) := by
+theorem mul_sum_sq_le_mul_sum {I R : Type*} [Semiring R] [PartialOrder R] [IsOrderedRing R]
+    (s : Finset I) (m : I → R) (c b : R)
+    (nonneg : ∀ i ∈ s, 0 ≤ m i) (h : ∀ i ∈ s, c * m i ≤ b) :
+    c * (∑ i ∈ s, m i ^ 2) ≤ b * (∑ i ∈ s, m i) := by
   rw [Finset.mul_sum, Finset.mul_sum]
   apply Finset.sum_le_sum
-  intro i _
-  have bound := mul_le_mul_of_nonneg_right (h i) (nonneg i)
+  intro i hi
+  have bound := mul_le_mul_of_nonneg_right (h i hi) (nonneg i hi)
   simpa only [pow_two, mul_assoc] using bound
 
 /-- Bound a square sum with upper and lower threshold terms on two disjoint index sets. -/
-theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [DecidableEq I]
-    [CommRing R] [PartialOrder R] [IsOrderedRing R] (J A : Finset I) (m : I → R) (b : R) (apart : Disjoint J A)
-    (nonneg : ∀ i, 0 ≤ m i) (low : ∀ i ∉ A, 2 * m i ≤ b)
+theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*}
+    [CommRing R] [PartialOrder R] [IsOrderedRing R] (s J A : Finset I) (m : I → R) (b : R)
+    (subJ : J ⊆ s) (subA : A ⊆ s) (apart : Disjoint J A)
+    (nonneg : ∀ i ∈ s, 0 ≤ m i) (low : ∀ i ∈ s, i ∉ A → 2 * m i ≤ b)
     (high : ∀ i ∈ A, b ≤ 2 * m i ∧ m i ≤ b) :
-    2 * (∑ i, m i ^ 2) ≤ b * (∑ i, m i) + 2 * b * (∑ i ∈ A, m i) -
+    2 * (∑ i ∈ s, m i ^ 2) ≤ b * (∑ i ∈ s, m i) + 2 * b * (∑ i ∈ A, m i) -
       (A.card : R) * b ^ 2 - ∑ i ∈ J, m i * (b - 2 * m i) := by
-  have each (i : I) (_ : i ∈ (Finset.univ : Finset I)) :
+  classical
+  have each (i : I) (seen : i ∈ s) :
       2 * m i ^ 2 ≤ b * m i + (if i ∈ A then 2 * b * m i - b ^ 2 else 0) -
         (if i ∈ J then m i * (b - 2 * m i) else 0) := by
     by_cases hi : i ∈ A
@@ -56,42 +58,56 @@ theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [Decidab
       · rw [ite_eq_right hj, sub_zero]
         calc
           2 * m i ^ 2 = (2 * m i) * m i := by ring
-          _ ≤ b * m i := mul_le_mul_of_nonneg_right (low i hi) (nonneg i)
+          _ ≤ b * m i := mul_le_mul_of_nonneg_right (low i seen hi) (nonneg i seen)
   have total := Finset.sum_le_sum each
   simp only [Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_filter,
-    Finset.filter_mem_eq_inter, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul] at total
+    Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr subJ, Finset.inter_eq_right.mpr subA,
+    Finset.sum_const, nsmul_eq_mul] at total
   simpa only [add_sub_assoc] using total
 
-/-- Coefficients of square sum at most one and sum one have a single nonzero entry. -/
-theorem exists_single_of_sum_eq_one_of_sum_sq_le_one {I : Type*} [Fintype I] (x : I → ℤ)
+/-- On a finite set, coefficients of square sum at most one and sum one have a single nonzero entry. -/
+theorem exists_single_of_sum_eq_one_of_sum_sq_le_one {I : Type*} (s : Finset I) (x : I → ℤ)
+    (hs : ∑ i ∈ s, x i = 1) (hq : ∑ i ∈ s, x i ^ 2 ≤ 1) :
+    ∃ i ∈ s, x i = 1 ∧ ∀ j ∈ s, j ≠ i → x j = 0 := by
+  classical
+  obtain ⟨i, mem, hi⟩ := Finset.exists_ne_zero_of_sum_ne_zero (show ∑ i ∈ s, x i ≠ 0 by rw [hs]; decide)
+  have one : 1 ≤ x i ^ 2 := by have := sq_pos_of_ne_zero hi; omega
+  have below := Finset.single_le_sum (f := fun j => x j ^ 2) (fun j _ => sq_nonneg (x j)) mem
+  have square : ∑ j : s, x j ^ 2 = 1 := (Finset.sum_coe_sort s (fun j => x j ^ 2)).trans
+    (le_antisymm hq (one.trans below))
+  have total : ∑ j : s, x j = 1 := (Finset.sum_coe_sort s x).trans hs
+  obtain ⟨j, basis | basis⟩ := TauCeti.sum_sq_eq_one_iff.mp square
+  · refine ⟨j, j.property, ?_, fun k hk ne => ?_⟩
+    · have value := congrFun basis j
+      simpa only [Pi.single_eq_same] using value
+    · have value := congrFun basis (⟨k, hk⟩ : s)
+      have different : (⟨k, hk⟩ : s) ≠ j := fun eq => ne (congrArg (fun t : s => (t : I)) eq)
+      simpa only [Pi.single_eq_of_ne different] using value
+  · simp [basis, Pi.single_apply] at total
+
+theorem exists_single_of_sum_eq_one_of_sum_sq_le_one_univ {I : Type*} [Fintype I] (x : I → ℤ)
     (hs : ∑ i, x i = 1) (hq : ∑ i, x i ^ 2 ≤ 1) :
     ∃ i, x i = 1 ∧ ∀ j, j ≠ i → x j = 0 := by
-  classical
-  obtain ⟨i, _, hi⟩ := Finset.exists_ne_zero_of_sum_ne_zero (show ∑ i, x i ≠ 0 by rw [hs]; decide)
-  have one : 1 ≤ x i ^ 2 := by have := sq_pos_of_ne_zero hi; omega
-  have below := Finset.single_le_sum (f := fun j => x j ^ 2) (fun j _ => sq_nonneg (x j)) (Finset.mem_univ i)
-  obtain ⟨i, basis | basis⟩ := TauCeti.sum_sq_eq_one_iff.mp (le_antisymm hq (one.trans below))
-  · refine ⟨i, ?_, fun j hj => ?_⟩
-    · rw [basis, Pi.single_eq_same]
-    · rw [basis, Pi.single_eq_of_ne hj]
-  · simp [basis, Pi.single_apply] at hs
+  simpa only [Finset.mem_univ, true_and, true_implies] using
+    exists_single_of_sum_eq_one_of_sum_sq_le_one Finset.univ x hs hq
 
 /-- Sum the product bounds over a finite set with a cut separating selected values. -/
-theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRing R] [PartialOrder R] [IsOrderedRing R]
+theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [CommRing R] [PartialOrder R] [IsOrderedRing R]
     (J U : Finset I) (m : I → R) (b t : R)
     (subset : U ⊆ J) (nonneg : ∀ i ∈ J, 0 ≤ m i)
     (low : ∀ i ∈ U, m i ≤ b)
     (selected : ∀ i ∈ U, t ≤ m i) (unselected : ∀ i ∈ J, i ∉ U → m i ≤ t) :
     (b - 2 * t) * (∑ i ∈ J, m i) -
       2 * b * ((∑ i ∈ U, m i) - U.card * t) ≤ ∑ i ∈ J, m i * (b - 2 * m i) := by
+  classical
   let discount (i : I) := if i ∈ U then 2 * b * (m i - t) else 0
   have hpoint : ∀ i ∈ J, (b - 2 * t) * m i - discount i ≤ m i * (b - 2 * m i) := by
     intro i hi
     by_cases h : i ∈ U
     · simpa [discount, h] using
-        ClusterFactorization.mul_cut_sub_excess_le_mul_self b t (m i) (selected i h) (low i h)
+        ClusterFactorization.mul_cut_sub_excess_le_mul_sub b t (m i) (selected i h) (low i h)
     · simpa [discount, h] using
-        ClusterFactorization.mul_cut_le_mul_self_of_le_cut b t (m i) (nonneg i hi) (unselected i hi h)
+        ClusterFactorization.mul_cut_le_mul_sub_of_le_cut b t (m i) (nonneg i hi) (unselected i hi h)
   have hfilter : J.filter (fun i => i ∈ U) = U := by
     ext i
     exact (Finset.mem_filter.trans ⟨And.right, fun h => ⟨subset h, h⟩⟩)

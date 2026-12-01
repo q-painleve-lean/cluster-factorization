@@ -9,30 +9,12 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Winding
 
 import Mathlib.LinearAlgebra.Matrix.Adjugate
-import Mathlib.Tactic.FinCases
 
 /-! # Changes of frame and cyclic origin of a fan -/
 
 public section
 
 namespace ClusterFactorization.Fan
-
-/-- Apply an integer matrix to a ray expressed as a pair. -/
-def frameRay (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) : ℤ × ℤ :=
-  let w := A.mulVec ![v.1, v.2]
-  (w 0, w 1)
-
-theorem frameRay_apply (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) :
-    frameRay A v = (A.mulVec ![v.1, v.2] 0, A.mulVec ![v.1, v.2] 1) := by rfl
-
-theorem frameRay_det (A : Matrix (Fin 2) (Fin 2) ℤ) (v w : ℤ × ℤ) :
-    rayDet (frameRay A v) (frameRay A w) = A.det * rayDet v w := by
-  have h : !![(frameRay A v).1, (frameRay A w).1; (frameRay A v).2, (frameRay A w).2] =
-      A * !![v.1, w.1; v.2, w.2] := by
-    ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [frameRay_apply, Matrix.mulVec_apply_eq_sum, Matrix.mul_apply, Fin.sum_univ_two]
-  rw [rayDet, h, Matrix.det_mul]
 
 /-- An oriented identification of the ray cycles. Pairwise determinants record
 the unimodular frame change independently of a choice of matrix representation. -/

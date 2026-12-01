@@ -81,7 +81,7 @@ theorem Coordinates.exists_exceptional_eq_add_zsmul_of_boundary_orthogonal
       rw [dec, map_add, sq, map_sum]
       simp only [n, pow_two, neg_mul_neg, map_smul, smul_eq_mul, sub_eq_add_neg, add_comm (-1)]
   change B (s.embedding x) (s.embedding x) ≤ 0 at hnegative
-  obtain ⟨i, hi, hz⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one n hsum (by omega)
+  obtain ⟨i, hi, hz⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one_univ n hsum (by omega)
   have hsumsq : (∑ j, n j ^ 2) = 1 := by
     have hn (j : Fin s.exceptional.length) : n j ^ 2 = if j = i then 1 else 0 := by
       by_cases h : j = i

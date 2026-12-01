@@ -190,10 +190,11 @@ theorem retainedCorner_proper (c : Fin source.edges.length)
   let edges := (pivot.sourcePath source).property.symm
   let e := finCongr (congrArg List.length edges)
   have size : base.rays.size = pivot.sheared.fan.rays.size := by rw [pivot.rays_eq, Array.size_map]
-  change ∀ j, path.cornerIncidence j (e c) = 0
+  apply (isProperCenter_inl _ path (e c)).mpr
   intro j
   obtain ⟨j, rfl⟩ := e.surjective j
-  exact (source.cornerIncidence_eq_of_edges path size edges j c).symm.trans (proper j)
+  exact (source.cornerIncidence_eq_of_edges path size edges j c).symm.trans
+    ((isProperCenter_inl p source c).mp proper j)
 
 /-- An unselected label stays on the corresponding marked base ray. -/
 theorem retainedLabel_onBaseRay (j : Fin 4) (m : Fin p.labels.size) (other : m ≠ i) :
@@ -206,11 +207,9 @@ theorem retainedLabel_onBaseRay (j : Fin 4) (m : Fin p.labels.size) (other : m �
   have position : finCongr size (source.rayPosition (frame.rays j)) =
       path.rayPosition (pivot.sheared.marking.rays j) :=
     Fin.ext (pivot.sourcePath_rayData source j).1
-  change q.labels[finCongr pivot.mutation.labels_size.symm m] =
-    path.rayPosition (pivot.sheared.marking.rays j) ↔ p.labels[m] = source.rayPosition (frame.rays j)
   have label : q.labels[finCongr pivot.mutation.labels_size.symm m] = finCongr size p.labels[m] :=
     pivot.mutation.otherLabel_eq m other
-  rw [label, ← position, Equiv.apply_eq_iff_eq]
+  rw [onBaseRay_inr, onBaseRay_inr, label, ← position, Equiv.apply_eq_iff_eq]
 
 /-- The inverse label has moved off the continued section. -/
 theorem inverseLabel_offSection :
@@ -404,7 +403,7 @@ theorem sectionMultiplicities_eq :
   have chosen : Sum.inr i ∈ J := by
     apply Finset.mem_filter.mpr
     refine ⟨Finset.mem_univ _, ?_⟩
-    change p.labels[i] = source.rayPosition U
+    apply (onBaseRay_inr p source U i).mpr
     exact p.fan.ray_index_injective (pivot.charge_eq.trans (source.rayPosition_ray U).symm)
   have sets : J' = (J.erase (.inr i)).map e.toEmbedding := by
     apply Finset.ext
@@ -414,9 +413,9 @@ theorem sectionMultiplicities_eq :
     simp only [J, J', Finset.mem_filter, Finset.mem_univ, true_and]
     cases c with
     | inl j =>
-      change path.rayIncidence V (ec j) ≠ 0 ↔ _ ∧ source.rayIncidence U j ≠ 0
+      change OnBaseRay q path V (.inl (ec j)) ↔ _ ∧ OnBaseRay p source U (.inl j)
       have h := pivot.retainedCorner_incidence source (side.ray : Fin 4) j
-      rw [h]
+      rw [onBaseRay_inl, onBaseRay_inl, h]
       simp [U]
     | inr j =>
       by_cases hj : j = i
@@ -467,9 +466,8 @@ theorem retainedCenterData
   | inl j =>
     let j' := finCongr (congrArg List.length (pivot.sourcePath source).property.symm) j
     have newHit : OnBaseRay q path (pivot.sheared.marking.rays u) (.inl j') := by
-      change path.rayIncidence (pivot.sheared.marking.rays u) j' ≠ 0
-      rw [pivot.retainedCorner_incidence source u j]
-      exact hit
+      rw [onBaseRay_inl, pivot.retainedCorner_incidence source u j]
+      exact (onBaseRay_inl p source (frame.rays u) j).mp hit
     have same := pivot.retainedCorner_multiplicity source H j
     exact ⟨pivot.retainedCorner_proper source j proper, newHit,
       (congrFun after (.inl j')).symm.trans (same.trans (congrFun before (.inl j)))⟩

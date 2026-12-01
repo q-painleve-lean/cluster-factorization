@@ -17,9 +17,9 @@ public section
 namespace Finset
 
 /-- Expand the square sum of a difference of scaled coordinate vectors. -/
-theorem sum_sq_mul_sub_mul {I R : Type*} [Fintype I] [CommRing R] (a b : R) (x y : I → R) :
-    ∑ i, (a * x i - b * y i) ^ 2 =
-      a ^ 2 * (∑ i, x i ^ 2) - 2 * a * b * (∑ i, x i * y i) + b ^ 2 * ∑ i, y i ^ 2 := by
+theorem sum_sq_mul_sub_mul {I R : Type*} [CommRing R] (s : Finset I) (a b : R) (x y : I → R) :
+    ∑ i ∈ s, (a * x i - b * y i) ^ 2 =
+      a ^ 2 * (∑ i ∈ s, x i ^ 2) - 2 * a * b * (∑ i ∈ s, x i * y i) + b ^ 2 * ∑ i ∈ s, y i ^ 2 := by
   simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
   apply Finset.sum_congr rfl
   intro i _

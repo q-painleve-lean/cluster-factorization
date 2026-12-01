@@ -20,30 +20,46 @@ namespace ClusterFactorization.Descent
 
 /-- A corner is proper if neither incident ray was introduced by a previous
 corner. An interior label is proper if it lies on a ray of the base fan. -/
-@[expose] def IsProperCenter (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan) :
+def IsProperCenter (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan) :
     (Fin path.edges.length ⊕ Fin p.labels.size) → Prop
   | .inl j => ∀ i, path.cornerIncidence i j = 0
   | .inr k => ∀ i, p.labels[k] ≠ path.cornerPosition i
 
+@[simp] theorem isProperCenter_inl (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (j : Fin path.edges.length) :
+    IsProperCenter p path (.inl j) ↔ ∀ i, path.cornerIncidence i j = 0 := Iff.rfl
+
+@[simp] theorem isProperCenter_inr (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (k : Fin p.labels.size) :
+    IsProperCenter p path (.inr k) ↔ ∀ i, p.labels[k] ≠ path.cornerPosition i := Iff.rfl
+
 instance (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan) :
     DecidablePred (IsProperCenter p path) := fun e => by
-  cases e <;> simp only [IsProperCenter] <;> infer_instance
+  cases e <;> simp only [isProperCenter_inl, isProperCenter_inr] <;> infer_instance
 
 /-- Whether a center is incident to the strict transform of a base ray. -/
-@[expose] def OnBaseRay (p : PresentationShape) {base : Fan} (path : Fan.StarPath base p.fan)
+def OnBaseRay (p : PresentationShape) {base : Fan} (path : Fan.StarPath base p.fan)
     (ray : Fin base.rays.size) : (Fin path.edges.length ⊕ Fin p.labels.size) → Prop
   | .inl c => path.rayIncidence ray c ≠ 0
   | .inr i => p.labels[i] = path.rayPosition ray
 
+@[simp] theorem onBaseRay_inl (p : PresentationShape) {base : Fan} (path : Fan.StarPath base p.fan)
+    (ray : Fin base.rays.size) (c : Fin path.edges.length) :
+    OnBaseRay p path ray (.inl c) ↔ path.rayIncidence ray c ≠ 0 := Iff.rfl
+
+@[simp] theorem onBaseRay_inr (p : PresentationShape) {base : Fan} (path : Fan.StarPath base p.fan)
+    (ray : Fin base.rays.size) (i : Fin p.labels.size) :
+    OnBaseRay p path ray (.inr i) ↔ p.labels[i] = path.rayPosition ray := Iff.rfl
+
 instance (p : PresentationShape) {base : Fan} (path : Fan.StarPath base p.fan) (ray : Fin base.rays.size) :
     DecidablePred (OnBaseRay p path ray) := fun c => by
-  cases c <;> simp only [OnBaseRay] <;> infer_instance
+  cases c <;> simp only [onBaseRay_inl, onBaseRay_inr] <;> infer_instance
 
 theorem OnBaseRay.charge_eq {p : PresentationShape} {base : Fan} {path : Fan.StarPath base p.fan}
     {ray : Fin base.rays.size} {i : Fin p.labels.size} (h : OnBaseRay p path ray (.inr i)) :
     p.charge i = base.rays[ray] :=
   (congrArg (fun j : Fin p.fan.rays.size => p.fan.rays[j])
-    (show p.labels[i] = path.rayPosition ray from h)).trans (path.rayPosition_ray ray)
+    ((onBaseRay_inr p path ray i).mp h)).trans (path.rayPosition_ray ray)
 
 /-- Find the base ray carrying a proper label by finite search. -/
 def properLabelBaseRay (p : PresentationShape) {base : Fan} (path : Fan.StarPath base p.fan)
@@ -52,8 +68,8 @@ def properLabelBaseRay (p : PresentationShape) {base : Fan} (path : Fan.StarPath
   let test (u : Fin base.rays.size) := decide (OnBaseRay p path u (.inr i))
   have existsHit : ∃ u, test u = true := by
     rcases path.rayPosition_or_cornerPosition p.labels[i] with ⟨u, h⟩ | ⟨j, h⟩
-    · exact ⟨u, decide_eq_true (show OnBaseRay p path u (.inr i) from h.symm)⟩
-    · exact (proper j h.symm).elim
+    · exact ⟨u, decide_eq_true ((onBaseRay_inr p path u i).mpr h.symm)⟩
+    · exact (((isProperCenter_inr p path i).mp proper) j h.symm).elim
   cases found : (List.finRange base.rays.size).find? test with
   | none =>
     exfalso
@@ -78,26 +94,26 @@ theorem mem_orderedCenters {corners labels : ℕ} (c : Fin corners ⊕ Fin label
 theorem OnBaseRay.label_proper {p : PresentationShape} {base : Fan} {path : Fan.StarPath base p.fan}
     {u : Fin base.rays.size} {i : Fin p.labels.size} (h : OnBaseRay p path u (.inr i)) :
     IsProperCenter p path (.inr i) := by
+  apply (isProperCenter_inr p path i).mpr
   intro j hj
-  exact path.cornerPosition_ne_rayPosition j u (hj.symm.trans h)
+  exact path.cornerPosition_ne_rayPosition j u (hj.symm.trans ((onBaseRay_inr p path u i).mp h))
 
 /-- Pair with either kind of total-transform exceptional class. -/
 def centerMultiplicity (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
-    (x : p.LatticeCoordinates) : (Fin path.edges.length ⊕ Fin p.labels.size) → ℤ :=
-  let B := (p.fan.gram p.labels.size).toBilin' x
-  Sum.elim (fun i => B (path.cornerExceptional p.labels.size i)) (fun i => B (p.exceptional i))
+    (x : p.LatticeCoordinates) (c : Fin path.edges.length ⊕ Fin p.labels.size) : ℤ :=
+  (p.fan.gram p.labels.size).toBilin' x (p.centerClass path c)
 
 @[simp] theorem centerMultiplicity_corner (p : PresentationShape) {f : Fan}
     (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (i : Fin path.edges.length) :
     centerMultiplicity p path x (.inl i) =
       (p.fan.gram p.labels.size).toBilin' x (path.cornerExceptional p.labels.size i) := by
-  rfl
+  rw [centerMultiplicity, PresentationShape.centerClass_inl]
 
 @[simp] theorem centerMultiplicity_label (p : PresentationShape) {f : Fan}
     (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (i : Fin p.labels.size) :
     centerMultiplicity p path x (.inr i) =
       (p.fan.gram p.labels.size).toBilin' x (p.exceptional i) := by
-  rfl
+  rw [centerMultiplicity, PresentationShape.centerClass_inr]
 
 /-- Retain one copy of the multiplicity of each center on the given ray. -/
 @[expose] def centerMultiplicitiesOnRay (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
@@ -185,10 +201,13 @@ theorem onBaseRay_inFrame (p : PresentationShape) {f base : Fan} (e : Fan.FrameC
       Sum.elim (fun i => path.rayIncidence u i ≠ 0) (fun j => p.labels[j] = e.rays (path.rayPosition u))
         (inFrameCenterIndex p e path c) := by
   cases c with
-  | inl i => rfl
+  | inl i =>
+    exact (onBaseRay_inl (p.inFrame e) path u i).trans (by
+      rw [inFrameCenterIndex_corner]
+      rfl)
   | inr j =>
-    change (p.inFrame e).labels[j] = path.rayPosition u ↔
-      p.labels[finCongr (p.inFrame_labelCount e) j] = e.rays (path.rayPosition u)
+    refine (onBaseRay_inr (p.inFrame e) path u j).trans ?_
+    simp only [inFrameCenterIndex_label, Sum.elim_inr]
     rw [← p.inFrame_label e j]
     exact e.rays.injective.eq_iff.symm
 
@@ -257,8 +276,8 @@ theorem onBaseRay_multiplicity_bounds (p : PresentationShape)
       (if OnBaseRay p path u (.inl i) then M (.inl i) else 0) =
         B H (path.cornerExceptional p.labels.size i) * path.rayIncidence u i := by
     rcases path.rayIncidence_zero_or_one u i with h | h
-    · simp only [OnBaseRay, h, ne_eq, not_true_eq_false, ↓reduceIte, mul_zero]
-    · simp [OnBaseRay, M, B, h]
+    · simp only [onBaseRay_inl, h, ne_eq, not_true_eq_false, ↓reduceIte, mul_zero]
+    · simp [M, B, h]
   have htot : (∑ c ∈ all, M c) =
       (∑ i, B H (path.cornerExceptional p.labels.size i) * path.rayIncidence u i) +
         ∑ i with p.labels[i] = path.rayPosition u, B H (p.exceptional i) := by
@@ -266,7 +285,7 @@ theorem onBaseRay_multiplicity_bounds (p : PresentationShape)
     rw [Finset.sum_filter, Fintype.sum_sum_type]
     simp_rw [hcorner]
     rw [Finset.sum_filter]
-    simp only [OnBaseRay, M, centerMultiplicity_label, B]
+    simp only [onBaseRay_inr, M, centerMultiplicity_label, B]
   let x := (path.coordinates p.labels.size).symm H
   have hp : B H (path.pullback p.labels.size (f.toricBoundary p.labels.size u)) =
       (f.gram p.labels.size).toBilin' x.1 (f.toricBoundary p.labels.size u) := by
@@ -547,9 +566,12 @@ theorem centerMultiplicity_nonnegative {input : StructuralInput} (sync : Aligned
     0 ≤ centerMultiplicity _ source (sync.goalClass marking target) c := by
   cases c with
   | inl i =>
+    rw [centerMultiplicity_corner]
     exact sync.goalClass_pairing_nonneg marking valid target _
       (PresentationShape.corner_mem_positiveNumericalExceptionals _ source i)
-  | inr i => exact sync.goalClass_pairing_nonneg marking valid target _ (PresentationShape.label_mem_positiveNumericalExceptionals _ i)
+  | inr i =>
+    rw [centerMultiplicity_label]
+    exact sync.goalClass_pairing_nonneg marking valid target _ (PresentationShape.label_mem_positiveNumericalExceptionals _ i)
 
 /-- Select the first proper plane center whose multiplicity exceeds a third of the degree. -/
 def firstPlaneCenter {input : StructuralInput} (sync : AlignedSynchronization input)

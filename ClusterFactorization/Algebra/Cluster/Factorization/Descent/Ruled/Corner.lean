@@ -906,8 +906,8 @@ theorem ruledCorner_totalMultiplicity :
   let sync := state.synchronized
   let p := sync.source.action.val.target.shape
   let H := sync.goalClass marking state.target
-  let first := state.source.cornerFirst i proper
-  let neighbor := side.neighborAt state.frame first hit
+  let first := state.source.cornerFirst i ((isProperCenter_inl p state.source i).mp proper)
+  let neighbor := side.neighborAt state.frame first ((onBaseRay_inl p state.source (state.frame.rays side.ray) i).mp hit)
   let r := side.rebaseCorner neighbor.val state.frame first neighbor.property
   let next := normalizeRuled sync r state.target
   let y := state.coefficients marking
@@ -952,8 +952,7 @@ theorem ruledCorner_inverseMultiplicity_ge
         (new.view.frame.coordinates p.labels.size (new.view.path.cornerExceptional p.labels.size inverse)) := by
   let u := side.cornerFiberRay neighbor
   have selected : OnBaseRay p source (marking.rays u) (.inl i) := by
-    change source.rayIncidence (marking.rays u) i ≠ 0
-    rw [side.rebaseCorner_selectedFiberIncidence neighbor marking first edge]
+    rw [onBaseRay_inl, side.rebaseCorner_selectedFiberIncidence neighbor marking first edge]
     exact Int.one_ne_zero
   have pair := Descent.ruledFiber_pair_multiplicity_le p marking source H nonnegative boundary u (side.cornerFiberRay_isFiber neighbor)
     different onFiber selected

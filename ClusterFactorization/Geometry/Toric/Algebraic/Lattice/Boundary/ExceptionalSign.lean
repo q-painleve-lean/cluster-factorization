@@ -89,7 +89,7 @@ theorem Boundary.ValidatedPresentation.auxiliary_exceptional_sign (p : Validated
     · have projected_zero : x = 0 := zero
       have norm : ∑ i, a i * a i = 1 := by rw [projected_zero, map_zero] at old_square; omega
       have total : ∑ i, a i = 1 := by rw [projected_zero, map_zero] at old_canonical; omega
-      obtain ⟨i, one, vanish⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one a total (by
+      obtain ⟨i, one, vanish⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one_univ a total (by
         simpa only [pow_two, norm] using (le_rfl : (1 : ℤ) ≤ 1))
       have repr := s.orthogonalCoordinates.symm_apply_apply z
       rw [decomposition, projected_zero, s.orthogonalCoordinates_symm_apply, map_zero, zero_add] at repr

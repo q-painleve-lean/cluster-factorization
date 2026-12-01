@@ -10,6 +10,7 @@ public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 public import Mathlib.LinearAlgebra.Prod
 
 import Mathlib.Algebra.Module.Prod
+import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 
@@ -21,6 +22,23 @@ namespace ClusterFactorization
 
 /-- The matrix determinant with the two rays as columns, in the fixed orientation. -/
 abbrev rayDet (u v : ℤ × ℤ) : ℤ := (!![u.1, v.1; u.2, v.2]).det
+
+/-- Apply an integer matrix to a ray expressed as a pair. -/
+def frameRay (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) : ℤ × ℤ :=
+  let w := A.mulVec ![v.1, v.2]
+  (w 0, w 1)
+
+theorem frameRay_apply (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) :
+    frameRay A v = (A.mulVec ![v.1, v.2] 0, A.mulVec ![v.1, v.2] 1) := by rfl
+
+theorem frameRay_det (A : Matrix (Fin 2) (Fin 2) ℤ) (v w : ℤ × ℤ) :
+    rayDet (frameRay A v) (frameRay A w) = A.det * rayDet v w := by
+  have h : !![(frameRay A v).1, (frameRay A w).1; (frameRay A v).2, (frameRay A w).2] =
+      A * !![v.1, w.1; v.2, w.2] := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [frameRay_apply, Matrix.mulVec_apply_eq_sum, Matrix.mul_apply, Fin.sum_univ_two]
+  rw [rayDet, h, Matrix.det_mul]
 
 /-- Exchanging the two ray columns reverses the determinant. -/
 theorem rayDet_flip (a b : ℤ × ℤ) : rayDet a b = -rayDet b a := by

@@ -26,7 +26,7 @@ theorem mul_sub_le_of_le_of_le_two_mul {R : Type*} [CommRing R] [PartialOrder R]
     _ = _ := by ring
 
 /-- Below the cut, the uncorrected product is a lower bound. -/
-theorem mul_cut_le_mul_self_of_le_cut {R : Type*} [CommRing R] [PartialOrder R] [IsOrderedRing R]
+theorem mul_cut_le_mul_sub_of_le_cut {R : Type*} [CommRing R] [PartialOrder R] [IsOrderedRing R]
     (b t m : R) (hm : 0 ≤ m) (hcut : m ≤ t) :
     (b - 2 * t) * m ≤ m * (b - 2 * m) := by
   apply sub_nonneg.mp
@@ -35,7 +35,7 @@ theorem mul_cut_le_mul_self_of_le_cut {R : Type*} [CommRing R] [PartialOrder R] 
     _ = _ := by ring
 
 /-- Above the cut, subtract the excess correction before comparing the two products. -/
-theorem mul_cut_sub_excess_le_mul_self {R : Type*} [CommRing R] [PartialOrder R] [IsOrderedRing R]
+theorem mul_cut_sub_excess_le_mul_sub {R : Type*} [CommRing R] [PartialOrder R] [IsOrderedRing R]
     (b t m : R) (hcut : t ≤ m) (hm : m ≤ b) :
     (b - 2 * t) * m - 2 * b * (m - t) ≤ m * (b - 2 * m) := by
   apply sub_nonneg.mp

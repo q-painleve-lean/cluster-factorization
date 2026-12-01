@@ -265,8 +265,7 @@ theorem exists_planeCenterClass_of_degree_zero (p : PresentationShape)
     (degree : planeDegree p path x = 0)
     (square : (p.fan.gram p.labels.size).toBilin' x x = -1)
     (canonical : (p.fan.gram p.labels.size).toBilin' p.canonicalClass x = -1) :
-    ∃ i : Fin path.edges.length ⊕ Fin p.labels.size,
-      x = Sum.elim (path.cornerExceptional p.labels.size) p.exceptional i := by
+    ∃ i : Fin path.edges.length ⊕ Fin p.labels.size, x = p.centerClass path i := by
   let z := planePathCoefficients p path x
   have hx : planePathClass p path 0 z.2.1 z.2.2 = x := by
     have hz := planePathClass_coefficients p path x
@@ -287,7 +286,7 @@ theorem exists_planeCenterClass_of_degree_zero (p : PresentationShape)
   have hsum : ∑ i, neg i = 1 := by
     change (∑ i, -Sum.elim z.2.1 z.2.2 i) = 1
     omega
-  obtain ⟨i, selected, other⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one neg hsum hq.le
+  obtain ⟨i, selected, other⟩ := Finset.exists_single_of_sum_eq_one_of_sum_sq_le_one_univ neg hsum hq.le
   have coordinate (j : Fin path.edges.length ⊕ Fin p.labels.size) :
       Sum.elim z.2.1 z.2.2 j = if j = i then -1 else 0 := by
     split
@@ -302,14 +301,14 @@ theorem exists_planeCenterClass_of_degree_zero (p : PresentationShape)
   refine ⟨i, ?_⟩
   cases i with
   | inl i =>
-    rw [Sum.elim_inl, ← hx, ← planePathClass_corner p path i]
+    rw [PresentationShape.centerClass_inl, ← hx, ← planePathClass_corner p path i]
     congr 1
     · funext j
       simpa only [Sum.elim_inl, Sum.inl.injEq] using coordinate (.inl j)
     · funext j
       simpa only [Sum.elim_inr, reduceCtorEq, ite_false] using coordinate (.inr j)
   | inr i =>
-    rw [Sum.elim_inr, ← hx, ← planePathClass_exceptional p path i]
+    rw [PresentationShape.centerClass_inr, ← hx, ← planePathClass_exceptional p path i]
     congr 1
     · funext j
       simpa only [Sum.elim_inl, reduceCtorEq, ite_false] using coordinate (.inl j)

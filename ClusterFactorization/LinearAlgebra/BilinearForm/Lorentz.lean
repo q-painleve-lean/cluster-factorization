@@ -29,7 +29,8 @@ theorem isotropic_orthogonal {I : Type*} [Fintype I] (a b : R) (x y : I → R)
       ((∑ i, y i ^ 2) = b ^ 2 → ∀ i, a * y i = b * x i) := by
   have identity : ∑ i, (a * y i - b * x i) ^ 2 =
       a ^ 2 * ((∑ i, y i ^ 2) - b ^ 2) := by
-    rw [Finset.sum_sq_mul_sub_mul, iso, show (∑ i, y i * x i) = a * b by simpa [mul_comm] using orthogonal]
+    rw [Finset.sum_sq_mul_sub_mul Finset.univ, iso,
+      show (∑ i, y i * x i) = a * b by simpa [mul_comm] using orthogonal]
     ring
   have hnonneg := Finset.sum_nonneg (s := Finset.univ)
     (fun i _ => sq_nonneg (a * y i - b * x i))

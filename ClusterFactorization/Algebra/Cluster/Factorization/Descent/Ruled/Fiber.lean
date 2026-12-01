@@ -23,14 +23,13 @@ private theorem properCorner_markedEnds {i : Fin source.edges.length}
     (proper : IsProperCenter p source (.inl i)) :
     ∃ j : Fin 4, ∀ u : Fin 4,
       OnBaseRay p source (frame.rays u) (.inl i) ↔ u = j ∨ u = finRotate 4 j := by
-  let first := source.cornerFirst i proper
+  let first := source.cornerFirst i ((isProperCenter_inl p source i).mp proper)
   let j : Fin 4 := frame.rays.symm first.edge
   have hj : frame.rays j = first.edge := frame.rays.apply_symm_apply _
   have hnext : frame.rays (finRotate 4 j) = finRotate _ first.edge :=
     (frame.succ_eq j).trans (congrArg (finRotate _) hj)
   refine ⟨j, fun u => ?_⟩
-  change source.rayIncidence (frame.rays u) i ≠ 0 ↔ _
-  rw [first.incidence_eq, base.starEndpointCoefficient_ne_zero_iff, ← hnext, ← hj]
+  rw [onBaseRay_inl, first.incidence_eq, base.starEndpointCoefficient_ne_zero_iff, ← hnext, ← hj]
   constructor
   · rintro (ha | ha)
     · exact Or.inl (frame.rays.injective ha)
@@ -68,9 +67,10 @@ theorem oppositeSections_distinct (c d : Fin source.edges.length ⊕ Fin p.label
   cases c with
   | inl i => exact properCorner_not_bothSections p frame source proper first second
   | inr i =>
+    have a := (onBaseRay_inr p source (frame.rays (0 : Fin 4)) i).mp first
+    have b := (onBaseRay_inr p source (frame.rays (2 : Fin 4)) i).mp second
     have h : (0 : Fin 4) = 2 := frame.rays.injective
-      (source.rayPosition_injective ((show p.labels[i] =
-        source.rayPosition (frame.rays (0 : Fin 4)) from first).symm.trans second))
+      (source.rayPosition_injective (a.symm.trans b))
     exact (by decide : (0 : Fin 4) ≠ 2) h
 
 private theorem properCorner_on_section {i : Fin source.edges.length}
@@ -99,14 +99,12 @@ theorem highCenter_on_fiber (x : p.LatticeCoordinates)
       (hirzebruchPathCoefficients p k frame source x).sectionCoeff (by decide) c high with
       ⟨⟨i, rfl⟩, proper⟩ | ⟨j, proper, large⟩
   · refine ⟨i, rfl, ?_⟩
-    have noncorner := proper
-    change ∀ j, p.labels[i] ≠ source.cornerPosition j at noncorner
+    have noncorner := (isProperCenter_inr p source i).mp proper
     rcases source.rayPosition_or_cornerPosition p.labels[i] with ⟨ray, hray⟩ | ⟨j, hj⟩
     · let u : Fin 4 := frame.rays.symm ray
       have hu : frame.rays u = ray := frame.rays.apply_symm_apply ray
       have incidence : OnBaseRay p source (frame.rays u) (.inr i) := by
-        change p.labels[i] = source.rayPosition (frame.rays u)
-        rw [hu, hray]
+        rw [onBaseRay_inr, hu, hray]
       have four : ∀ u : Fin 4, (u = 0 ∨ u = 2) ∨ (u = 1 ∨ u = 3) := by decide
       rcases four u with h | h
       · exact (not_lt_of_ge (sections u h (.inr i) proper incidence) high).elim
@@ -285,8 +283,7 @@ theorem ruledHighFiberCenters_nodup
           (fun u hu => (findRuledCenterOnRay_none_iff p frame source x nonnegative _ u).mp (sections u hu))
           first.val first.property.1.2
         rw [label] at hx hy
-        change p.labels[i] = source.rayPosition (frame.rays (1 : Fin 4)) at hx
-        change p.labels[i] = source.rayPosition (frame.rays (3 : Fin 4)) at hy
+        rw [onBaseRay_inr] at hx hy
         have same : (1 : Fin 4) = 3 := frame.rays.injective (source.rayPosition_injective (hx.symm.trans hy))
         exact (by decide : (1 : Fin 4) ≠ 3) same
       simpa [one, three] using different
@@ -372,8 +369,7 @@ theorem ruledHighCenters_exit_bound
     intro c hcJ hcA
     obtain ⟨i, rfl, v, hv, hi⟩ := high_fiber _ hcA
     have hj := (Finset.mem_filter.mp hcJ).2
-    change p.labels[i] = source.rayPosition (frame.rays v) at hi
-    change p.labels[i] = source.rayPosition u at hj
+    rw [onBaseRay_inr] at hi hj
     have e : v = (2 : Fin 4) := frame.rays.injective (source.rayPosition_injective (hi.symm.trans hj))
     rcases hv with h | h
     · exact (by decide : (1 : Fin 4) ≠ 2) (h.symm.trans e)

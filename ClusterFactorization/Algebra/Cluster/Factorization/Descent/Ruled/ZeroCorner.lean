@@ -69,7 +69,7 @@ theorem prepareRoot_only_center {input : StructuralInput} (s : AlignedSynchroniz
   let full := Fan.StarPath.cons root out.sourcePath
   have absent (i : Fin source.edges.length) : source.rayIncidence root i = 0 := by
     by_contra h
-    exact empty (.inl i) h
+    exact empty (.inl i) ((onBaseRay_inl p source root i).mpr h)
   have rest := (s.prepareRoot_of_no_incidence source target root absent).2
   change Finset.univ.filter (OnBaseRay out.source full root) = _
   ext c
@@ -77,15 +77,13 @@ theorem prepareRoot_only_center {input : StructuralInput} (s : AlignedSynchroniz
   cases c with
   | inl i =>
     refine Fin.cases ?_ (fun i => ?_) i
-    · change full.rayIncidence root (0 : Fin (out.sourcePath.edges.length + 1)) ≠ 0 ↔ _
-      rw [Fan.StarPath.rayIncidence_cons_zero]
+    · rw [onBaseRay_inl, Fan.StarPath.rayIncidence_cons_zero]
       constructor
       · intro _
         rfl
       · intro _
         exact (base.starEndpointCoefficient_ne_zero_iff root root).mpr (.inl rfl)
-    · change full.rayIncidence root i.succ ≠ 0 ↔ _
-      rw [Fan.StarPath.rayIncidence_cons_succ, rest i]
+    · rw [onBaseRay_inl, Fan.StarPath.rayIncidence_cons_succ, rest i]
       simp
   | inr i =>
     simp only [reduceCtorEq]
@@ -94,7 +92,8 @@ theorem prepareRoot_only_center {input : StructuralInput} (s : AlignedSynchroniz
     have charge : p.charge j = base.rays[root] :=
       (out.preservesCharges j).symm.trans
         ((congrArg out.source.charge (out.labelIndex.apply_symm_apply i)).trans hit.charge_eq)
-    exact empty (.inr j) (p.fan.ray_index_injective (charge.trans (source.rayPosition_ray root).symm))
+    exact empty (.inr j) ((onBaseRay_inr p source root j).mpr
+      (p.fan.ray_index_injective (charge.trans (source.rayPosition_ray root).symm)))
 
 /-- A newly inserted zero corner changes the ruled index while preserving the
 fiber degree. Its section degree is the same as for a pivot of multiplicity zero. -/

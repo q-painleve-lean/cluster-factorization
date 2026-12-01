@@ -601,6 +601,23 @@ end ClusterFactorization.Fan.StarPath
 
 namespace ClusterFactorization.PresentationShape
 
+/-- The total-transform exceptional classes at the corners and labels of a refinement. -/
+def centerClass (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan) :
+    (Fin path.edges.length ⊕ Fin p.labels.size) → p.LatticeCoordinates :=
+  Sum.elim (path.cornerExceptional p.labels.size) p.exceptional
+
+@[simp] theorem centerClass_inl (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
+    (i : Fin path.edges.length) :
+    p.centerClass path (.inl i) = path.cornerExceptional p.labels.size i := by
+  unfold centerClass
+  rfl
+
+@[simp] theorem centerClass_inr (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
+    (i : Fin p.labels.size) :
+    p.centerClass path (.inr i) = p.exceptional i := by
+  unfold centerClass
+  rfl
+
 /-- Intersection with a strict boundary ray created by a corner is its original
 multiplicity minus the multiplicities of corners and labels incident to it. -/
 theorem pairing_boundary_at_corner (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)

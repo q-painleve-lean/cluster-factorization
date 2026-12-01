@@ -39,6 +39,10 @@ inductive EquivalenceError
     Fin (p.relabelShape σ).labels.size ≃ Fin p.labels.size :=
   (finCongr (Array.size_ofFn (f := fun i => p.labels[σ i]))).trans σ
 
+theorem relabelIndices_apply (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
+    (i : Fin (p.relabelShape σ).labels.size) :
+    p.relabelIndices σ i = σ (finCongr Array.size_ofFn i) := rfl
+
 /-- Relabeling fixes the toric basis directions and permutes the exceptional ones. -/
 def relabelBasis (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :=
   (Equiv.refl p.fan.RemainingRay).sumCongr (p.relabelIndices σ)
@@ -317,7 +321,7 @@ def reframeStructural (source : Boundary.ValidatedPresentation) (A : Matrix (Fin
     Except EquivalenceError {step : StructuralInput // step.source = source} := do
   let p := source.shape
   if unit : A.det = 1 then
-    match hf : Fan.validate (p.fan.rays.map (Fan.frameRay A)) with
+    match hf : Fan.validate (p.fan.rays.map (ClusterFactorization.frameRay A)) with
     | .error error => throw (.badFan error)
     | .ok fan =>
       let frame := p.fan.frameChangeOfMap fan A unit (Fan.validate_rays hf)
@@ -329,10 +333,10 @@ def reframeStructural (source : Boundary.ValidatedPresentation) (A : Matrix (Fin
 /-- The general frame checker recognizes a specified unimodular image. -/
 theorem reframeStructural_eq (source : Boundary.ValidatedPresentation) (f : Fan)
     (A : Matrix (Fin 2) (Fin 2) ℤ) (unit : A.det = 1)
-    (rays : f.rays = source.shape.fan.rays.map (Fan.frameRay A)) :
+    (rays : f.rays = source.shape.fan.rays.map (ClusterFactorization.frameRay A)) :
     let step := frameStructuralStep source (source.shape.fan.frameChangeOfMap f A unit rays)
     reframeStructural source A = .ok ⟨step.input, step.restriction.source_eq⟩ := by
-  have accepted : Fan.validate (source.shape.fan.rays.map (Fan.frameRay A)) = .ok f := by
+  have accepted : Fan.validate (source.shape.fan.rays.map (ClusterFactorization.frameRay A)) = .ok f := by
     rw [← rays]
     exact Fan.validate_complete f.smoothCycle
   unfold reframeStructural

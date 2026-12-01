@@ -36,7 +36,7 @@ theorem exists_plane_high {I : Type*} [Fintype I] (m : I → ℤ) (d : ℤ)
     (hsq : ∑ i, m i ^ 2 = d ^ 2 - 1) (hsum : ∑ i, m i = 3 * d - 3) :
     ∃ i, d < 3 * m i := by
   by_contra! h
-  have bound := Finset.mul_sum_sq_le_mul_sum m 3 d nonneg h
+  have bound := Finset.mul_sum_sq_le_mul_sum Finset.univ m 3 d (fun i _ => nonneg i) (fun i _ => h i)
   rw [hsq, hsum] at bound
   nlinarith
 
@@ -62,7 +62,7 @@ theorem hirzebruch_no_high {I : Type*} [Fintype I] (m : I → ℤ) (a b k : ℤ)
     (hsq : ∑ i, m i ^ 2 = 2 * a * b - k * b ^ 2 - 1)
     (hsum : ∑ i, m i = 2 * a + (2 - k) * b - 3) :
     (k = 0 ∧ a < b) ∨ (k = 1 ∧ 2 * a < 3 * b) := by
-  have bound := Finset.mul_sum_sq_le_mul_sum m 2 b nonneg low
+  have bound := Finset.mul_sum_sq_le_mul_sum Finset.univ m 2 b (fun i _ => nonneg i) (fun i _ => low i)
   rw [hsq, hsum] at bound
   have hb1 : 1 ≤ b := by omega
   have hcorrection : -3 * b + 2 < 0 := by omega
@@ -127,7 +127,8 @@ theorem hirzebruch_exit_topSection {I : Type*} [Fintype I] [DecidableEq I]
         _ = (b - 2 * t) * ((k : ℤ) * b - 1) -
             2 * b * (Multiset.largestSum (J.val.map m) k - (k : ℤ) * t) := by ring
         _ ≤ _ := (sub_le_sub_right hmon _).trans deficit
-    have h := Finset.two_mul_sum_sq_le_of_partition_bounds J A m b apart nonneg low
+    have h := Finset.two_mul_sum_sq_le_of_partition_bounds Finset.univ J A m b
+      (Finset.subset_univ _) (Finset.subset_univ _) apart (fun i _ => nonneg i) (fun i _ => low i)
       (fun i hi => ⟨(high i hi).1.le, (high i hi).2⟩)
     rw [hsq, hsum] at h
     exact hirzebruch_exit_from_deficit a b k _ _ _ A.card t hb2 ht h Δ

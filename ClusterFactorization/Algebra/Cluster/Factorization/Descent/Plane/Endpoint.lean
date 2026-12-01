@@ -42,8 +42,10 @@ private theorem permutation_index (i : Fin q.labels.size) :
   let h := out.decoratedSource_labelCount
   have inputIndex : finCongr b (finCongr a (finCongr h.symm i)) = i := Fin.ext rfl
   have outputIndex (j : Fin p.labels.size) : finCongr c (finCongr c.symm j) = j := Fin.ext rfl
-  change finCongr c (finCongr c.symm (out.labels (finCongr b (finCongr a (finCongr h.symm i))))) = _
-  rw [inputIndex, outputIndex]
+  have reindex := m.relabelIndices_apply out.permutation (finCongr h.symm i)
+  refine (congrArg (finCongr c) reindex).trans ?_
+  simp only [permutation, Equiv.trans_apply, outputIndex]
+  exact congrArg out.labels inputIndex
 
 /-- The recovered frame and permutation give the exact target labels. -/
 theorem decoratedSource_labels : out.decoratedSource.labels = q.labels := by
@@ -56,14 +58,10 @@ theorem decoratedSource_labels : out.decoratedSource.labels = q.labels := by
   let j : Fin t.labels.size := finCongr size.symm i
   let k := m.relabelIndices out.permutation j
   have first := m.relabel_label out.permutation j
-  have second := p.inFrame_label out.frame k
-  have index := out.permutation_index i
-  change finCongr (p.inFrame_labelCount out.frame) k = out.labels i at index
-  change out.frame.rays m.labels[k] = p.labels[finCongr (p.inFrame_labelCount out.frame) k] at second
+  have index : finCongr (p.inFrame_labelCount out.frame) k = out.labels i := out.permutation_index i
   let sourceLabel (u : Fin p.labels.size) := p.labels[u.val]'u.isLt
   have support : out.frame.rays m.labels[k] = out.frame.rays q.labels[i] :=
-    second.trans ((congrArg sourceLabel index).trans (out.support i))
-  change t.labels[j] = q.labels[i]
+    (p.inFrame_label out.frame k).trans ((congrArg sourceLabel index).trans (out.support i))
   exact first.trans (out.frame.rays.injective support)
 
 /-- The two frame moves and the label permutation, in replay order. -/
@@ -72,6 +70,12 @@ def word : List Move := Move.frameWord out.frame ++ [.relabel (Array.ofFn fun i 
 /-- The pullback computed from the frame change and the label order. -/
 def auxiliaryPullback : out.decoratedSource.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates :=
   ((p.inFrame out.frame).relabelPullback out.permutation).trans (p.inFramePullback out.frame)
+
+theorem auxiliaryPullback_apply (x : out.decoratedSource.LatticeCoordinates) :
+    out.auxiliaryPullback x =
+      p.inFramePullback out.frame ((p.inFrame out.frame).relabelPullback out.permutation x) := by
+  unfold auxiliaryPullback
+  rfl
 
 /-- The recovered word realizes the full auxiliary matrix in the same label numbering. -/
 theorem auxiliaryPullback_eq :
@@ -86,9 +90,6 @@ theorem auxiliaryPullback_eq :
     LinearEquiv.cast (R := ℤ) (M := q.fan.Coordinates) h.symm
   let A := p.inFramePullback e
   let B : t.LatticeCoordinates ≃ₗ[ℤ] m.LatticeCoordinates := m.relabelPullback σ
-  have composite (x : t.LatticeCoordinates) : out.auxiliaryPullback x = A (B x) := by
-    unfold auxiliaryPullback
-    rfl
   apply LinearEquiv.toLinearMap_injective
   rw [out.action]
   apply (Pi.basisFun ℤ (q.fan.RemainingRay ⊕ Fin q.labels.size)).ext
@@ -96,16 +97,18 @@ theorem auxiliaryPullback_eq :
   rw [Pi.basisFun_apply, Fan.reindexCoordinates_single]
   cases k with
   | inl j =>
+    -- On a toric basis vector the coefficient map selects one ray.
     change out.auxiliaryPullback (C (Pi.single (.inl j) 1)) =
       p.fan.reduce p.labels.size (Pi.single (.inl (e.rays j.val)) 1)
     have cast := q.fan.castCoordinates_toric h.symm j.val
     rw [← q.fan.toricBoundary_remaining q.labels.size j, ← p.fan.toricBoundary_eq_reduce]
     calc
       _ = A (B (q.fan.toricBoundary t.labels.size j.val)) :=
-        (composite _).trans (congrArg (fun x : t.LatticeCoordinates => A (B x)) cast)
+        (out.auxiliaryPullback_apply _).trans (congrArg (fun x : t.LatticeCoordinates => A (B x)) cast)
       _ = A (q.fan.toricBoundary m.labels.size j.val) := congrArg A (m.relabelPullback_toric σ j.val)
       _ = _ := p.inFramePullback_toric e j.val
   | inr j =>
+    -- The exceptional basis vector is the generator indexed by j.
     change out.auxiliaryPullback (C (q.exceptional j)) =
       p.fan.reduce p.labels.size (Pi.single (.inr (out.labels j)) 1)
     rw [Fan.reduce_exceptional_unit]
@@ -114,7 +117,7 @@ theorem auxiliaryPullback_eq :
       q.fan.castCoordinates_label h.symm j
     calc
       _ = A (B (t.exceptional k)) :=
-        (composite _).trans (congrArg (fun x : t.LatticeCoordinates => A (B x)) cast)
+        (out.auxiliaryPullback_apply _).trans (congrArg (fun x : t.LatticeCoordinates => A (B x)) cast)
       _ = A (m.exceptional (m.relabelIndices σ k)) := congrArg A (m.relabelPullback_exceptional σ k)
       _ = p.exceptional (finCongr (p.inFrame_labelCount e) (m.relabelIndices σ k)) :=
         p.inFramePullback_exceptional e _
@@ -126,19 +129,18 @@ private theorem decoratedSource_cycleMap (size : q.cycle.vertices.length = p.cyc
   let e := out.frame
   let m := p.inFrame e
   let t := out.decoratedSource
-  let left := Array.ofFn (fun i : Fin p.cycle.vertices.length => (t.rayOfVertex i).val)
-  let right := Array.ofFn (fun i : Fin q.cycle.vertices.length => (q.rayOfVertex i).val)
-  change left = right
+  let rayPosition (i : Fin p.cycle.vertices.length) := (t.rayOfVertex i).val
+  -- The frame and label changes retain the original directed cycle.
+  have serialized : t.toRaw.finalCycleMap = Array.ofFn rayPosition := t.toRaw_finalCycleMap
+  rw [serialized, q.toRaw_finalCycleMap]
   apply Array.ext (Array.size_ofFn.trans (size.symm.trans Array.size_ofFn.symm))
   intro n hn hk
-  let i : Fin p.cycle.vertices.length := ⟨n, by simpa only [left, Array.size_ofFn] using hn⟩
+  let i : Fin p.cycle.vertices.length := ⟨n, by rw [Array.size_ofFn] at hn; exact hn⟩
   let j : Fin q.cycle.vertices.length := finCongr size.symm i
   have source : e.rays (t.rayOfVertex i) = p.rayOfVertex i :=
     (congrArg e.rays (m.relabel_rayOfVertex out.permutation i)).trans (p.inFrame_rayOfVertex e i)
   have target : e.rays (q.rayOfVertex j) = p.rayOfVertex i := by
-    rw [out.frame_rays, directed]
-    change p.rayOfVertex (finCongr size (q.rayOfVertex.symm (q.rayOfVertex j))) = _
-    rw [Equiv.symm_apply_apply]
+    rw [out.frame_rays, directed, p.boundaryRayEquiv_rayOfVertex]
     exact congrArg p.rayOfVertex (Fin.ext rfl)
   have same := e.rays.injective (source.trans target.symm)
   exact (Array.getElem_ofFn hn).trans ((congrArg Fin.val same).trans (Array.getElem_ofFn hk).symm)
@@ -147,11 +149,8 @@ private theorem decoratedSource_cycleMap (size : q.cycle.vertices.length = p.cyc
 theorem decoratedSource_raw (size : q.cycle.vertices.length = p.cycle.vertices.length)
     (directed : rays = p.boundaryRayEquiv q size) (base : p.n = q.n) :
     { out.decoratedSource.toRaw with nodeHistory := q.toRaw.nodeHistory } = q.toRaw := by
-  let t := out.decoratedSource
-  change RawPresentation.mk q.fan.rays (t.labels.map Fin.val) p.n q.toRaw.nodeHistory t.toRaw.finalCycleMap = _
-  rw [out.decoratedSource_labels, out.decoratedSource_cycleMap size directed]
-  exact congrArg (fun n => RawPresentation.mk q.fan.rays (q.labels.map Fin.val) n q.toRaw.nodeHistory
-    q.toRaw.finalCycleMap) base
+  exact RawPresentation.ext rfl (congrArg (Array.map Fin.val) out.decoratedSource_labels) base rfl
+    (out.decoratedSource_cycleMap size directed)
 
 /-- The terminal moves in the direction of the prescribed target presentation. -/
 def wordToTarget : List Move := out.word ++ [.reorderHistory q.toRaw.nodeHistory]
@@ -255,34 +254,11 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
         ((congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) w.target.action.property).symm.trans
           w.target.action.val.sameBoundarySize.symm))
   obtain ⟨step, replayed⟩ := TerminalFrame.replayToTarget p q w.cycleSize (s.recoverFrame marked one) base w.same_leaves
-  have target : step.input.target = q := by
-    have validated := step.input.target.validate_toRaw
-    rw [step.restriction.target_shape] at validated
-    exact Except.ok.inj (validated.symm.trans q.validate_toRaw)
-  have action (a : StructuralInput) (hs : a.source = p) (ht : a.target = q)
-      (embedded : ∀ x,
-        w.pullback marked (((congrArg Boundary.ValidatedPresentation.shape ht) ▸ a.target.contracted :
-          Boundary.Coordinates q.shape a.target.rank).embedding x) =
-        p.contracted.embedding (hs ▸ a.pullbackEquiv x)) :
-      HEq a.pullbackEquiv residual.pullbackEquiv := by
-    cases a with
-    | mk left right rank size mark A cert =>
-      change left = p at hs
-      change right = q at ht
-      subst left right
-      apply heq_of_eq
-      apply LinearEquiv.ext
-      intro x
-      apply (Function.LeftInverse.injective p.contracted.project_embed)
-      exact (embedded x).symm.trans (w.pullback_embedding marked x)
-  have sameMark : HEq step.input.marking residual.marking := by
-    have h := step.input.hasIdentityMarking_iff.mp step.hasIdentityMarking
-    have k := residual.hasIdentityMarking_iff.mp (w.residual_hasIdentityMarking marked)
-    exact (heq_of_eq h).trans ((BoundaryMarking.heq_of_fields
-      (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) step.restriction.source_eq) rfl rfl).trans
-      (heq_of_eq k.symm))
-  have exactStep : step.input = residual :=
-    StructuralInput.ext step.restriction.source_eq target sameMark (action step.input step.restriction.source_eq target step.restriction.embedding_apply)
+  have restriction : residual.RestrictsAuxiliaryMap p q.shape
+      ⟨.preserving, ⟨0, p.shape.history.base_pos⟩⟩ (w.pullback marked).toLinearMap := by
+    refine ⟨rfl, rfl, ?_, w.pullback_embedding marked⟩
+    exact heq_of_eq (residual.hasIdentityMarking_iff.mp (w.residual_hasIdentityMarking marked))
+  have exactStep := StructuralInput.ext_of_restrictsAuxiliaryMap step.restriction restriction
   exact replayed.trans (congrArg Except.ok (Subtype.ext exactStep))
 
 end ClusterFactorization.Descent.PlanePreparation

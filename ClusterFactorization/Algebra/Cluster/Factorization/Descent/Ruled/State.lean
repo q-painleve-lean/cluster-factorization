@@ -343,7 +343,7 @@ theorem normalizeRuled_centerData {input : StructuralInput} {k : ℕ} (sync : Bo
     | inl i =>
       rw [sum] at h
       simp only [E, inFrameCenterIndex_corner, Sum.elim_inl] at h
-      exact h
+      exact (isProperCenter_inl (p.inFrame e) path i).mpr h
     | inr j =>
       rw [sum] at hit
       exact hit.label_proper

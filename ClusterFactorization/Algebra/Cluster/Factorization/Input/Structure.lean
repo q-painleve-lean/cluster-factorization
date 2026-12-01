@@ -501,6 +501,32 @@ theorem StructuralInput.ext {a b : StructuralInput}
       subst A'
       exact congrArg (StructuralInput.mk s t rank size m A) (Subsingleton.elim cert cert')
 
+/-- The same marked auxiliary action has a unique contracted structural certificate. -/
+theorem StructuralInput.ext_of_restrictsAuxiliaryMap {a b : StructuralInput}
+    {source : Boundary.ValidatedPresentation} {q : PresentationShape}
+    {marking : BoundaryMarking source.shape.n}
+    {L : q.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates}
+    (first : a.RestrictsAuxiliaryMap source q marking L)
+    (second : b.RestrictsAuxiliaryMap source q marking L) : a = b := by
+  have starts := first.source_eq.trans second.source_eq.symm
+  have ends := Boundary.ValidatedPresentation.ext (first.target_shape.trans second.target_shape.symm)
+  refine StructuralInput.ext starts ends (first.marking_eq.trans second.marking_eq.symm) ?_
+  cases a with
+  | mk s t ar an am aM ac =>
+    cases b with
+    | mk s' t' br bn bm bM bc =>
+      -- Identify both ends so the two restriction equations use the same integer coordinates.
+      change s = s' at starts
+      change t = t' at ends
+      subst s' t'
+      have source_eq : s = source := first.source_eq
+      subst source
+      apply heq_of_eq
+      apply LinearEquiv.ext
+      intro x
+      apply (Function.LeftInverse.injective s.contracted.project_embed)
+      exact (first.embedding_apply x).symm.trans (second.embedding_apply x)
+
 @[simp] theorem StructuralInput.refl_pullbackEquiv (p : Boundary.ValidatedPresentation) :
     (StructuralInput.refl p).pullbackEquiv = LinearEquiv.refl ℤ _ := by
   apply LinearEquiv.toLinearMap_injective
@@ -646,27 +672,12 @@ theorem StructuralInput.eq_symm_of_comp_eq_refl (a b : StructuralInput) (adjacen
 theorem StructuralInput.AuxiliaryRestriction.identity_input {source : Boundary.ValidatedPresentation}
     (step : StructuralInput.AuxiliaryRestriction source source.shape (LinearEquiv.refl ℤ _)
       ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩) : step.input = StructuralInput.refl source := by
-  have target : step.input.target = source := by
-    have raw := step.input.target.validate_toRaw
-    rw [step.restriction.target_shape] at raw
-    exact Except.ok.inj (raw.symm.trans source.validate_toRaw)
-  have action (a : StructuralInput) (hs : a.source = source) (ht : a.target = source)
-      (embedded : ∀ x, ((congrArg Boundary.ValidatedPresentation.shape ht ▸ a.target.contracted :
-        Boundary.Coordinates source.shape a.target.rank).embedding x) =
-        source.contracted.embedding (hs ▸ a.pullbackEquiv x)) :
-      HEq a.pullbackEquiv (StructuralInput.refl source).pullbackEquiv := by
-    cases a with
-    | mk left right rank size mark A cert =>
-      change left = source at hs
-      change right = source at ht
-      subst left right
-      apply heq_of_eq
-      rw [StructuralInput.refl_pullbackEquiv]
-      apply LinearEquiv.ext
-      intro x
-      exact (Function.LeftInverse.injective source.contracted.project_embed) (embedded x).symm
-  exact StructuralInput.ext step.restriction.source_eq target step.restriction.marking_eq
-    (action step.input step.restriction.source_eq target step.restriction.embedding_apply)
+  have identity : (StructuralInput.refl source).RestrictsAuxiliaryMap source source.shape
+      ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ (LinearEquiv.refl ℤ _).toLinearMap := by
+    refine ⟨rfl, rfl, HEq.rfl, fun x => ?_⟩
+    rw [StructuralInput.refl_pullbackEquiv]
+    rfl
+  exact StructuralInput.ext_of_restrictsAuxiliaryMap step.restriction identity
 
 /-- Inverting a composed certificate reverses composition. -/
 theorem StructuralInput.symm_comp (first second : StructuralInput) (adjacent : second.source = first.target) :
