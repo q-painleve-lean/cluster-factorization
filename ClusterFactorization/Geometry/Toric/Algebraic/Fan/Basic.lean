@@ -23,12 +23,20 @@ public section
 
 namespace ClusterFactorization
 
+/-- Reflect the lattice of rays across the first coordinate axis. -/
+@[expose] def Fan.reflectRay (v : ℤ × ℤ) : ℤ × ℤ := (v.1, -v.2)
+
 /-- The matrix determinant with the two rays as columns, in the fixed orientation. -/
 abbrev rayDet (u v : ℤ × ℤ) : ℤ := (!![u.1, v.1; u.2, v.2]).det
 
 /-- Exchanging the two ray columns reverses the determinant. -/
 theorem rayDet_flip (a b : ℤ × ℤ) : rayDet a b = -rayDet b a := by
   simp only [rayDet, Matrix.det_fin_two_of]
+  ring
+
+/-- Reflecting both columns negates the ray determinant. -/
+theorem rayDet_reflectRay (u v : ℤ × ℤ) : rayDet (Fan.reflectRay u) (Fan.reflectRay v) = -rayDet u v := by
+  simp [Fan.reflectRay, rayDet, Matrix.det_fin_two_of]
   ring
 
 /-- The ray determinant is additive in its first ray. -/

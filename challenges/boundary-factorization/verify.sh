@@ -7,10 +7,9 @@ staging="$(mktemp -d)"
 trap 'rm -rf -- "$staging"' EXIT
 
 # Keep the module name identical on both sides, including its private constants.
-mkdir -p "$staging/problem" "$staging/answer/Solution"
+mkdir -p "$staging/problem" "$staging/answer"
 cp "$challenge_dir/BoundaryFactorization.lean" "$staging/problem/BoundaryFactorization.lean"
 cp "$challenge_dir/Solution/BoundaryFactorization.lean" "$staging/answer/BoundaryFactorization.lean"
-cp "$challenge_dir/Solution/Suppliers.lean" "$staging/answer/Solution/Suppliers.lean"
 
 cd -- "$library_dir"
 lake build ClusterFactorization >&2
@@ -30,10 +29,6 @@ for side in problem answer; do
   (
     module_root="$staging/$side"
     export LEAN_PATH="$module_root:${LEAN_PATH:-}"
-    if [[ "$side" == answer ]]; then
-      lean --root="$module_root" -o "$module_root/Solution/Suppliers.olean" \
-        "$module_root/Solution/Suppliers.lean" >&2
-    fi
     lean --root="$module_root" -o "$module_root/BoundaryFactorization.olean" \
       "$module_root/BoundaryFactorization.lean" >&2
     leanexport BoundaryFactorization -- "${targets[@]}" > "$staging/$side.ndjson"

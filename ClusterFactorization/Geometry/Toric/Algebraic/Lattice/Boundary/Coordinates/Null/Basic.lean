@@ -25,7 +25,7 @@ namespace ClusterFactorization
 open Matrix LinearMap
 
 /-- The checked coordinate gcd witnesses primitivity in Tau Ceti's integral module API. -/
-theorem CoordinateData.delta_isPrimitive (data : CoordinateData) : TauCeti.IsPrimitive data.delta := by
+theorem RankTenBoundaryCoordinates.delta_isPrimitive (data : RankTenBoundaryCoordinates) : TauCeti.IsPrimitive data.delta := by
   obtain ⟨c, hc⟩ := Finset.gcd_eq_one_iff_exists_sum_natCast_mul_eq_one.mp data.delta_primitive
   let f := (LinearEquiv.piRing ℤ ℤ (Fin 10) ℤ).symm (fun i => (data.delta i).sign * c i)
   refine TauCeti.isPrimitive_def.mpr ⟨f, ?_⟩
@@ -34,14 +34,14 @@ theorem CoordinateData.delta_isPrimitive (data : CoordinateData) : TauCeti.IsPri
   exact hc
 
 /-- The primitive isotropic class pairs to one with an integral class. -/
-theorem CoordinateData.exists_delta_pairing_one (data : CoordinateData) :
+theorem RankTenBoundaryCoordinates.exists_delta_pairing_one (data : RankTenBoundaryCoordinates) :
     ∃ f : Fin 10 → ℤ, data.contracted.gram.toBilin' data.delta f = 1 := by
   obtain ⟨L, hL⟩ := TauCeti.isPrimitive_def.mp data.delta_isPrimitive
   obtain ⟨f, hf⟩ := data.contracted.gram_isPerfPair.bijective_right.surjective L
   exact ⟨f, (DFunLike.congr_fun hf data.delta).trans hL⟩
 
 /-- The primitive null class is characteristic for the contracted intersection form. -/
-theorem CoordinateData.delta_isCharacteristic (data : CoordinateData) :
+theorem RankTenBoundaryCoordinates.delta_isCharacteristic (data : RankTenBoundaryCoordinates) :
     data.contracted.gram.toBilin'.IsCharacteristic data.delta := by
   let s := data.contracted
   have vanishes : s.projection (s.exceptional.map Prod.snd).sum = 0 := by
@@ -61,7 +61,7 @@ theorem CoordinateData.delta_isCharacteristic (data : CoordinateData) :
 
 /-- Normalize a dual of the primitive null class to have square minus one.
 Together with the null class it gives the unimodular rank-two block. -/
-theorem CoordinateData.exists_null_partner (data : CoordinateData) :
+theorem RankTenBoundaryCoordinates.exists_null_partner (data : RankTenBoundaryCoordinates) :
     ∃ f : Fin 10 → ℤ, data.contracted.gram.toBilin' data.delta f = 1 ∧
       data.contracted.gram.toBilin' f f = -1 := by
   let B := data.contracted.gram.toBilin'
@@ -81,7 +81,7 @@ theorem CoordinateData.exists_null_partner (data : CoordinateData) :
       hg, reverse, square, smul_eq_mul, mul_zero, add_zero, mul_one]
     linarith
 
-private theorem nullPair_independent (data : CoordinateData) (f : Fin 10 → ℤ)
+private theorem nullPair_independent (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (square : data.contracted.gram.toBilin' f f = -1) :
     LinearIndependent ℤ (![data.delta, f] : Fin 2 → Fin 10 → ℤ) := by
@@ -104,7 +104,7 @@ private theorem nullPair_independent (data : CoordinateData) (f : Fin 10 → ℤ
   · exact second
 
 /-- The two normalized null-plane generators split off as an orthogonal direct summand. -/
-theorem CoordinateData.nullPlane_isCompl (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.nullPlane_isCompl (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (square : data.contracted.gram.toBilin' f f = -1) :
     let U := Submodule.span ℤ (Set.range ![data.delta, f])
@@ -133,7 +133,7 @@ theorem CoordinateData.nullPlane_isCompl (data : CoordinateData) (f : Fin 10 →
     (b.isPerfPair_of_isUnit_det b _ unit).bijective_left
 
 /-- The orthogonal complement of the split null plane has rank eight. -/
-theorem CoordinateData.nullPlane_orthogonal_finrank (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.nullPlane_orthogonal_finrank (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (square : data.contracted.gram.toBilin' f f = -1) :
     let U := Submodule.span ℤ (Set.range ![data.delta, f])
@@ -148,7 +148,7 @@ theorem CoordinateData.nullPlane_orthogonal_finrank (data : CoordinateData) (f :
   omega
 
 /-- The complement of the null plane has a perfect integral pairing. -/
-theorem CoordinateData.nullPlane_orthogonal_isPerfPair (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.nullPlane_orthogonal_isPerfPair (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (square : data.contracted.gram.toBilin' f f = -1) :
     let B := data.contracted.gram.toBilin'
@@ -164,14 +164,14 @@ theorem CoordinateData.nullPlane_orthogonal_isPerfPair (data : CoordinateData) (
     (by rw [double]; exact comp.symm)
 
 /-- The form on the orthogonal complement of the null class is even. -/
-theorem CoordinateData.two_dvd_square_of_deltaOrthogonal (data : CoordinateData) (x : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.two_dvd_square_of_deltaOrthogonal (data : RankTenBoundaryCoordinates) (x : Fin 10 → ℤ)
     (orthogonal : data.contracted.gram.toBilin' data.delta x = 0) :
     (2 : ℤ) ∣ data.contracted.gram.toBilin' x x := by
   have h := BilinForm.isCharacteristic_iff.mp data.delta_isCharacteristic x
   rwa [orthogonal, zero_sub, dvd_neg] at h
 
 /-- Every nonzero vector orthogonal to the null plane has strictly negative square. -/
-theorem CoordinateData.nullPlane_orthogonal_neg (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.nullPlane_orthogonal_neg (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (x : Fin 10 → ℤ) (ne : x ≠ 0)
     (orthogonal : x ∈ data.contracted.gram.toBilin'.orthogonal
@@ -211,7 +211,7 @@ theorem CoordinateData.nullPlane_orthogonal_neg (data : CoordinateData) (f : Fin
   exact (mul_eq_zero.mp value).resolve_left ha
 
 /-- Remove the null component from an element orthogonal to the null class. -/
-def CoordinateData.projectNullOrthogonal (data : CoordinateData) (f : Fin 10 → ℤ)
+def RankTenBoundaryCoordinates.projectNullOrthogonal (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     let B := data.contracted.gram.toBilin'
     let D := B.orthogonal (Submodule.span ℤ {data.delta})
@@ -239,7 +239,7 @@ def CoordinateData.projectNullOrthogonal (data : CoordinateData) (f : Fin 10 →
   simp only [← hc, map_add, LinearMap.add_apply, map_smul, LinearMap.smul_apply,
     hδ, hf, smul_zero, add_zero]
 
-@[simp] theorem CoordinateData.projectNullOrthogonal_coe (data : CoordinateData) (f : Fin 10 → ℤ)
+@[simp] theorem RankTenBoundaryCoordinates.projectNullOrthogonal_coe (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (x : data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})) :
     (data.projectNullOrthogonal f pair x).val =
@@ -247,7 +247,7 @@ def CoordinateData.projectNullOrthogonal (data : CoordinateData) (f : Fin 10 →
   unfold projectNullOrthogonal
   rfl
 
-theorem CoordinateData.projectNullOrthogonal_surjective (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.projectNullOrthogonal_surjective (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     Function.Surjective (data.projectNullOrthogonal f pair) := by
   let B := data.contracted.gram.toBilin'
@@ -264,7 +264,7 @@ theorem CoordinateData.projectNullOrthogonal_surjective (data : CoordinateData) 
   change y.val - B f y.val • data.delta = y.val
   rw [fy, zero_smul, sub_zero]
 
-theorem CoordinateData.ker_projectNullOrthogonal (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.ker_projectNullOrthogonal (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     let line := Submodule.span ℤ {data.delta}
     let D := data.contracted.gram.toBilin'.orthogonal line
@@ -285,7 +285,7 @@ theorem CoordinateData.ker_projectNullOrthogonal (data : CoordinateData) (f : Fi
 
 /-- The projection preserves the form on representatives because the removed
 multiples of the null class pair trivially with the entire perpendicular. -/
-theorem CoordinateData.projectNullOrthogonal_pairing (data : CoordinateData) (f : Fin 10 → ℤ)
+theorem RankTenBoundaryCoordinates.projectNullOrthogonal_pairing (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (x y : data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})) :
     let B := data.contracted.gram.toBilin'
@@ -305,7 +305,7 @@ theorem CoordinateData.projectNullOrthogonal_pairing (data : CoordinateData) (f 
 
 /-- The perpendicular modulo the null line is the integral orthogonal complement
 of the null plane, with its pairing on representatives. -/
-noncomputable def CoordinateData.nullOrthogonalQuotientEquiv (data : CoordinateData) (f : Fin 10 → ℤ)
+noncomputable def RankTenBoundaryCoordinates.nullOrthogonalQuotientEquiv (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1) :
     let B := data.contracted.gram.toBilin'
     let line := Submodule.span ℤ {data.delta}
@@ -315,7 +315,7 @@ noncomputable def CoordinateData.nullOrthogonalQuotientEquiv (data : CoordinateD
     ((data.projectNullOrthogonal f pair).quotKerEquivOfSurjective
       (data.projectNullOrthogonal_surjective f pair))
 
-@[simp] theorem CoordinateData.nullOrthogonalQuotientEquiv_mk (data : CoordinateData) (f : Fin 10 → ℤ)
+@[simp] theorem RankTenBoundaryCoordinates.nullOrthogonalQuotientEquiv_mk (data : RankTenBoundaryCoordinates) (f : Fin 10 → ℤ)
     (pair : data.contracted.gram.toBilin' data.delta f = 1)
     (x : data.contracted.gram.toBilin'.orthogonal (Submodule.span ℤ {data.delta})) :
     data.nullOrthogonalQuotientEquiv f pair (Submodule.Quotient.mk x) =

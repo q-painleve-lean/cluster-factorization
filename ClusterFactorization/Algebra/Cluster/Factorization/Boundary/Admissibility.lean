@@ -67,7 +67,7 @@ theorem StructuralInput.AuxiliaryRestriction.admissible {source : Boundary.Valid
       q.canonicalClass q.numericalMonoid ↔
       L x ∈ Lattice.positiveNumericalExceptionals (source.shape.fan.gram source.shape.labels.size).toBilin'
         source.shape.canonicalClass source.shape.numericalMonoid) : step.input.Admissible := by
-  rcases step with ⟨input, hs, ht, _, embedding⟩
+  rcases step with ⟨input, ⟨hs, ht, _, embedding⟩⟩
   subst source q
   exact input.admissible_of_auxiliary L embedding positive exceptional
 
@@ -79,7 +79,7 @@ theorem StructuralInput.AuxiliaryRestriction.admissible_of_numericalMonoid
     (step : StructuralInput.AuxiliaryRestriction source q L marking)
     (numerical : ∀ x, x ∈ q.numericalMonoid ↔ L x ∈ source.shape.numericalMonoid) :
     step.input.Admissible := by
-  rcases step with ⟨input, hs, ht, _, embedding⟩
+  rcases step with ⟨input, ⟨hs, ht, _, embedding⟩⟩
   subst source q
   apply input.admissible_of_numericalMonoid
   intro x

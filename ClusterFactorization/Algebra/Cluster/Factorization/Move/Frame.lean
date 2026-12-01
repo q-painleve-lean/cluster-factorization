@@ -20,14 +20,14 @@ namespace ClusterFactorization.PresentationShape
 
 /-- Restrict a fan frame change without recomputing the source certificate. -/
 def frameStep (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
-    (source : { c : CoordinateData // c.shape = p }) :
-    ValidInput.AuxiliaryStep (p.inFramePullback e) source := by
+    (source : { c : RankTenBoundaryCoordinates // c.shape = p }) :
+    RankTenInput.AuxiliaryStep (p.inFramePullback e) source := by
   have rays : f.rays.size = p.fan.rays.size := by
     simpa only [Fintype.card_fin] using Fintype.card_congr e.rays
   have dimension : f.rays.size - 2 + (p.inFrame e).labels.size =
       p.fan.rays.size - 2 + p.labels.size :=
     congrArg₂ (fun a b : ℕ => a - 2 + b) rays (p.inFrame_labelCount e)
-  exact ValidInput.ofMarkedAuxiliary (p.inFramePullback e) (p.inFramePullback_pairing e)
+  exact RankTenInput.ofMarkedAuxiliary (p.inFramePullback e) (p.inFramePullback_pairing e)
     dimension rfl rfl rfl (p.inFramePullback_marked e) source
 
 /-- Restrict a frame change on any validated contracted lattice. -/

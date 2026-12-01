@@ -162,7 +162,7 @@ private def relabelInShape (source : Boundary.ValidatedPresentation) (m : Presen
         ((m.relabelPullback σ).trans (LinearEquiv.cast (R := ℤ) (M := fun a : PresentationShape =>
           a.LatticeCoordinates) same.symm)) ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ //
       (Move.relabel (Array.ofFn fun i => (σ i).val)).interpretStructural source =
-        .ok ⟨step.input, step.source_eq⟩ } := by
+        .ok ⟨step.input, step.restriction.source_eq⟩ } := by
   subst m
   exact ⟨PresentationShape.relabelStructuralStep source σ, Move.interpretStructural_relabel source σ⟩
 
@@ -173,10 +173,10 @@ private def replayFrameLabels (source : Boundary.ValidatedPresentation) {q : Pre
     (out : TerminalFrame source.shape q L rays) :
     { step : StructuralInput.AuxiliaryRestriction source out.decoratedSource out.auxiliaryPullback
         ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ //
-      replayStructural source out.word = .ok ⟨step.input, step.source_eq⟩ } := by
+      replayStructural source out.word = .ok ⟨step.input, step.restriction.source_eq⟩ } := by
   let e := out.frame
   let frame := frameReplayStructural source e
-  let relabel := relabelInShape frame.step.input.target (source.shape.inFrame e) frame.step.target_shape out.permutation
+  let relabel := relabelInShape frame.step.input.target (source.shape.inFrame e) frame.step.restriction.target_shape out.permutation
   let assembled := frame.step.comp relabel.val
   have castCancel {a b : PresentationShape} (same : a = b) (x : b.LatticeCoordinates) :
       let castTo (h : a = b) :=
@@ -186,7 +186,7 @@ private def replayFrameLabels (source : Boundary.ValidatedPresentation) {q : Pre
     subst b
     rfl
   let step := assembled.transportTarget (M := out.auxiliaryPullback) rfl (fun x =>
-    (congrArg (source.shape.inFramePullback e) (castCancel frame.step.target_shape
+    (congrArg (source.shape.inFramePullback e) (castCancel frame.step.restriction.target_shape
       ((source.shape.inFrame e).relabelPullback out.permutation x))).symm)
   have replayed := replayStructural_append frame.replayed (replayStructural_single relabel.property)
   refine ⟨step, replayed.trans (congrArg Except.ok (Subtype.ext ?_))⟩
@@ -201,10 +201,10 @@ theorem replayToTarget (source target : Boundary.ValidatedPresentation)
     (leaves : target.shape.history.addressed.leaves = source.shape.history.addressed.leaves) :
     ∃ step : StructuralInput.AuxiliaryRestriction source target.shape L
         ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩,
-      replayStructural source out.wordToTarget = .ok ⟨step.input, step.source_eq⟩ := by
+      replayStructural source out.wordToTarget = .ok ⟨step.input, step.restriction.source_eq⟩ := by
   let first := out.replayFrameLabels source
   let mid := first.val.input.target
-  have seen : mid.shape = out.decoratedSource := first.val.target_shape
+  have seen : mid.shape = out.decoratedSource := first.val.restriction.target_shape
   have raw : { mid.shape.toRaw with nodeHistory := target.shape.toRaw.nodeHistory } = target.shape.toRaw := by
     rw [seen]
     exact out.decoratedSource_raw size rfl base
@@ -216,7 +216,7 @@ theorem replayToTarget (source target : Boundary.ValidatedPresentation)
     ((congrArg (fun p : PresentationShape => p.labels.size) seen).trans out.decoratedSource_labelCount).symm
   obtain ⟨last, reordered⟩ := PresentationShape.reorderHistoryStructural_toShape mid target raw history fan labels
   have interpreted :
-      (Move.reorderHistory target.shape.toRaw.nodeHistory).interpretStructural mid = .ok ⟨last.input, last.source_eq⟩ := by
+      (Move.reorderHistory target.shape.toRaw.nodeHistory).interpretStructural mid = .ok ⟨last.input, last.restriction.source_eq⟩ := by
     rw [Move.interpretStructural_reorderHistory, reordered]
     rfl
   let assembled := first.val.comp last
@@ -257,7 +257,7 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
   obtain ⟨step, replayed⟩ := TerminalFrame.replayToTarget p q w.cycleSize (s.recoverFrame marked one) base w.same_leaves
   have target : step.input.target = q := by
     have validated := step.input.target.validate_toRaw
-    rw [step.target_shape] at validated
+    rw [step.restriction.target_shape] at validated
     exact Except.ok.inj (validated.symm.trans q.validate_toRaw)
   have action (a : StructuralInput) (hs : a.source = p) (ht : a.target = q)
       (embedded : ∀ x,
@@ -279,10 +279,10 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
     have h := step.hasIdentityMarking
     have k := w.residual_hasIdentityMarking marked
     exact (heq_of_eq h).trans ((BoundaryMarking.heq_of_fields
-      (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) step.source_eq) rfl rfl).trans
+      (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) step.restriction.source_eq) rfl rfl).trans
       (heq_of_eq k.symm))
   have exactStep : step.input = residual :=
-    StructuralInput.ext step.source_eq target sameMark (action step.input step.source_eq target step.embedding_apply)
+    StructuralInput.ext step.restriction.source_eq target sameMark (action step.input step.restriction.source_eq target step.restriction.embedding_apply)
   exact replayed.trans (congrArg Except.ok (Subtype.ext exactStep))
 
 end ClusterFactorization.Descent.PlanePreparation

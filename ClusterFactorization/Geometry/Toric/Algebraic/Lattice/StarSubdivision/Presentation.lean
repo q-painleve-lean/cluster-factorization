@@ -267,6 +267,55 @@ def starProjection (p : PresentationShape) (edge : Fin p.cycle.vertices.length) 
     (x : p.LatticeCoordinates) : p.starProjection edge (p.starInclusion edge x) = x := by
   rw [p.starInclusion_apply, p.starProjection_starSplitting]
 
+/-- The projection sends the strict transform of an old toric generator to that generator. -/
+theorem starProjection_toricLift (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (u : Fin p.fan.rays.size) :
+    let q := p.starSubdivide edge
+    let j := p.rayOfVertex edge
+    p.starProjection edge (q.fan.toricBoundary q.labels.size (p.fan.starSubdivideLift j u)) =
+      p.fan.toricBoundary p.labels.size u := by
+  let j := p.rayOfVertex edge
+  let q := p.starSubdivide edge
+  let f := p.fan.starSubdivide j
+  let e := PresentationShape.reindexLabels f (p.starSubdivide_labelCount edge)
+  let x := p.fan.toricBoundary p.labels.size u
+  let corner := -p.fan.starEndpointCoefficient j u
+  let lift := p.fan.starSubdivideLift j u
+  have split : p.starSplitting edge (x, corner) = f.toricBoundary q.labels.size lift := by
+    apply e.injective
+    change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (x, corner))) =
+      e (f.toricBoundary q.labels.size lift)
+    rw [e.apply_symm_apply, PresentationShape.reindexLabels_toric]
+    exact p.fan.starCoordinatesEquiv_strictToricBoundary j u p.labels.size
+  change p.starProjection edge (f.toricBoundary q.labels.size lift) = x
+  rw [← split, PresentationShape.starProjection_starSplitting]
+
+/-- The toric generator of the new corner vanishes under the star projection. -/
+theorem starProjection_toricInserted (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
+    let q := p.starSubdivide edge
+    let j := p.rayOfVertex edge
+    p.starProjection edge (q.fan.toricBoundary q.labels.size (p.fan.starSubdivideInserted j)) = 0 := by
+  let j := p.rayOfVertex edge
+  let q := p.starSubdivide edge
+  let f := p.fan.starSubdivide j
+  let e := PresentationShape.reindexLabels f (p.starSubdivide_labelCount edge)
+  let corner := p.fan.starSubdivideInserted j
+  have split : p.starSplitting edge (0, 1) = f.toricBoundary q.labels.size corner := by
+    apply e.injective
+    change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (0, 1))) =
+      e (f.toricBoundary q.labels.size corner)
+    rw [e.apply_symm_apply, PresentationShape.reindexLabels_toric]
+    exact p.fan.starCoordinatesEquiv_exceptional j p.labels.size
+  change p.starProjection edge (f.toricBoundary q.labels.size corner) = 0
+  rw [← split, PresentationShape.starProjection_starSplitting]
+
+/-- Projection preserves the exceptional generator of each interior label. -/
+theorem starProjection_exceptional (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    (i : Fin p.labels.size) :
+    p.starProjection edge ((p.starSubdivide edge).exceptional
+      (finCongr (p.starSubdivide_labelCount edge).symm i)) = p.exceptional i := by
+  rw [← p.starSplitting_exceptional edge i, PresentationShape.starProjection_starSplitting]
+
 private theorem subdivide_sum {n : ℕ} (c : Boundary.Cycle n) (hn : n ≤ c.vertices.length)
     (edge : Fin c.vertices.length) {A : Type*} [AddCommMonoid A]
     (f : Fin (c.subdivide hn edge).vertices.length → A) :
@@ -353,8 +402,7 @@ theorem starSplitting_canonicalClass (p : PresentationShape) (edge : Fin p.cycle
 private def unstarInclusion (p coarse : PresentationShape) (q : Fin p.fan.rays.size)
     (hsize : coarse.fan.rays.size + 1 = p.fan.rays.size) (labels : coarse.labels.size = p.labels.size) :
     coarse.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates :=
-  let oldIndex (i : Fin coarse.fan.rays.size) :=
-    finCongr hsize ((finCongr hsize.symm q).succAbove i)
+  let oldIndex := Fan.unstarSubdivideLift q hsize
   let toric := p.fan.toricBoundary p.labels.size
   let Q := toric q
   let generator (i : coarse.fan.RemainingRay ⊕ Fin coarse.labels.size) := match i with
@@ -368,10 +416,28 @@ private def unstarInclusion (p coarse : PresentationShape) (q : Fin p.fan.rays.s
 toric generators gain the removed ray's class, and the labeled generators are transported. -/
 def UnstarResult.inclusion {p : PresentationShape} {q : Fin p.fan.rays.size}
     (r : UnstarResult p q) : r.shape.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates :=
-  unstarInclusion p r.shape q (by
-    have h := Fan.unstarSubdivide_size r.fan_ok
-    have := p.fan.smoothCycle.three_le
-    omega) r.labels_size
+  unstarInclusion p r.shape q (Fan.unstarSubdivide_succ_size r.fan_ok) r.labels_size
+
+/-- The inverse-star pullback adds the deleted class to each neighboring toric basis vector. -/
+theorem UnstarResult.inclusion_toricBasis {p : PresentationShape} {i : Fin p.fan.rays.size} (r : p.UnstarResult i)
+    (j : r.shape.fan.RemainingRay) :
+    let jOld := Fan.unstarSubdivideLift i (Fan.unstarSubdivide_succ_size r.fan_ok) j.val
+    r.inclusion (Pi.single (.inl j) 1) =
+      p.fan.toricBoundary p.labels.size jOld +
+        if jOld = (finRotate _).symm i ∨ jOld = finRotate _ i
+        then p.fan.toricBoundary p.labels.size i else 0 := by
+  unfold PresentationShape.UnstarResult.inclusion PresentationShape.unstarInclusion
+  dsimp only
+  rw [← LinearEquiv.piRing_apply (S := ℤ), LinearEquiv.apply_symm_apply]
+
+/-- The inverse-star pullback retains the exceptional generators of the labels. -/
+theorem UnstarResult.inclusion_exceptional {p : PresentationShape} {i : Fin p.fan.rays.size} (r : p.UnstarResult i)
+    (j : Fin r.shape.labels.size) :
+    r.inclusion (r.shape.exceptional j) = p.exceptional (finCongr r.labels_size j) := by
+  unfold PresentationShape.UnstarResult.inclusion PresentationShape.unstarInclusion
+  dsimp only
+  rw [show r.shape.exceptional j = Pi.single (.inr j) 1 from rfl]
+  rw [← LinearEquiv.piRing_apply (S := ℤ), LinearEquiv.apply_symm_apply]
 
 private theorem unstarInclusion_of_star (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     let q := p.fan.starSubdivideInserted (p.rayOfVertex edge)
@@ -381,12 +447,11 @@ private theorem unstarInclusion_of_star (p : PresentationShape) (edge : Fin p.cy
   let f := p.fan
   let j := p.rayOfVertex edge
   let x := p.starSubdivide edge
-  let q := f.starSubdivideInserted j
+  let q : Fin x.fan.rays.size := f.starSubdivideInserted j
   let count := p.starSubdivide_labelCount edge
   let old := f.starSubdivideLift j
   let size := f.starSubdivide_size j
-  let T : Fin (f.starSubdivide j).rays.size → x.LatticeCoordinates :=
-    (f.starSubdivide j).toricBoundary x.labels.size
+  let T : Fin x.fan.rays.size → x.LatticeCoordinates := x.fan.toricBoundary x.labels.size
   let generator (i : f.RemainingRay ⊕ Fin p.labels.size) : x.LatticeCoordinates := match i with
     | .inl k => T (old k.val) + (if k.val = j ∨ k.val = finRotate _ j then T q else 0)
     | .inr k => x.exceptional (finCongr count.symm k)
@@ -400,17 +465,11 @@ private theorem unstarInclusion_of_star (p : PresentationShape) (edge : Fin p.cy
     cases i with
     | inr k => rfl
     | inl k =>
-      let index := finCongr size.symm ((finCongr size q).succAbove k.val)
-      let n := (f.starSubdivide j).rays.size
-      change T index + (if index = (finRotate n).symm q ∨
-          index = finRotate n q then T q else 0) = T (old k.val) +
-        (if k.val = j ∨ k.val = finRotate _ j then T q else 0)
-      have lifted : index = old k.val := by
-        unfold index
-        rw [show finCongr size q = j.succ from Fin.ext rfl]
-        rfl
-      rw [lifted, show (finRotate n).symm q = old j from f.starSubdivide_pred_inserted j,
-        show finRotate n q = old (finRotate _ j) from f.starSubdivide_succ_inserted j]
+      have lifted : Fan.unstarSubdivideLift (f := x.fan) (g := p.fan) q size.symm k.val = old k.val :=
+        f.unstarSubdivideLift_starSubdivide j k.val
+      have prev : (finRotate x.fan.rays.size).symm q = old j := f.starSubdivide_pred_inserted j
+      have next : finRotate x.fan.rays.size q = old (finRotate _ j) := f.starSubdivide_succ_inserted j
+      simp only [generator, lifted, prev, next]
       apply congrArg (fun y => T (old k.val) + y)
       have injective : Function.Injective old := f.starSubdivideLift_injective j
       exact if_congr (or_congr injective.eq_iff injective.eq_iff) rfl rfl

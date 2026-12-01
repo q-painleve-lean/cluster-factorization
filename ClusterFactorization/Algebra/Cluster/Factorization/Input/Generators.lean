@@ -133,7 +133,7 @@ def validateGeneratorPullback (source target : Boundary.ValidatedPresentation)
       targetEq out.property.1
     let recovered := cast types out.val.generatorPullback
     if same : LinearMap.toMatrix' recovered = LinearMap.toMatrix' G then
-      .ok ⟨out.val, out.property.1, targetEq, (validateAuxiliaryMove_sound checked).1,
+      .ok ⟨out.val, out.property.1, targetEq, (validateAuxiliaryMove_sound checked).marking_eq,
         (cast_heq types out.val.generatorPullback).symm.trans
           (heq_of_eq (LinearMap.toMatrix'.injective same))⟩
     else

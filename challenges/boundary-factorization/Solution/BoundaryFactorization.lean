@@ -3,7 +3,6 @@ Copyright (c) 2026 The ClusterFactorization contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The ClusterFactorization contributors
 -/
-import Solution.Suppliers
 import Mathlib.Algebra.Group.Submonoid.Finsupp
 import ClusterFactorization
 import ClusterFactorization.Combinatorics.Graph.Cycle.Erasure
@@ -370,7 +369,7 @@ end BoundaryFactorizationChallenge
 
 namespace BoundaryFactorizationChallenge
 
-open ClusterFactorization Matrix BoundaryFactorizationSolution
+open ClusterFactorization Matrix
 
 private theorem det_eq_rayDet (u v : Ray) : det u v = rayDet u v := by
   simp only [det, rayDet, Matrix.det_fin_two_of]
@@ -901,6 +900,70 @@ private def namesMatch {cycle : Cycle m} (name : Fin cycle.vertices.length ↪ R
   List.Forall₂ (fun step label => ∃ i : Fin cycle.vertices.length,
     (cycle.vertices.get i).id = step.insertedId ∧ name i = label) records labels
 
+/-- The first named contraction is the inserted vertex, and the remaining names restrict
+to the old cycle. -/
+private theorem namesMatch_insert {cycle : Cycle m} (history : History m cycle)
+    (lower : m ≤ cycle.vertices.length) (edge : Fin cycle.vertices.length)
+    (name : Fin (cycle.subdivide lower edge).vertices.length ↪ Ray) (labels : List Ray)
+    (ordered : namesMatch name (history.insert lower edge).reverseInsertions labels) :
+    ∃ first rest, labels = first :: rest ∧ name (cycle.subdivideInserted lower edge) = first ∧
+      namesMatch (nameBeforeInsert cycle lower edge name) history.reverseInsertions rest := by
+  let new := cycle.subdivide lower edge
+  let inserted := cycle.subdivideInserted lower edge
+  let before := nameBeforeInsert cycle lower edge name
+  let lift := cycle.subdivideLift lower edge
+  unfold namesMatch at ordered
+  rw [History.reverseInsertions_insert] at ordered
+  obtain ⟨first, rest, ⟨position, positionId, positionName⟩, restNames, rfl⟩ :=
+    List.forall₂_cons_left_iff.mp ordered
+  have firstName : name inserted = first := by
+    rcases subdivide_cases cycle lower edge position with hit | ⟨j, atOld⟩
+    · exact (congrArg name hit.symm).trans positionName
+    · have smaller := vertex_id_lt cycle j
+      have same : (new.vertices.get (lift j)).id = (cycle.vertices.get j).id :=
+        congrArg Vertex.id (cycle.subdivide_get_lift lower edge j)
+      have bad : (cycle.vertices.get j).id = cycle.vertices.length :=
+        same.symm.trans ((congrArg (fun k => (new.vertices.get k).id) atOld).trans positionId)
+      exact (smaller.ne bad).elim
+  have laterIds : List.Forall₂ (fun step label => step.insertedId < cycle.vertices.length ∧
+      ∃ i : Fin new.vertices.length, (new.vertices.get i).id = step.insertedId ∧ name i = label)
+      history.reverseInsertions rest :=
+    (List.forall₂_and_left ..).mpr
+      ⟨fun _ mem => history.reverseInsertions_id_lt mem, restNames⟩
+  have later : namesMatch before history.reverseInsertions rest := by
+    apply List.Forall₂.imp _ laterIds
+    rintro step label ⟨old, j, id, same⟩
+    rcases subdivide_cases cycle lower edge j with hit | ⟨i, pos⟩
+    · have value := inserted_vertex_id cycle lower edge
+      have bad : step.insertedId = cycle.vertices.length := id.symm.trans (by simpa only [hit] using value)
+      exact (old.ne bad).elim
+    · refine ⟨i, ?_, ?_⟩
+      · have hLift : (new.vertices.get (lift i)).id = (cycle.vertices.get i).id :=
+          congrArg Vertex.id (cycle.subdivide_get_lift lower edge i)
+        exact hLift.symm.trans ((congrArg (fun k => (new.vertices.get k).id) pos).trans id)
+      · exact (congrArg name pos).trans same
+  exact ⟨first, rest, rfl, firstName, later⟩
+
+/-- Translating the projection first or applying it to the translated classes gives the
+same retained classes. -/
+private theorem classesByName_removeBoundary (p : Presentation) (shape : PresentationShape)
+    (A : p.Free →ₗ[ℤ] shape.LatticeCoordinates)
+    (pairing : ∀ x y, (shape.fan.gram shape.labels.size).toBilin' (A x) (A y) = p.pairing x y)
+    (P : p.Free → p.Free) (ray : Ray) (names : List (ℕ × Ray)) :
+    (classesByName p shape A P names).map
+      (fun v => (v.1, v.2 + (shape.fan.gram shape.labels.size).toBilin' v.2 (A (P (p.strict ray))) •
+        A (P (p.strict ray)))) =
+      classesByName p shape A (p.removeBoundary P ray) names := by
+  unfold classesByName
+  rw [List.map_map]
+  apply List.map_congr_left
+  intro v _
+  -- Unfold the composition applied to one named class so that the linear map laws can rewrite it.
+  change (v.1, A (P (p.strict v.2)) + (shape.fan.gram shape.labels.size).toBilin'
+    (A (P (p.strict v.2))) (A (P (p.strict ray))) • A (P (p.strict ray))) =
+    (v.1, A (p.removeBoundary P ray (p.strict v.2)))
+  rw [pairing, Presentation.removeBoundary, map_add, map_smul]
+
 private theorem trace_of_named_history (p : Presentation) (shape : PresentationShape)
     (A : p.Free →ₗ[ℤ] shape.LatticeCoordinates)
     (pairing : ∀ x y, (shape.fan.gram shape.labels.size).toBilin' (A x) (A y) = p.pairing x y)
@@ -930,36 +993,7 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
     let inserted := cycle.subdivideInserted lower edge
     let before := nameBeforeInsert cycle lower edge name
     let lift := cycle.subdivideLift lower edge
-    unfold namesMatch at ordered
-    rw [History.reverseInsertions_insert] at ordered
-    obtain ⟨first, rest, ⟨position, positionId, positionName⟩, restNames, rfl⟩ :=
-      List.forall₂_cons_left_iff.mp ordered
-    have firstName : name inserted = first := by
-      rcases subdivide_cases cycle lower edge position with hit | ⟨j, atOld⟩
-      · exact (congrArg name hit.symm).trans positionName
-      · have smaller := vertex_id_lt cycle j
-        have same : (new.vertices.get (lift j)).id = (cycle.vertices.get j).id :=
-          congrArg Vertex.id (cycle.subdivide_get_lift lower edge j)
-        have bad : (cycle.vertices.get j).id = cycle.vertices.length :=
-          same.symm.trans ((congrArg (fun k => (new.vertices.get k).id) atOld).trans positionId)
-        exact (smaller.ne bad).elim
-    have laterIds : List.Forall₂ (fun step label => step.insertedId < cycle.vertices.length ∧
-        ∃ i : Fin new.vertices.length, (new.vertices.get i).id = step.insertedId ∧ name i = label)
-        history.reverseInsertions rest :=
-      (List.forall₂_and_left ..).mpr
-        ⟨fun _ mem => history.reverseInsertions_id_lt mem, restNames⟩
-    have later : namesMatch before history.reverseInsertions rest := by
-      apply List.Forall₂.imp _ laterIds
-      rintro step label ⟨old, j, id, same⟩
-      rcases subdivide_cases cycle lower edge j with hit | ⟨i, pos⟩
-      · have value := inserted_vertex_id cycle lower edge
-        have bad : step.insertedId = cycle.vertices.length := id.symm.trans (by simpa only [hit] using value)
-        exact (old.ne bad).elim
-      · refine ⟨i, ?_, ?_⟩
-        · have hLift : (new.vertices.get (lift i)).id = (cycle.vertices.get i).id :=
-            congrArg Vertex.id (cycle.subdivide_get_lift lower edge i)
-          exact hLift.symm.trans ((congrArg (fun k => (new.vertices.get k).id) pos).trans id)
-        · exact (congrArg name pos).trans same
+    obtain ⟨first, rest, rfl, firstName, later⟩ := namesMatch_insert history lower edge name labels ordered
     have erasedIds :
         (namedVertices new name).filter (fun v => v.1 != ins.insertedId) = namedVertices cycle before := by
       apply namedVertices_insert_filter
@@ -970,7 +1004,7 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
     have erasedNames :
         (namedVertices new name).filter (fun v => v.2 != first) = namedVertices cycle before := by
       apply namedVertices_insert_filter
-      · simp [← firstName, inserted]
+      · simp [← firstName]
       · intro i
         exact bne_iff_ne.mpr (fun eq => subdivideLift_ne cycle lower edge i (name.injective (eq.trans firstName.symm)))
     have survivors :
@@ -999,15 +1033,13 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
           (((classesByName p shape A P (namedVertices new name)).filter (fun v => v.1 != ins.insertedId)).map
             (fun v => (v.1, v.2 + (shape.fan.gram shape.labels.size).toBilin' v.2 (A (P (p.strict first))) • A (P (p.strict first))))) =
           classesByName p shape A next (namedVertices cycle before) := by
-        unfold classesByName
-        rw [List.filter_map]
-        change (((namedVertices new name).filter (fun v => v.1 != ins.insertedId)).map _).map _ = _
-        rw [erasedIds, List.map_map]
-        apply List.map_congr_left
-        intro v _
-        change (v.1, A (P (p.strict v.2)) + (shape.fan.gram shape.labels.size).toBilin' (A (P (p.strict v.2))) (A (P (p.strict first))) • A (P (p.strict first))) =
-          (v.1, A (p.removeBoundary P first (p.strict v.2)))
-        rw [pairing, Presentation.removeBoundary, map_add, map_smul]
+        have filtered :
+            (classesByName p shape A P (namedVertices new name)).filter (fun v => v.1 != ins.insertedId) =
+              classesByName p shape A P (namedVertices cycle before) := by
+          unfold classesByName
+          rw [List.filter_map, ← erasedIds]
+          rfl
+        rw [filtered, classesByName_removeBoundary p shape A pairing]
       have head_mem : (ins.insertedId, A (P (p.strict first))) ∈ classesByName p shape A P (namedVertices new name) := by
         apply List.mem_map.mpr
         refine ⟨(ins.insertedId, first), ?_, rfl⟩
@@ -1028,17 +1060,13 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
           change cyclePairing _ (lift j) inserted = _
           rw [lift_cyclic_intersection, show (new.vertices.get (lift j)).id = (cycle.vertices.get j).id from
             congrArg Vertex.id (cycle.subdivide_get_lift lower edge j)]
-          have test (k : Fin cycle.vertices.length) :
-              (cycle.vertices.get j).id = (cycle.vertices.get k).id ↔ j = k := by
-            constructor
-            · intro eq
-              apply Fin.ext
-              exact cycle.distinct_ids.eq_of_getElem_eq (by simp) (by simp) (by simpa using eq)
-            · rintro rfl; rfl
           change (if j = edge then (1 : ℤ) else 0) + (if j = finRotate _ edge then 1 else 0) =
             (if (cycle.vertices.get j).id = (cycle.vertices.get edge).id then 1 else 0) +
               (if (cycle.vertices.get j).id = (cycle.vertices.get (finRotate _ edge)).id then 1 else 0)
-          simp only [test]
+          have id_eq (k : Fin cycle.vertices.length) :
+              (cycle.vertices.get j).id = (cycle.vertices.get k).id ↔ j = k :=
+            cycle.vertexId_injective.eq_iff
+          simp only [id_eq]
 
       rw [← updated, survivors] at trace
       refine ⟨(ins.insertedId, A (P (p.strict first))) :: removed, ?_, ?_⟩
@@ -1673,8 +1701,27 @@ private theorem rayForId_at (s : PresentationShape) (i : Fin s.cycle.vertices.le
 private abbrev encodeShape (s : PresentationShape) : Presentation where
   rays := s.fan.rays.toList
   labels := List.ofFn s.charge
-  contractions := s.history.reverseInsertions.map (fun i => rayForId s i.insertedId)
+  contractions := s.contractionRays
   origin := s.fan.rays[s.offset]
+
+private theorem encodeShape_contractionsFromHistory (p : PresentationShape) :
+    (encodeShape p).contractions = p.history.reverseInsertions.map (fun i => rayForId p i.insertedId) := by
+  symm
+  apply List.ext_getElem
+  · simp
+  · intro j hleft hright
+    have bound : j < p.history.reverseInsertions.length := by simpa [encodeShape] using hleft
+    let entry := p.history.reverseInsertions[j]
+    let id : Fin p.cycle.vertices.length := ⟨entry.insertedId,
+      p.history.reverseInsertions_id_lt (List.getElem_mem bound)⟩
+    let atVertex := p.cycle.vertexIdEquiv.symm id
+    have named : p.cycle.vertices[atVertex].id = entry.insertedId :=
+      congrArg Fin.val (p.cycle.vertexIdEquiv.apply_symm_apply id)
+    have read := p.contractionRays_getElem? j bound
+    rw [List.getElem?_eq_getElem hright] at read
+    change (p.history.reverseInsertions.map (fun info => rayForId p info.insertedId))[j]'hleft = _
+    rw [List.getElem_map, rayForId_at p atVertex _ named]
+    exact (Option.some.inj read).symm
 
 private theorem Presentation.equal_of_fields {p q : Presentation}
     (rays : p.rays = q.rays) (labels : p.labels = q.labels)
@@ -1694,7 +1741,7 @@ private theorem Presentation.encode_shape (p : Presentation) (valid : p.Valid) :
       rw [List.getElem_ofFn]
       exact p.shape_charge valid ⟨i, hk⟩
   · let s := p.shape valid
-    change s.history.reverseInsertions.map (fun i => rayForId s i.insertedId) = p.contractions
+    rw [encodeShape_contractionsFromHistory]
     have order := p.shape_contractions valid
     have mapExact {steps : List Insertion} {rays : List Ray}
         (linked : List.Forall₂ (fun i ray => rayForId s i.insertedId = ray) steps rays) :
@@ -1860,34 +1907,6 @@ private theorem encodedRayIndex_next (s : PresentationShape) (i : Fin (encodeSha
     encodedRayIndex s ((encodeShape s).next i) = finRotate _ (encodedRayIndex s i) :=
   Fin.finCongr_rotate Array.length_toList i
 
-private theorem vertexId_exists (s : PresentationShape) {id : ℕ} (bound : id < s.cycle.vertices.length) :
-    ∃ i : Fin s.cycle.vertices.length, s.cycle.vertices[i].id = id := by
-  let f (i : Fin s.cycle.vertices.length) : Fin s.cycle.vertices.length :=
-    ⟨s.cycle.vertices[i].id, s.cycle.ids_lt _ (List.getElem_mem i.isLt)⟩
-  have one : Function.Injective f := fun _ _ e => s.cycle.vertexId_injective (congrArg Fin.val e)
-  obtain ⟨i, hits⟩ := Finite.surjective_of_injective one ⟨id, bound⟩
-  exact ⟨i, congrArg Fin.val hits⟩
-
-private theorem rayForId_inj (s : PresentationShape) {a b : ℕ}
-    (ha : a < s.cycle.vertices.length) (hb : b < s.cycle.vertices.length)
-    (same : rayForId s a = rayForId s b) : a = b := by
-  obtain ⟨i, hi⟩ := vertexId_exists s ha
-  obtain ⟨j, hj⟩ := vertexId_exists s hb
-  rw [rayForId_at s i a hi, rayForId_at s j b hj] at same
-  have equal := s.rayOfVertex.injective (s.fan.ray_index_injective same)
-  exact hi.symm.trans ((congrArg (fun k : Fin s.cycle.vertices.length => s.cycle.vertices[k].id) equal).trans hj)
-
-private theorem encodeShape_origin_eq_rayForId (s : PresentationShape) :
-    (encodeShape s).origin = rayForId s 0 := by
-  let i : Fin s.cycle.vertices.length := ⟨0, s.cycle.positive_length⟩
-  rw [rayForId_at s i 0 s.history.first_vertex_id]
-  have atOrigin : s.rayOfVertex i = s.offset := by
-    apply Fin.ext
-    rw [s.rayOfVertex_val]
-    change (0 + s.offset.val) % s.fan.rays.size = s.offset.val
-    rw [zero_add, Nat.mod_eq_of_lt s.offset.isLt]
-  exact (congrArg (fun k : Fin s.fan.rays.size => s.fan.rays[k.val]'k.isLt) atOrigin).symm
-
 private theorem encodeShape_projection (v : ValidatedPresentation) :
     let p := encodeShape v.shape
     let A := encodedAuxiliary v.shape
@@ -1911,7 +1930,8 @@ private theorem encodeShape_projection (v : ValidatedPresentation) :
     (encodedAuxiliary_pairing s) trace id keys link
   refine ⟨?_, fun x => ?_⟩
   · change (p.contractions.foldl p.checkRemoval (id, [])).2 = List.replicate p.contractions.length (-1)
-    simpa only [p, s, encodeShape, List.length_map] using checks
+    rw [encodeShape_contractionsFromHistory]
+    simpa only [List.length_map] using checks
   have Bsymm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (s.fan.gram_isSymm s.labels.size)
   have orthogonal := v.contracted.exceptional_pairs
   rw [exceptions, List.pairwise_reverse] at orthogonal
@@ -1919,6 +1939,7 @@ private theorem encodeShape_projection (v : ValidatedPresentation) :
     rw [List.pairwise_map]
     exact orthogonal.imp (fun h => (Bsymm.eq _ _).trans h)
   have point := fold x
+  rw [← encodeShape_contractionsFromHistory s] at point
   change A (p.contraction.1 x) =
     (removed.map Prod.snd).foldl (fun x c => x + B x c • c) (A x) at point
   rw [orthogonalFold_eq_sum B _ pairs] at point
@@ -1979,31 +2000,11 @@ private theorem encodeShape_valid (v : ValidatedPresentation) :
     rw [labelAt, labelAt, det_eq_rayDet]
     change rayDet (s.charge (e (e.symm i))) (s.charge (e (e.symm j))) ≠ 0
     simpa only [e.apply_symm_apply] using independent
-  have deletions : p.contractions.Nodup := by
-    change (s.history.reverseInsertions.map (fun info => rayForId s info.insertedId)).Pairwise (· ≠ ·)
-    rw [List.pairwise_map]
-    apply s.history.reverseInsertions_decreasing.imp_of_mem
-    intro i j hi hj order collision
-    have same := rayForId_inj s (s.history.reverseInsertions_id_lt hi) (s.history.reverseInsertions_id_lt hj) collision
-    exact order.ne same.symm
-  have listed (i : Fin p.contractions.length) : p.contractions[i] ∈ p.rays := by
-    have includes := List.getElem_mem i.isLt
-    obtain ⟨entry, he, listedEq⟩ := List.mem_map.mp includes
-    change rayForId s entry.insertedId = p.contractions[i] at listedEq
-    rw [← listedEq]
-    obtain ⟨ix, hi⟩ := vertexId_exists s (s.history.reverseInsertions_id_lt he)
-    rw [rayForId_at s ix _ hi]
-    exact encodedRay_mem s (s.rayOfVertex ix)
-  have start : p.origin ∈ p.remaining := by
-    apply (p.mem_remaining p.origin).mpr
-    refine ⟨encodedRay_mem s s.offset, ?_⟩
-    intro deleted
-    obtain ⟨entry, he, named⟩ := List.mem_map.mp deleted
-    rw [encodeShape_origin_eq_rayForId] at named
-    have eq := rayForId_inj s (s.history.reverseInsertions_id_lt he) s.cycle.positive_length named
-    have ge := s.history.reverseInsertions_id_ge he
-    have positive := s.history.base_pos
-    omega
+  have deletions : p.contractions.Nodup := s.contractionRays_nodup
+  have listed (i : Fin p.contractions.length) : p.contractions[i] ∈ p.rays :=
+    s.contractionRays_subset (List.getElem_mem i.isLt)
+  have start : p.origin ∈ p.remaining :=
+    (p.mem_remaining p.origin).mpr ⟨encodedRay_mem s s.offset, s.origin_not_mem_contractionRays⟩
   have squares := (encodeShape_projection v).1
   exact ⟨size, distinct, adjacent, winding, labeled, independent, deletions, listed, start, squares⟩
 
@@ -2335,10 +2336,10 @@ private theorem auxiliaryTransition {S : ValidatedPresentation} {q : Presentatio
       encodedAuxiliary S.shape (label i.val) = L (q.exceptional i)) :
     HEq (transition (encodeShape S.shape) (encodeShape q) (encodeMarking mark) toric label)
       (encodedTransition m.input) := by
-  apply transition_of_restriction m.input m.source_eq m.target_shape mark m.marking_eq L.toLinearMap _ toric label rays labels
+  apply transition_of_restriction m.input m.restriction.source_eq m.restriction.target_shape mark m.restriction.marking_eq L.toLinearMap _ toric label rays labels
   intro x
-  change S.contracted.projection (L _) = _
-  rw [m.embedding_apply, S.contracted.project_embed]
+  exact (congrArg S.contracted.projection (m.restriction.embedding_apply x)).trans
+    (S.contracted.project_embed _)
 
 private theorem encodeFrame (p : PresentationShape) {f : Fan} (frame : Fan.FrameChange f p.fan)
     (forward : Ray → Ray) (rays : ∀ i : Fin f.rays.size, f.rays[i] = forward p.fan.rays[frame.rays i]) :
@@ -2361,19 +2362,10 @@ private theorem encodeFrame (p : PresentationShape) {f : Fan} (frame : Fan.Frame
       change q.charge i = forward (p.charge j)
       exact (rays q.labels[i]).trans
         (congrArg (fun r : Fin p.fan.rays.size => forward (p.fan.rays[r.val]'r.isLt)) (p.inFrame_label frame i))
-  · change p.history.reverseInsertions.map (fun info => rayForId q info.insertedId) =
-      (p.history.reverseInsertions.map (fun info => rayForId p info.insertedId)).map forward
-    rw [List.map_map]
-    apply List.map_congr_left
-    intro info mem
-    obtain ⟨i, id⟩ := vertexId_exists p (p.history.reverseInsertions_id_lt mem)
-    change rayForId q info.insertedId = forward (rayForId p info.insertedId)
-    calc
-      rayForId q info.insertedId = q.fan.rays[q.rayOfVertex i] := rayForId_at q i _ id
-      _ = forward p.fan.rays[frame.rays (q.rayOfVertex i)] := rays (q.rayOfVertex i)
-      _ = forward p.fan.rays[p.rayOfVertex i] :=
-        congrArg (fun r : Fin p.fan.rays.size => forward (p.fan.rays[r.val]'r.isLt)) (p.inFrame_rayOfVertex frame i)
-      _ = forward (rayForId p info.insertedId) := congrArg forward (rayForId_at p i _ id).symm
+  · apply PresentationShape.contractionRays_map_of_history (p := p) (q := q) rfl rfl HEq.rfl
+    intro i
+    exact (rays (q.rayOfVertex i)).trans
+      (congrArg (fun r : Fin p.fan.rays.size => forward p.fan.rays[r]) (p.inFrame_rayOfVertex frame i))
   · change f.rays[frame.rays.symm p.offset] = forward p.fan.rays[p.offset]
     exact (rays (frame.rays.symm p.offset)).trans
       (congrArg (fun r : Fin p.fan.rays.size => forward (p.fan.rays[r.val]'r.isLt)) (frame.rays.apply_symm_apply p.offset))
@@ -2407,8 +2399,8 @@ private theorem encodedBoundaryCount (v : ValidatedPresentation) :
     change s.fan.rays.toList.length = _
     rw [Array.length_toList, s.cycle_length]
   have removed : p.contractions.length = s.cycle.vertices.length - s.n := by
-    change (s.history.reverseInsertions.map _).length = _
-    rw [List.length_map, s.history.reverseInsertions_length]
+    change s.contractionRays.length = _
+    rw [s.length_contractionRays, s.history.reverseInsertions_length]
   rw [length, removed] at count
   have nonempty := s.history.minimal_le
   change p.boundaryRays.length = s.n
@@ -2771,11 +2763,6 @@ private theorem SignedIsometry.encodedAction_input (g : SignedIsometry source ta
   rw [source.encodedFromLattice_input, target.encodedToLattice_input, g.fromLattice_map,
     target.fromLattice_toLattice, g.pullback_project hs]
 
-private theorem listOfFn_eq {n m : ℕ} (same : n = m) (f : Fin n → Ray) (g : Fin m → Ray)
-    (pointwise : ∀ i, f i = g (finCongr same i)) : List.ofFn f = List.ofFn g := by
-  subst m
-  exact congrArg List.ofFn (funext pointwise)
-
 private theorem encodeStar (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     let j := p.rayOfVertex edge
     let u := p.fan.rays[j] + p.fan.rays[finRotate _ j]
@@ -2785,46 +2772,14 @@ private theorem encodeStar (p : PresentationShape) (edge : Fin p.cycle.vertices.
   let q := p.starSubdivide edge
   let f := p.fan
   let j := p.rayOfVertex edge
-  let h := p.history.minimal_le
-  let insert := p.cycle.subdivideInserted h edge
-  let lift := p.cycle.subdivideLift h edge
-  let new := f.rays[j] + f.rays[finRotate _ j]
   let P := encodeShape p
   apply Presentation.equal_of_fields
   · exact f.starSubdivide_toList j
-  · apply listOfFn_eq (p.starSubdivide_labelCount edge)
-    intro i
-    let index := finCongr (p.starSubdivide_labelCount edge)
-    have old := p.starSubdivide_charge edge (index i)
-    rw [show finCongr (p.starSubdivide_labelCount edge).symm (index i) = i from index.symm_apply_apply i] at old
-    exact old
-  · have order : q.history.reverseInsertions =
-        ⟨p.cycle.vertices[edge].id, p.cycle.vertices[finRotate _ edge].id, p.cycle.vertices.length⟩ ::
-          p.history.reverseInsertions :=
-      p.history.reverseInsertions_insert h edge
-    change q.history.reverseInsertions.map (fun info => rayForId q info.insertedId) =
-      new :: p.history.reverseInsertions.map (fun info => rayForId p info.insertedId)
-    rw [order, List.map_cons]
-    have newest : rayForId q p.cycle.vertices.length = new := calc
-      rayForId q p.cycle.vertices.length = q.fan.rays[q.rayOfVertex insert] :=
-        rayForId_at q insert _ (inserted_vertex_id p.cycle h edge)
-      _ = q.fan.rays[f.starSubdivideInserted j] :=
-        congrArg (fun i : Fin q.fan.rays.size => q.fan.rays[i.val]'i.isLt)
-          (p.starSubdivide_rayOfInsertedVertex edge)
-      _ = new := f.starSubdivide_get_inserted j
-    rw [newest]
-    congr 1
-    apply List.map_congr_left
-    intro info mem
-    obtain ⟨i, id⟩ := vertexId_exists p (p.history.reverseInsertions_id_lt mem)
-    have id' : q.cycle.vertices[lift i].id = info.insertedId :=
-      (congrArg Vertex.id (p.cycle.subdivide_get_lift h edge i)).trans id
-    calc
-      rayForId q info.insertedId = q.fan.rays[q.rayOfVertex (lift i)] := rayForId_at q _ _ id'
-      _ = q.fan.rays[f.starSubdivideLift j (p.rayOfVertex i)] :=
-        congrArg (fun a : Fin q.fan.rays.size => q.fan.rays[a.val]'a.isLt) (p.starSubdivide_rayOfVertex edge i)
-      _ = p.fan.rays[p.rayOfVertex i] := f.starSubdivide_get_lift j _
-      _ = rayForId p info.insertedId := (rayForId_at p i _ id).symm
+  · change List.ofFn q.charge = List.ofFn p.charge
+    rw [List.ofFn_congr (p.starSubdivide_labelCount edge)]
+    exact congrArg List.ofFn (funext fun i => p.starSubdivide_charge edge i)
+  · exact (p.starSubdivide_contractionRays edge).trans
+      (congrArg (fun k : Fin f.rays.size => (f.rays[j] + f.rays[k]) :: p.contractionRays) (p.rayOfVertex_succ edge))
   · exact f.starSubdivide_get_lift j p.offset
 
 private theorem nextRayMissing (f : Fan) (j : Fin f.rays.size) :
@@ -2861,15 +2816,15 @@ private theorem starTransition (S : ValidatedPresentation) (edge : Fin S.shape.c
     · subst r
       change encodedAuxiliary p (P.toric ((p.fan.starSubdivide j).rays[p.fan.starSubdivideInserted j])) = _
       rw [p.fan.starSubdivide_get_inserted, encodedAux_missingRay p _ (nextRayMissing p.fan j)]
-      exact (starProjection_toricInserted p edge).symm
+      exact (p.starProjection_toricInserted edge).symm
     · subst r
       change encodedAuxiliary p (P.toric ((p.fan.starSubdivide j).rays[p.fan.starSubdivideLift j i])) = _
       rw [p.fan.starSubdivide_get_lift, encodedAux_toric]
-      exact (starProjection_toricLift p edge i).symm
+      exact (p.starProjection_toricLift edge i).symm
   · intro i
     let index := finCongr (p.starSubdivide_labelCount edge)
     let k := index i
-    have old := starProjection_exceptional p edge k
+    have old := p.starProjection_exceptional edge k
     rw [show finCongr (p.starSubdivide_labelCount edge).symm k = i from index.symm_apply_apply i] at old
     exact (encodedAux_label p k).trans old.symm
 
@@ -2983,7 +2938,7 @@ private def factorizeFromReplay
 private theorem relabel_step (S : ValidatedPresentation) (order : Array ℕ)
     (out : {a : StructuralInput // a.source = S}) (checked : PresentationShape.relabelStructural S order = .ok out) :
     step (encodeShape S.shape) (.relabel order.toList) = some (encodedStep out) := by
-  obtain ⟨perm, serialization, rfl⟩ := relabelStructural_recovers S order out checked
+  obtain ⟨perm, serialization, rfl⟩ := PresentationShape.relabelStructural_spec S order out checked
   let p := S.shape
   let q := p.relabelShape perm
   let P := encodeShape p
@@ -3002,9 +2957,10 @@ private theorem relabel_step (S : ValidatedPresentation) (order : Array ℕ)
     rw [← vals]
     exact perm.ofFn_comp_perm _
   have charges : (encodeShape q).labels = List.ofFn (fun i => p.charge (perm i)) := by
-    apply listOfFn_eq count
-    intro i
-    exact congrArg (fun r : Fin p.fan.rays.size => p.fan.rays[r.val]'r.isLt) (p.relabel_label perm i)
+    change List.ofFn q.charge = List.ofFn (fun i => p.charge (perm i))
+    rw [List.ofFn_congr count.symm (fun i => p.charge (perm i))]
+    exact congrArg List.ofFn (funext fun i =>
+      congrArg (fun r : Fin p.fan.rays.size => p.fan.rays[r.val]'r.isLt) (p.relabel_label perm i))
   have readLabel (i : Fin p.labels.size) : P.labels[(perm i).val]? = some (p.charge (perm i)) := by
     have bound : (perm i).val < P.labels.length := by simpa only [P, encodeShape, List.length_ofFn] using (perm i).isLt
     rw [List.getElem?_eq_getElem bound, List.getElem_ofFn]
@@ -3030,10 +2986,15 @@ private theorem relabel_step (S : ValidatedPresentation) (order : Array ℕ)
     simp [isPerm, decoded]
   rw [reduced]
   have target : { P with labels := (encodeShape q).labels } = encodeShape q := by
-    apply Presentation.equal_of_fields <;> rfl
+    refine Presentation.equal_of_fields rfl rfl ?_ rfl
+    change p.contractionRays = q.contractionRays
+    symm
+    rw [show p.contractionRays = p.contractionRays.map id from (List.map_id _).symm]
+    exact PresentationShape.contractionRays_map_of_history (p := p) (q := q) rfl rfl HEq.rfl id (fun i =>
+      congrArg (fun u : Fin p.fan.rays.size => p.fan.rays[u]) (p.relabel_rayOfVertex perm i))
   rw [target]
   apply congrArg some
-  apply eq_encodedStep_of_heq result.source_eq
+  apply eq_encodedStep_of_heq result.restriction.source_eq
   apply auxiliaryTransition result
   · intro j
     exact (encodedAux_toric p j).trans (p.relabelPullback_toric perm j).symm
@@ -3050,23 +3011,6 @@ private theorem relabel_step (S : ValidatedPresentation) (order : Array ℕ)
     rw [named, encodedAux_label p (perm i), p.relabelPullback_exceptional]
     rfl
 
-private theorem encodeShape_contractions (p : PresentationShape) :
-    (encodeShape p).contractions = p.contractionRays := by
-  apply List.ext_getElem
-  · simp
-  · intro j hleft hright
-    have bound : j < p.history.reverseInsertions.length := by simpa [encodeShape] using hleft
-    let entry := p.history.reverseInsertions[j]
-    let id : Fin p.cycle.vertices.length := ⟨entry.insertedId,
-      p.history.reverseInsertions_id_lt (List.getElem_mem bound)⟩
-    let atVertex := p.cycle.vertexIdEquiv.symm id
-    have named : p.cycle.vertices[atVertex].id = entry.insertedId :=
-      congrArg Fin.val (p.cycle.vertexIdEquiv.apply_symm_apply id)
-    have read := p.contractionRays_getElem? j bound
-    rw [List.getElem?_eq_getElem hright] at read
-    change (p.history.reverseInsertions.map (fun info => rayForId p info.insertedId))[j]'hleft = _
-    rw [List.getElem_map, rayForId_at p atVertex _ named]
-    exact (Option.some.inj read).symm
 
 private theorem shear_eq (v u : Ray) : shear v u = shearRay v u := by
   rw [shear, shearRay, positiveDet, det_eq_rayDet]
@@ -3123,8 +3067,7 @@ private theorem encodeMutation (p : PresentationShape) (k : Fin p.labels.size) (
       · have idx : j ≠ k := fun he => same (congrArg Fin.val he.symm)
         simp [same, idx, v, shear_eq, j]
   · change (encodeShape r.shape).contractions = ((encodeShape p).contractions.map (shear v))
-    rw [encodeShape_contractions, encodeShape_contractions, r.contractionRays_eq]
-    exact List.map_congr_left (fun u _ => (shear_eq v u).symm)
+    exact r.contractionRays_eq.trans (List.map_congr_left (fun u _ => (shear_eq v u).symm))
   · change r.shape.fan.rays[r.shape.offset] = shear v p.fan.rays[p.offset]
     rw [shear_eq, ← r.shear_at p.offset]
     apply congrArg (fun i : Fin r.shape.fan.rays.size => r.shape.fan.rays[i])
@@ -3134,7 +3077,7 @@ private theorem encodeMutation (p : PresentationShape) (k : Fin p.labels.size) (
 private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.labels.size)
     (r : S.shape.MutationResult k) :
     let result := r.auxiliaryPullback.structuralStep (source := S)
-    step (encodeShape S.shape) (.mutate k.val) = some (encodedStep ⟨result.input, result.source_eq⟩) := by
+    step (encodeShape S.shape) (.mutate k.val) = some (encodedStep ⟨result.input, result.restriction.source_eq⟩) := by
   let p := S.shape
   let P := encodeShape p
   let v := p.charge k
@@ -3158,7 +3101,7 @@ private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.label
     (fun i => if i = k.val then fiber P v - P.exceptional k.val else P.exceptional i)) = _
   rw [← encodeMutation p k r]
   apply congrArg some
-  apply eq_encodedStep_of_heq result.source_eq
+  apply eq_encodedStep_of_heq result.restriction.source_eq
   apply auxiliaryTransition result
   · intro j
     let old := r.rayIndex j
@@ -3194,98 +3137,56 @@ private theorem mutation_step (S : ValidatedPresentation) (k : Fin S.shape.label
     · have h' : i.val ≠ k.val := fun e => h (Fin.ext e)
       simp [h, h', encodedAux_label]
 
-private theorem transport_eq_mp {A : Type*} {B : A → Type*} {a b : A}
-    (h : a = b) (x : B a) : (h ▸ x : B b) = Eq.mp (congrArg B h) x := by
-  cases h
-  rfl
-
 private theorem checkedAuxiliaryTransitionBasis {S : ValidatedPresentation} {q : PresentationShape}
-    {size : q.n = S.shape.n} {mark : BoundaryMarking S.shape.n}
+    {mark : BoundaryMarking S.shape.n}
     {L : q.LatticeCoordinates →ₗ[ℤ] S.shape.LatticeCoordinates}
-    {out : {a : StructuralInput // a.source = S ∧ a.target.shape = q}}
-    (checked : StructuralInput.validateAuxiliaryMove S q size mark L = .ok out)
+    {out : {a : StructuralInput // a.source = S}}
+    (checked : out.val.RestrictsAuxiliaryMap S q mark L)
     (toric : Ray → (encodeShape S.shape).Free) (label : ℕ → (encodeShape S.shape).Free)
     (rays : ∀ i : Fin q.fan.rays.size, 2 ≤ i.val →
       encodedAuxiliary S.shape (toric q.fan.rays[i]) = L (q.fan.toricBoundary q.labels.size i))
     (labels : ∀ i : Fin q.labels.size,
       encodedAuxiliary S.shape (label i.val) = L (q.exceptional i)) :
     transition (encodeShape S.shape) (encodeShape q) (encodeMarking mark) toric label =
-      encodedStep ⟨out.val, out.property.1⟩ := by
-  obtain ⟨marked, embedding⟩ := StructuralInput.validateAuxiliaryMove_sound checked
-  apply eq_encodedStep_of_heq out.property.1
-  apply transition_of_restriction_basis out.val out.property.1 out.property.2 mark marked L _ toric label rays labels
+      encodedStep out := by
+  apply eq_encodedStep_of_heq out.property
+  apply transition_of_restriction_basis out.val out.property checked.target_shape mark checked.marking_eq L _ toric label rays labels
   intro x
-  rw [transport_eq_mp (B := fun p => Coordinates p out.val.target.rank),
-    transport_eq_mp (B := fun p : ValidatedPresentation => Fin p.rank → ℤ),
-    embedding x, S.contracted.project_embed]
+  rw [checked.embedding_apply x, S.contracted.project_embed]
 
 private theorem checkedAuxiliaryTransition {S : ValidatedPresentation} {q : PresentationShape}
-    {size : q.n = S.shape.n} {mark : BoundaryMarking S.shape.n}
+    {mark : BoundaryMarking S.shape.n}
     {L : q.LatticeCoordinates →ₗ[ℤ] S.shape.LatticeCoordinates}
-    {out : {a : StructuralInput // a.source = S ∧ a.target.shape = q}}
-    (checked : StructuralInput.validateAuxiliaryMove S q size mark L = .ok out)
+    {out : {a : StructuralInput // a.source = S}}
+    (checked : out.val.RestrictsAuxiliaryMap S q mark L)
     (toric : Ray → (encodeShape S.shape).Free) (label : ℕ → (encodeShape S.shape).Free)
     (rays : ∀ i : Fin q.fan.rays.size,
       encodedAuxiliary S.shape (toric q.fan.rays[i]) = L (q.fan.toricBoundary q.labels.size i))
     (labels : ∀ i : Fin q.labels.size,
       encodedAuxiliary S.shape (label i.val) = L (q.exceptional i)) :
     transition (encodeShape S.shape) (encodeShape q) (encodeMarking mark) toric label =
-      encodedStep ⟨out.val, out.property.1⟩ :=
-  checkedAuxiliaryTransitionBasis checked toric label (fun i _ => rays i) labels
+      encodedStep out :=
+  checkedAuxiliaryTransitionBasis (out := out) checked toric label (fun i _ => rays i) labels
 
 private theorem reorderHistory_step (S : ValidatedPresentation) (order : Array ℕ)
     (out : {a : StructuralInput // a.source = S})
     (checked : PresentationShape.reorderHistoryStructural S order = .ok out) :
     step (encodeShape S.shape) (.reorderContractions (encodeShape out.val.target.shape).contractions) =
       some (encodedStep out) := by
-  obtain ⟨cycle, history, size, isPerm, result, decoded, rfl⟩ := reorderHistoryStructural_recovers S order out checked
+  obtain ⟨history, _, decoded⟩ := PresentationShape.reorderHistoryStructural_spec S order out checked
   let p := S.shape
-  let q := withHistory p cycle history size
-  have target : result.val.target.shape = q := result.property.2
-  rw [show (encodeShape result.val.target.shape).contractions = (encodeShape q).contractions from
+  let q := history.shape
+  have target : out.val.target.shape = q := decoded.target_shape
+  rw [show (encodeShape out.val.target.shape).contractions = (encodeShape q).contractions from
     congrArg (fun shape => (encodeShape shape).contractions) target]
-  have permutation : (encodeShape q).contractions.Perm (encodeShape p).contractions := by
-    rw [encodeShape_contractions, encodeShape_contractions]
-    exact isPerm
+  have permutation : (encodeShape q).contractions.Perm (encodeShape p).contractions :=
+    history.contractionRays_perm
   change (if decide ((encodeShape q).contractions.Perm (encodeShape p).contractions) then
     some (reindex (encodeShape p) { encodeShape p with contractions := (encodeShape q).contractions } .identity)
     else none) = _
   rw [ite_eq_left (decide_eq_true permutation)]
   change some (transition (encodeShape p) (encodeShape q) _ (encodeShape p).toric (encodeShape p).exceptional) = _
-  exact congrArg some (checkedAuxiliaryTransition decoded _ _ (encodedAux_toric p) (encodedAux_label p))
-
-private theorem rayForId_map {p q : PresentationShape}
-    (names : Fin q.cycle.vertices.length ≃ Fin p.cycle.vertices.length)
-    (rename : ℕ → ℕ) (f : Ray → Ray)
-    (ids : ∀ i, q.cycle.vertices[i].id = rename p.cycle.vertices[names i].id)
-    (rays : ∀ i, q.fan.rays[q.rayOfVertex i] = f p.fan.rays[p.rayOfVertex (names i)])
-    (id : ℕ) (inserted : id ∈ p.history.reverseInsertions.map Insertion.insertedId)
-    (fixed : rename id = id) :
-    rayForId q id = f (rayForId p id) := by
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp inserted
-  let v : Fin p.cycle.vertices.length := ⟨a.insertedId, p.history.reverseInsertions_id_lt ha⟩
-  let j := p.cycle.vertexIdEquiv.symm v
-  let i := names.symm j
-  have old : p.cycle.vertices[j].id = a.insertedId := congrArg Fin.val (p.cycle.vertexIdEquiv.apply_symm_apply v)
-  have matched : names i = j := names.apply_symm_apply j
-  have new : q.cycle.vertices[i].id = a.insertedId :=
-    (ids i).trans ((congrArg (fun k : Fin p.cycle.vertices.length => rename p.cycle.vertices[k].id)
-      matched).trans ((congrArg rename old).trans fixed))
-  rw [rayForId_at q i _ new, rayForId_at p j _ old, rays i]
-  exact congrArg (fun k : Fin p.cycle.vertices.length => f p.fan.rays[p.rayOfVertex k]) matched
-
-private theorem boundaryRotation_contractions (p : PresentationShape) {shift : Fin p.n}
-    (r : p.history.Rotation shift) :
-    (encodeShape (boundaryRotation p r)).contractions = (encodeShape p).contractions := by
-  change r.history.reverseInsertions.map _ = p.history.reverseInsertions.map _
-  rw [r.reverseInsertions_eq, List.map_map]
-  apply List.map_congr_left
-  intro a ha
-  exact rayForId_map (p := p) (q := boundaryRotation p r) r.indices (History.rotateId shift) id
-    (fun j => congrArg Vertex.id (r.vertices_at j))
-    (fun j => congrArg (fun i : Fin p.fan.rays.size => p.fan.rays[i]) (boundaryRotation_ray p r j))
-    a.insertedId (List.mem_map.mpr ⟨a, ha, rfl⟩)
-    (History.rotateId_ge shift (p.history.reverseInsertions_id_ge ha))
+  exact congrArg some (checkedAuxiliaryTransition (out := out) decoded _ _ (encodedAux_toric p) (encodedAux_label p))
 
 private theorem retainedNamed_ids {n : ℕ} {c : Cycle n} (h : History n c)
     (name : Fin c.vertices.length ↪ Ray) :
@@ -3323,7 +3224,7 @@ private theorem encodedBoundary_get (S : ValidatedPresentation) (j : Fin S.shape
   let nodes := (namedVertices p.cycle name).filter (fun a => decide (a.1 < p.n))
   have atRay (i : Fin p.cycle.vertices.length) :
       p.fan.rays[p.rayOfVertex i] ∈ p.contractionRays ↔ p.n ≤ p.cycle.vertices[i].id :=
-    contractionRays_mem p i
+    p.ray_mem_contractionRays i
   have anchored : (namedVertices p.cycle name).map Prod.snd = P.anchoredRays := by
     have originIndex : P.rays.idxOf P.origin = p.offset.val := by
       have nop : P.rays.Nodup := (encodeShape_valid S).2.1
@@ -3349,8 +3250,7 @@ private theorem encodedBoundary_get (S : ValidatedPresentation) (j : Fin S.shape
       apply List.filter_congr
       intro a mem
       obtain ⟨i, _, rfl⟩ := List.mem_map.mp mem
-      change decide (p.cycle.vertices[i].id < p.n) = !P.contractions.contains p.fan.rays[p.rayOfVertex i]
-      rw [encodeShape_contractions]
+      change decide (p.cycle.vertices[i].id < p.n) = !p.contractionRays.contains p.fan.rays[p.rayOfVertex i]
       simp only [List.contains_eq_mem, atRay i]
       change decide (p.cycle.vertices[i].id < p.n) = !decide (p.n ≤ p.cycle.vertices[i].id)
       symm
@@ -3380,18 +3280,18 @@ private theorem rotateBoundary_step (S : ValidatedPresentation) (shift : Fin S.s
     (out : {a : StructuralInput // a.source = S})
     (checked : PresentationShape.rotateBoundaryStructural S shift = .ok out) :
     step (encodeShape S.shape) (.rotateBoundary shift.val) = some (encodedStep out) := by
-  obtain ⟨r, result, decoded, rfl⟩ := rotateBoundaryStructural_recovers S shift out checked
+  obtain ⟨r, decoded⟩ := PresentationShape.rotateBoundaryStructural_spec S shift out checked
   let p := S.shape
   let P := encodeShape p
-  let q := boundaryRotation p r
+  let q := p.rotatedPresentation r
   change (do let origin ← P.boundaryRays[shift.val]?
              pure (reindex P {P with origin := origin} ⟨.preserving, shift.val⟩)) = _
   rw [encodedBoundary_get S shift, rayForId_at p r.origin shift.val r.origin_id]
   have target : { P with origin := p.fan.rays[p.rayOfVertex r.origin] } = encodeShape q := by
-    exact Presentation.equal_of_fields rfl rfl (boundaryRotation_contractions p r).symm rfl
+    exact Presentation.equal_of_fields rfl rfl (p.rotatedPresentation_contractionRays r).symm rfl
   change some (reindex P { P with origin := p.fan.rays[p.rayOfVertex r.origin] } _) = _
   rw [target]
-  exact congrArg some (checkedAuxiliaryTransition decoded _ _ (encodedAux_toric p) (encodedAux_label p))
+  exact congrArg some (checkedAuxiliaryTransition (out := out) decoded _ _ (encodedAux_toric p) (encodedAux_label p))
 
 private def reflectTail (l : List Ray) : List Ray :=
   match l with
@@ -3421,80 +3321,75 @@ private theorem reflectTail_at (l : List Ray) (i : ℕ) (bound : i < (reflectTai
 
 private theorem reflectedShape_encoded (p : PresentationShape) (f : Fan)
     (size : p.fan.rays.size = f.rays.size)
-    (onRays : ∀ i : Fin p.fan.rays.size, f.rays[reflectIndex p f size i] = reflectRay p.fan.rays[i]) :
-    encodeShape (rayReflection p f size) =
-      { (encodeShape p).mapRays reflectRay with
-        rays := reflectTail ((encodeShape p).rays.map reflectRay) } := by
-  let q := rayReflection p f size
-  let go := reflectIndex p f size
+    (rays : f.rays = p.fan.reflectedRays) :
+    encodeShape (p.reflectedPresentation f size rays) =
+      { (encodeShape p).mapRays Fan.reflectRay with
+        rays := reflectTail ((encodeShape p).rays.map Fan.reflectRay) } := by
+  let q := p.reflectedPresentation f size rays
+  have := p.offset.neZero
+  let go := Fin.reflectIndices size
+  have onRays := p.fan.reflectedRays_at size rays
   apply Presentation.equal_of_fields
-  · have length : (p.fan.rays.toList.map reflectRay).length = f.rays.size := by
+  · change f.rays.toList = reflectTail (p.fan.rays.toList.map Fan.reflectRay)
+    have length : (p.fan.rays.toList.map Fan.reflectRay).length = f.rays.size := by
       simpa only [List.length_map, Array.length_toList] using size
     apply List.ext_getElem (by rw [Array.length_toList, reflectTail_length, length])
     intro j hj hk
     let i : Fin f.rays.size := ⟨j, by simpa only [Array.length_toList] using hj⟩
     let k := go.symm i
     have find : go k = i := go.apply_symm_apply i
-    have val := reflectIndex_val p f size k
-    change (go k).val = _ at val
-    have iVal : i.val = if k.val = 0 then 0 else p.fan.rays.size - k.val :=
-      (congrArg Fin.val find).symm.trans val
     have kVal : k.val = if j = 0 then 0 else f.rays.size - j := by
-      have bound := k.isLt
-      change j = _ at iVal
-      split at iVal <;> split <;> omega
+      have : NeZero f.rays.size := size ▸ p.offset.neZero
+      -- `k` uses the inverse of the ray reindexing applied above.
+      change ((Fin.reflectIndices size).symm i).val = _
+      rw [Fin.reflectIndices_symm]
+      exact Fin.val_reflectIndices size.symm i
     rw [reflectTail_at _ j hk, List.getElem_map]
     rw [Array.getElem_toList, Array.getElem_toList]
     refine (congrArg (fun u : Fin f.rays.size => f.rays[u]) find.symm).trans ((onRays k).trans ?_)
-    apply congrArg reflectRay
-    have len : ((encodeShape p).rays.map reflectRay).length = f.rays.size := length
-    have same : k.val = if j = 0 then 0 else ((encodeShape p).rays.map reflectRay).length - j := by
+    apply congrArg Fan.reflectRay
+    have len : ((encodeShape p).rays.map Fan.reflectRay).length = f.rays.size := length
+    have same : k.val = if j = 0 then 0 else ((encodeShape p).rays.map Fan.reflectRay).length - j := by
       rw [len]
       exact kVal
     exact getElem_congr (rfl : p.fan.rays = p.fan.rays) same k.isLt
   · rw [Presentation.mapRays, List.map_ofFn]
-    apply listOfFn_eq (m := p.labels.size) Array.size_map
-    intro i
-    change f.rays[(p.labels.map go)[i.val]'(by simpa only [Array.size_map] using i.isLt)] = reflectRay p.fan.rays[p.labels[i]]
-    exact (congrArg (fun t : Fin f.rays.size => f.rays[t]) (Array.getElem_map go (xs := p.labels) _)).trans (onRays (p.labels[i]))
-  · change p.history.reflect.history.reverseInsertions.map _ = (p.history.reverseInsertions.map _).map _
-    rw [p.history.reflect_reverseInsertions, List.map_map, List.map_map]
-    apply List.map_congr_left
-    intro a ha
-    exact rayForId_map (p := p) (q := q) p.history.reflect.indices (History.reflectId p.n) reflectRay
-      (fun j => congrArg Vertex.id (p.history.reflect_vertices_at j))
-      (fun j => (congrArg (fun i : Fin f.rays.size => f.rays[i]) (rayReflection_vertex p f size j)).trans
-        (onRays (p.rayOfVertex (p.history.reflect.indices j))))
-      a.insertedId (List.mem_map.mpr ⟨a, ha, rfl⟩) (History.reflectId_ge (p.history.reverseInsertions_id_ge ha))
+    have count : q.labels.size = p.labels.size := Array.size_map
+    change List.ofFn q.charge = List.ofFn (fun i => Fan.reflectRay (p.charge i))
+    rw [List.ofFn_congr count.symm (fun i => Fan.reflectRay (p.charge i))]
+    apply congrArg List.ofFn
+    funext i
+    exact p.reflectedPresentation_charge f size rays i
+  · exact p.reflectedPresentation_contractionRays f size rays
   · exact onRays p.offset
 
 private theorem reverseOrientation_step (S : ValidatedPresentation)
     (out : {a : StructuralInput // a.source = S})
     (checked : PresentationShape.reverseOrientationStructural S = .ok out) :
     step (encodeShape S.shape) .reverseOrientation = some (encodedStep out) := by
-  obtain ⟨f, size, onRays, res, decoded, rfl⟩ := reverseOrientationStructural_recovers S out checked
+  obtain ⟨f, size, rays, decoded⟩ := PresentationShape.reverseOrientationStructural_spec S out checked
   let p := S.shape
   let P := encodeShape p
-  let go := reflectIndex p f size
-  change some (transition P { P.mapRays reflectRay with rays := reflectTail (P.rays.map reflectRay) }
-    ⟨.reversing, 0⟩ (fun u => P.toric (reflectRay u)) P.exceptional) = _
-  rw [← reflectedShape_encoded p f size onRays]
+  have := p.offset.neZero
+  change some (transition P { P.mapRays Fan.reflectRay with rays := reflectTail (P.rays.map Fan.reflectRay) }
+    ⟨.reversing, 0⟩ (fun u => P.toric (Fan.reflectRay u)) P.exceptional) = _
+  rw [← reflectedShape_encoded p f size rays]
   apply congrArg some
-  apply checkedAuxiliaryTransition decoded
+  apply checkedAuxiliaryTransition (out := out) decoded
   · intro j
-    have seen := onRays (go.symm j)
-    have back : go (go.symm j) = j := go.apply_symm_apply j
-    have reflected : reflectRay f.rays[j] = p.fan.rays[go.symm j] := by
-      have e := (congrArg (fun t : Fin f.rays.size => f.rays[t]) back.symm).trans seen
-      simpa [reflectRay] using congrArg reflectRay e
-    rw [reflected, encodedAux_toric, reflectionPullback_toric p f size onRays]
+    let k : Fin f.rays.size := j
+    let q := p.reflectedPresentation f size rays
+    -- The reflected presentation uses the validated reflected fan as its fan component.
+    change encodedAuxiliary p (P.toric (Fan.reflectRay f.rays[k])) =
+      p.reflectedPullback f size rays (f.toricBoundary q.labels.size k)
+    rw [← p.fan.reflectedRays_back f size rays k, encodedAux_toric, p.reflectedPullback_toric f size rays]
   · intro j
-    exact (encodedAux_label p (finCongr Array.size_map j)).trans (reflectionPullback_label p f size j).symm
+    exact (encodedAux_label p (finCongr Array.size_map j)).trans (p.reflectedPullback_exceptional f size rays j).symm
 
 private theorem unstar_step (S : ValidatedPresentation) (u : Ray)
     (out : {a : StructuralInput // a.source = S}) (checked : (ClusterFactorization.Move.unstar u).interpretStructural S = .ok out) :
     step (encodeShape S.shape) (.unstar u) = some (encodedStep out) := by
-  obtain ⟨i, r, rfl, removed, res, decoded, rfl⟩ := interpretUnstar_recovers S u out checked
+  obtain ⟨i, r, rfl, removed, decoded⟩ := ClusterFactorization.Move.interpretStructural_unstar_spec S u out checked
   let p := S.shape
   let P := encodeShape p
   let q := r.shape
@@ -3529,23 +3424,23 @@ private theorem unstar_step (S : ValidatedPresentation) (u : Ray)
     rw [← prevVal, List.getElem?_eq_getElem prev.isLt, Array.getElem_toList]
     rfl
   have contracted : u ∈ P.contractions := by
-    rw [encodeShape_contractions]
-    exact unstar_contracted removed
+    exact p.unstarSubdivide_mem_contractionRays removed
   have sum : p.fan.rays[prev] + p.fan.rays[next] = u := (Fan.unstarSubdivide_sound r.fan_ok).2.symm
   have unlabeled : u ∉ P.labels := by
     intro mem
     obtain ⟨j, equal⟩ := List.mem_ofFn.mp mem
     exact r.labels_avoid j (p.fan.ray_index_injective equal)
-  obtain ⟨origin, charges⟩ := unstar_origin_and_labels removed
+  obtain ⟨origin, charges⟩ := p.unstarSubdivide_origin_and_charges removed
   have target : encodeShape q = { P with rays := P.rays.erase u, contractions := P.contractions.erase u } := by
     apply Presentation.equal_of_fields
     · change q.fan.rays.toList = p.fan.rays.toList.erase u
       have atRay : P.rays[i.val]'i.isLt = u := Array.getElem_toList _
       have first : P.rays.idxOf u = i.val := atRay ▸ (encodeShape_valid S).2.1.idxOf_getElem i.val i.isLt
       rw [(Fan.unstarSubdivide_sound r.fan_ok).1, Array.toList_eraseIdx, List.erase_eq_eraseIdx_of_idxOf first]
-    · exact listOfFn_eq r.labels_size _ _ charges
-    · change (encodeShape q).contractions = P.contractions.erase u
-      rw [encodeShape_contractions, encodeShape_contractions, PresentationShape.unstarSubdivide_contractionRays removed]
+    · change List.ofFn q.charge = List.ofFn p.charge
+      rw [List.ofFn_congr r.labels_size.symm p.charge]
+      exact congrArg List.ofFn (funext charges)
+    · exact PresentationShape.unstarSubdivide_contractionRays removed
     · exact origin
   change (do let j ← P.rays.idxOf? u
              let a ← P.rays[(j + P.rays.length - 1) % P.rays.length]?
@@ -3558,26 +3453,26 @@ private theorem unstar_step (S : ValidatedPresentation) (u : Ray)
     ne_self_iff_false, false_or, or_false, ite_false, pure]
   rw [← target]
   apply congrArg some
-  apply checkedAuxiliaryTransitionBasis decoded
+  apply checkedAuxiliaryTransitionBasis (out := out) decoded
   · intro j kept
-    let k := unstarLift r j
-    have old : q.fan.rays[j] = p.fan.rays[k] := unstarLift_ray r j
+    let k := Fan.unstarSubdivideLift i (Fan.unstarSubdivide_succ_size r.fan_ok) j
+    have old : q.fan.rays[j] = p.fan.rays[k] := Fan.unstarSubdivideLift_ray r.fan_ok j
     change encodedAuxiliary p (P.toric q.fan.rays[j] +
       (if q.fan.rays[j] = p.fan.rays[prev] ∨ q.fan.rays[j] = p.fan.rays[next] then P.toric u else 0)) = _
-    rw [old, map_add, encodedAux_toric, q.fan.toricBoundary_remaining q.labels.size ⟨j, kept⟩, unstar_basis]
+    rw [old, map_add, encodedAux_toric, q.fan.toricBoundary_remaining q.labels.size ⟨j, kept⟩, r.inclusion_toricBasis]
     have atPrev : p.fan.rays[k] = p.fan.rays[prev] ↔ k = prev := p.fan.ray_index_injective.eq_iff
     have atNext : p.fan.rays[k] = p.fan.rays[next] ↔ k = next := p.fan.ray_index_injective.eq_iff
     simp only [atPrev, atNext]
     rw [apply_ite (encodedAuxiliary p), encodedAux_toric p i, map_zero]
   · intro j
-    exact (encodedAux_label p (finCongr r.labels_size j)).trans (unstar_label r j).symm
+    exact (encodedAux_label p (finCongr r.labels_size j)).trans (r.inclusion_exceptional j).symm
 
 private theorem encodeMove_replay (S : ValidatedPresentation) (m : ClusterFactorization.Move)
     (out : {a : StructuralInput // a.source = S}) (checked : m.interpretStructural S = .ok out) :
     ReplaysBefore out (encodeMove m out.val) := by
   cases m with
   | star u v =>
-    obtain ⟨edge, tail, head, rfl⟩ := interpretStar_recovers S u v out checked
+    obtain ⟨edge, tail, head, rfl⟩ := ClusterFactorization.Move.interpretStructural_star_spec S u v out checked
     rw [← tail, ← head]
     have next : S.shape.rayOfVertex (finRotate _ edge) = finRotate _ (S.shape.rayOfVertex edge) :=
       S.shape.rayOfVertex_succ edge
@@ -3587,64 +3482,26 @@ private theorem encodeMove_replay (S : ValidatedPresentation) (m : ClusterFactor
     exact starStep_replay S edge
   | unstar u => exact replay_before_single out _ (unstar_step S u out checked)
   | mutate k =>
-    unfold ClusterFactorization.Move.interpretStructural at checked
-    dsimp only at checked
-    split at checked
-    · rename_i bound
-      let i : Fin S.shape.labels.size := ⟨k, bound⟩
-      cases decoded : S.shape.mutate i with
-      | error err => simp only [i, decoded, Except.mapError, bind, Except.bind] at checked; cases checked
-      | ok r =>
-        simp only [i, decoded, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
-        rw [← Except.ok.inj checked]
-        exact replay_before_single _ _ (mutation_step S i r)
-    · cases checked
+    obtain ⟨i, r, rfl, _, rfl⟩ := ClusterFactorization.Move.interpretStructural_mutate_spec S k out checked
+    exact replay_before_single _ _ (mutation_step S i r)
   | reframe matrix =>
-    change (PresentationShape.reframeStructural S matrix).mapError _ = .ok out at checked
-    cases decoded : PresentationShape.reframeStructural S matrix with
-    | error err => rw [decoded] at checked; cases checked
-    | ok res =>
-      rw [decoded] at checked
-      exact replay_before_single out _ (reframe_step S matrix out (decoded.trans (congrArg Except.ok (Except.ok.inj checked))))
+    rw [ClusterFactorization.Move.interpretStructural_reframe] at checked
+    exact replay_before_single out _ (reframe_step S matrix out (except_of_mapError_ok checked))
   | relabel order =>
-    change (PresentationShape.relabelStructural S order).mapError _ = .ok out at checked
-    cases decoded : PresentationShape.relabelStructural S order with
-    | error err => rw [decoded] at checked; cases checked
-    | ok res =>
-      rw [decoded] at checked
-      exact replay_before_single out _ (relabel_step S order out (decoded.trans (congrArg Except.ok (Except.ok.inj checked))))
+    rw [ClusterFactorization.Move.interpretStructural_relabel_order] at checked
+    exact replay_before_single out _ (relabel_step S order out (except_of_mapError_ok checked))
   | reverseOrientation =>
     rw [ClusterFactorization.Move.interpretStructural_reverseOrientation] at checked
-    cases decoded : PresentationShape.reverseOrientationStructural S with
-    | error err => rw [decoded] at checked; cases checked
-    | ok res =>
-      rw [decoded] at checked
-      exact replay_before_single out _ (reverseOrientation_step S out (decoded.trans (congrArg Except.ok (Except.ok.inj checked))))
+    exact replay_before_single out _ (reverseOrientation_step S out (except_of_mapError_ok checked))
   | rotateBoundary shift =>
-    by_cases bound : shift < S.shape.n
-    · let i : Fin S.shape.n := ⟨shift, bound⟩
-      rw [show shift = i.val from rfl, ClusterFactorization.Move.interpretStructural_rotateBoundary] at checked
-      cases decoded : PresentationShape.rotateBoundaryStructural S i with
-      | error err => rw [decoded] at checked; cases checked
-      | ok res =>
-        rw [decoded] at checked
-        exact replay_before_single out _ (rotateBoundary_step S i out (decoded.trans (congrArg Except.ok (Except.ok.inj checked))))
-    · simp [ClusterFactorization.Move.interpretStructural, bound] at checked
+    obtain ⟨i, rfl, rotated⟩ := ClusterFactorization.Move.interpretStructural_rotateBoundary_spec S shift out checked
+    exact replay_before_single out _ (rotateBoundary_step S i out rotated)
   | rotateRays shift =>
-    unfold ClusterFactorization.Move.interpretStructural at checked
-    dsimp only at checked
-    split at checked
-    · rename_i bound
-      rw [← Except.ok.inj checked]
-      exact replay_before_single _ _ (rotateRays_step S ⟨shift, bound⟩)
-    · cases checked
+    obtain ⟨i, rfl, rfl⟩ := ClusterFactorization.Move.interpretStructural_rotateRays_spec S shift out checked
+    exact replay_before_single _ _ (rotateRays_step S i)
   | reorderHistory order =>
     rw [ClusterFactorization.Move.interpretStructural_reorderHistory] at checked
-    cases decoded : PresentationShape.reorderHistoryStructural S order with
-    | error err => rw [decoded] at checked; cases checked
-    | ok res =>
-      rw [decoded] at checked
-      exact replay_before_single out _ (reorderHistory_step S order out (decoded.trans (congrArg Except.ok (Except.ok.inj checked))))
+    exact replay_before_single out _ (reorderHistory_step S order out (except_of_mapError_ok checked))
 
 end
 

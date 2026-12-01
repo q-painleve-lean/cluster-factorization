@@ -237,7 +237,7 @@ structure ReplayedSide (start : ValidatedPresentation) (finish : PresentationSha
 @[expose] def ReplayedSide.ofAuxiliary {start : ValidatedPresentation} {q : PresentationShape}
     {L : q.LatticeCoordinates ≃ₗ[ℤ] start.shape.LatticeCoordinates} {word : List Move}
     (replay : AuxiliaryReplay start q L word) : ReplayedSide start q :=
-  ⟨word, ⟨replay.step.input, replay.step.source_eq⟩, replay.replayed, replay.step.target_shape,
+  ⟨word, ⟨replay.step.input, replay.step.restriction.source_eq⟩, replay.replayed, replay.step.restriction.target_shape,
     replay.step.hasIdentityMarking, replay.admissible⟩
 
 /-- Compose two replayed segments, preserving the exact admissible action. -/
@@ -419,12 +419,12 @@ def AlignedSynchronization.inSourceFrame {input : StructuralInput} (sync : Align
       next.source.action.val.target.shape.fan = f ∧ next.target.action = sync.target.action} :=
   let frame := frameReplayStructural sync.source.action.val.target e
   let next := sync.applySource frame rfl (fun _ => Iff.rfl)
-  ⟨next, congrArg PresentationShape.fan frame.step.target_shape, rfl⟩
+  ⟨next, congrArg PresentationShape.fan frame.step.restriction.target_shape, rfl⟩
 
 theorem AlignedSynchronization.inSourceFrame_source_shape {input : StructuralInput}
     (sync : AlignedSynchronization input) {f : Fan} (e : Fan.FrameChange f sync.source.action.val.target.shape.fan) :
     (sync.inSourceFrame e).val.source.action.val.target.shape = sync.source.action.val.target.shape.inFrame e :=
-  (frameReplayStructural sync.source.action.val.target e).step.target_shape
+  (frameReplayStructural sync.source.action.val.target e).step.restriction.target_shape
 
 /-- The target refinement is retained by a source frame change. -/
 def AlignedSynchronization.inSourceFrame_targetPath {input : StructuralInput} (sync : AlignedSynchronization input)
@@ -449,7 +449,7 @@ def AlignedSynchronization.inTargetFrame {input : StructuralInput} (sync : Align
       next.target.action.val.target.shape.fan = f ∧ next.source.action = sync.source.action} := by
   let step := sync.target.inFrame e
   let undo := sync.targetUndo.append (frameReplayStructural_inverse e)
-    (frameReplayStructural sync.target.action.val.target e).step.source_eq
+    (frameReplayStructural sync.target.action.val.target e).step.restriction.source_eq
   let next : AlignedSynchronization input :=
     ⟨sync.sourceShape, _, sync.source, step, undo,
       sync.same_leaves.trans (congrArg (fun p : PresentationShape => p.history.addressed.leaves) sync.source.shape),
@@ -602,16 +602,16 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
       step.input.target.contracted.embedding (next.pullbackEquiv y) at new
     change sync.pullback marking (target.contracted.embedding y) = endpoint.contracted.embedding (g.pullbackEquiv y) at old
     rw [new, old]
-    have embed := step.embedding_apply (next.pullbackEquiv y)
+    have embed := step.restriction.embedding_apply (next.pullbackEquiv y)
     rw [Coordinates.embedding_castShape] at embed
-    have update := synchronizedResidual_appendSource input sync.source.action sync.target.action step.input step.source_eq y
+    have update := synchronizedResidual_appendSource input sync.source.action sync.target.action step.input step.restriction.source_eq y
     have acted :
         Eq.rec (motive := fun p _ => Fin p.rank → ℤ)
-          (step.input.pullbackEquiv (next.pullbackEquiv y)) step.source_eq =
+          (step.input.pullbackEquiv (next.pullbackEquiv y)) step.restriction.source_eq =
           g.pullbackEquiv y := by
       change step.input.pullbackEquiv (next.pullbackEquiv y) = _ at update
       rw [update]
-      exact cast_rank_back step.source_eq (g.pullbackEquiv y)
+      exact cast_rank_back step.restriction.source_eq (g.pullbackEquiv y)
     exact embed.trans (congrArg endpoint.contracted.embedding acted)
   · intro u
     let i := target.shape.rayOfVertex.symm u

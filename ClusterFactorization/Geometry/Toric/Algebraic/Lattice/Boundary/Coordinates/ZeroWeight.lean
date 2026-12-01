@@ -25,7 +25,7 @@ public section
 
 namespace ClusterFactorization.Descent
 
-private theorem primitive_proportional (c : CoordinateData) (x : Fin 10 → ℤ)
+private theorem primitive_proportional (c : RankTenBoundaryCoordinates) (x : Fin 10 → ℤ)
     (a b : ℤ) (ha : a ≠ 0) (h : a • x = b • c.delta) :
     ∃ t : ℤ, x = t • c.delta := by
   obtain ⟨L, one⟩ := TauCeti.isPrimitive_def.mp c.delta_isPrimitive
@@ -39,7 +39,7 @@ private theorem primitive_proportional (c : CoordinateData) (x : Fin 10 → ℤ)
 
 /-- A square-minus-one class of canonical degree minus one and zero total-boundary
 intersection is a contracted node class plus an integral multiple of the total boundary. -/
-theorem exceptional_of_zero_weight (c : CoordinateData)
+theorem exceptional_of_zero_weight (c : RankTenBoundaryCoordinates)
     (e : c.shape.LatticeCoordinates)
     (sq : (c.shape.fan.gram c.shape.labels.size).toBilin' e e = -1)
     (canonical : (c.shape.fan.gram c.shape.labels.size).toBilin' c.shape.canonicalClass e = -1)
@@ -120,7 +120,7 @@ theorem exceptional_of_zero_weight (c : CoordinateData)
     e = t • z + P i := by simpa only [z, add_assoc, neg_add_cancel, add_zero] using he.symm
     _ = P i + t • z := add_comm _ _
 
-private theorem nodeClass_lt_totalBoundary (c : CoordinateData)
+private theorem nodeClass_lt_totalBoundary (c : RankTenBoundaryCoordinates)
     (L : c.shape.LatticeCoordinates →ₗ[ℤ] ℤ)
     (h : ∀ u, 0 < L (c.shape.boundaryClass u)) (entry : ℕ × c.shape.LatticeCoordinates)
     (hm : entry ∈ c.contracted.exceptional) : L entry.2 < L c.shape.weightedBoundary := by
@@ -146,7 +146,7 @@ private theorem nodeClass_lt_totalBoundary (c : CoordinateData)
 
 /-- A total-transform corner of zero boundary intersection has a nonnegative
 translation along the total boundary in the contracted node basis. -/
-theorem corner_of_zero_weight (c : CoordinateData)
+theorem corner_of_zero_weight (c : RankTenBoundaryCoordinates)
     {f : Fan} (path : Fan.StarPath f c.shape.fan) (i : Fin path.edges.length)
     (sq : (c.shape.fan.gram c.shape.labels.size).toBilin'
       (path.cornerExceptional c.shape.labels.size i) (path.cornerExceptional c.shape.labels.size i) = -1)

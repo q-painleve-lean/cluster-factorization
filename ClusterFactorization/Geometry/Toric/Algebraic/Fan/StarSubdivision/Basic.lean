@@ -11,6 +11,7 @@ public import Mathlib.Data.Fin.Tuple.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.SplitIfs
+import TauCeti.Data.Fin.Basic
 
 /-!
 # The integer ray insertion for star subdivision
@@ -289,15 +290,55 @@ theorem unstarSubdivide_size {f g : Fan} {q : Fin f.rays.size}
     (h : f.unstarSubdivide q = .ok g) : g.rays.size = f.rays.size - 1 := by
   rw [(unstarSubdivide_sound h).1, Array.size_eraseIdx]
 
+/-- An inverse star removes exactly one ray. -/
+theorem unstarSubdivide_succ_size {f g : Fan} {q : Fin f.rays.size}
+    (h : f.unstarSubdivide q = .ok g) : g.rays.size + 1 = f.rays.size := by
+  have size := unstarSubdivide_size h
+  have positive := q.pos
+  omega
+
+/-- The index of a ray before deleting a specified ray from the fan. -/
+def unstarSubdivideLift {f g : Fan} (q : Fin f.rays.size)
+    (size : g.rays.size + 1 = f.rays.size) (j : Fin g.rays.size) : Fin f.rays.size :=
+  finCongr size ((finCongr size.symm q).succAbove j)
+
+/-- The inverse-star map retains every ray at its original index. -/
+theorem unstarSubdivideLift_ray {f g : Fan} {q : Fin f.rays.size}
+    (checked : f.unstarSubdivide q = .ok g) (j : Fin g.rays.size) :
+    g.rays[j] = f.rays[unstarSubdivideLift q (unstarSubdivide_succ_size checked) j] := by
+  have erased := (unstarSubdivide_sound checked).1
+  have bound : j.val < (f.rays.eraseIdx q.val).size := erased ▸ j.isLt
+  have value : g.rays[j] = (f.rays.eraseIdx q.val)[j.val]'bound :=
+    getElem_congr erased rfl j.isLt
+  rw [value, Array.getElem_eraseIdx q.isLt bound]
+  let size := unstarSubdivide_succ_size checked
+  have atOld : (unstarSubdivideLift q size j).val = if j.val < q.val then j.val else j.val + 1 := by
+    simpa only [unstarSubdivideLift, finCongr_apply, Fin.val_cast] using
+      (Fin.val_succAbove (finCongr size.symm q) j)
+  split
+  · rename_i lt
+    rw [ite_eq_left lt] at atOld
+    exact getElem_congr rfl atOld.symm _
+  · rename_i ge
+    rw [ite_eq_right ge] at atOld
+    exact getElem_congr rfl atOld.symm _
+
 /-- The position of a surviving old ray in the shortened ray array. -/
 def unstarSubdivideIndex {f g : Fan} (q : Fin f.rays.size)
     (h : f.unstarSubdivide q = .ok g) (i : Fin f.rays.size) (hne : i ≠ q) :
     Fin g.rays.size :=
-  let e := finCongr (show f.rays.size = g.rays.size + 1 from by
-    have hs := unstarSubdivide_size h
-    have hq := q.isLt
-    omega)
+  let e := finCongr (unstarSubdivide_succ_size h).symm
   (finSuccAboveEquiv (e q)).symm ⟨e i, e.injective.ne hne⟩
+
+/-- Lifting after reading the shortened index recovers the original ray index. -/
+theorem unstarSubdivideLift_index {f g : Fan} {q : Fin f.rays.size}
+    (checked : f.unstarSubdivide q = .ok g) (j : Fin f.rays.size) (ne : j ≠ q) :
+    unstarSubdivideLift q (unstarSubdivide_succ_size checked) (unstarSubdivideIndex q checked j ne) = j := by
+  unfold unstarSubdivideLift unstarSubdivideIndex
+  dsimp only
+  apply Fin.ext
+  exact congrArg (fun k : {k // k ≠ (finCongr _ q : Fin (g.rays.size + 1))} => k.val.val)
+    ((finSuccAboveEquiv (finCongr _ q)).apply_symm_apply ⟨finCongr _ j, fun eq => ne ((finCongr _).injective eq)⟩)
 
 /-- Removing the inserted ray of a forward star step succeeds and restores the original fan. -/
 theorem unstarSubdivide_starSubdivide (f : Fan) (j : Fin f.rays.size) :
@@ -314,6 +355,15 @@ theorem unstarSubdivide_starSubdivide (f : Fan) (j : Fin f.rays.size) :
   unfold unstarSubdivide
   dsimp only
   rw [ite_eq_left hsum, herase, validate_complete f.smoothCycle]
+  rfl
+
+/-- Lifting through deletion of a freshly inserted ray recovers the subdivision lift. -/
+theorem unstarSubdivideLift_starSubdivide (f : Fan) (edge i : Fin f.rays.size) :
+    unstarSubdivideLift (f.starSubdivideInserted edge) (f.starSubdivide_size edge).symm i =
+      f.starSubdivideLift edge i := by
+  let size := f.starSubdivide_size edge
+  change finCongr size.symm ((finCongr size (f.starSubdivideInserted edge)).succAbove i) = _
+  rw [show finCongr size (f.starSubdivideInserted edge) = edge.succ from Fin.ext rfl]
   rfl
 
 /-- The shortened index of a lifted ray is its original index. -/

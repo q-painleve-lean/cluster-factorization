@@ -21,7 +21,7 @@ open Matrix
 namespace ClusterFactorization
 
 /-- Checked integer coordinates and boundary marking for the rank-ten lattice. -/
-structure CoordinateData where
+structure RankTenBoundaryCoordinates where
   shape : PresentationShape
   contracted : Boundary.Coordinates shape 10
   delta : Fin 10 → ℤ
@@ -33,20 +33,20 @@ structure CoordinateData where
   contraction_eq : Boundary.coordinates shape = .ok ⟨10, contracted⟩
 
 /-- The ordered retained classes in the contraction certificate. -/
-abbrev CoordinateData.boundary (c : CoordinateData) := c.contracted.boundaryAt
+abbrev RankTenBoundaryCoordinates.boundary (c : RankTenBoundaryCoordinates) := c.contracted.boundaryAt
 
-theorem CoordinateData.boundary_eq (c : CoordinateData) :
+theorem RankTenBoundaryCoordinates.boundary_eq (c : RankTenBoundaryCoordinates) :
     c.contracted.boundary = (List.finRange c.shape.n).map (fun i => (i.val, c.boundary i)) :=
   Boundary.coordinates_boundary_eq c.contraction_eq
 
-theorem CoordinateData.boundaryAt_eq (c : CoordinateData) (i : Fin c.shape.n) :
+theorem RankTenBoundaryCoordinates.boundaryAt_eq (c : RankTenBoundaryCoordinates) (i : Fin c.shape.n) :
     c.contracted.boundaryAt i = c.boundary i := rfl
 
-theorem CoordinateData.boundarySpan_eq (c : CoordinateData) :
+theorem RankTenBoundaryCoordinates.boundarySpan_eq (c : RankTenBoundaryCoordinates) :
     c.contracted.boundarySpan = Submodule.span ℤ (Set.range c.boundary) := rfl
 
 /-- Errors encountered when computing and checking the standard minimal coordinates. -/
-inductive CoordinateError
+inductive RankTenCoordinateError
   | shape (error : RawPresentation.ShapeError)
   | contraction (error : Boundary.CoordinateError)
   | wrongRank (rank : ℕ)
@@ -56,7 +56,7 @@ inductive CoordinateError
 
 private def checkContracted (p : PresentationShape) (rank : ℕ)
     (steps : Boundary.Coordinates p rank) (computed : Boundary.coordinates p = .ok ⟨rank, steps⟩) :
-    Except CoordinateError { c : CoordinateData // c.shape = p } :=
+    Except RankTenCoordinateError { c : RankTenBoundaryCoordinates // c.shape = p } :=
   if hrank : rank = 10 then
     let state : Boundary.Coordinates p 10 := hrank ▸ steps
     have hstandard : Boundary.coordinates p = .ok ⟨10, state⟩ := by
@@ -74,16 +74,16 @@ private def checkContracted (p : PresentationShape) (rank : ℕ)
   else .error (.wrongRank rank)
 
 /-- Compute checked coordinates together with the equality to the supplied shape. -/
-def PresentationShape.coordinatesWithShape (p : PresentationShape) :
-    Except CoordinateError { c : CoordinateData // c.shape = p } :=
+def PresentationShape.rankTenCoordinatesWithShape (p : PresentationShape) :
+    Except RankTenCoordinateError { c : RankTenBoundaryCoordinates // c.shape = p } :=
   match h : Boundary.coordinates p with
   | .error error => .error (.contraction error)
   | .ok ⟨rank, state⟩ => checkContracted p rank state h
 
-private theorem coordinatesWithShape_of_contraction (p : PresentationShape) {d : ℕ}
+private theorem rankTenCoordinatesWithShape_of_contraction (p : PresentationShape) {d : ℕ}
     {s : Boundary.Coordinates p d} (he : Boundary.coordinates p = .ok ⟨d, s⟩) :
-    p.coordinatesWithShape = checkContracted p d s he := by
-  unfold PresentationShape.coordinatesWithShape
+    p.rankTenCoordinatesWithShape = checkContracted p d s he := by
+  unfold PresentationShape.rankTenCoordinatesWithShape
   split
   · rename_i err h
     rw [h] at he
@@ -116,11 +116,11 @@ private theorem checkContracted_complete {q : PresentationShape} (t : Boundary.C
     (computed : Boundary.coordinates q = .ok ⟨10, t⟩)
     (hprimitive : Finset.univ.gcd (fun i => ((∑ j, t.boundaryAt j) i).natAbs) = 1)
     (hcycles : ∀ i j, t.gram.toBilin' (t.boundaryAt i) (t.boundaryAt j) = Boundary.cyclePairing q.n i j) :
-    ∃ out : { c : CoordinateData // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
+    ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
       (out.property ▸ out.val.contracted : Boundary.Coordinates q 10) = t := by
   let bt := t.boundaryAt
   let dt := ∑ j, bt j
-  let data : CoordinateData := ⟨q, t, dt, rfl, hprimitive, hcycles,
+  let data : RankTenBoundaryCoordinates := ⟨q, t, dt, rfl, hprimitive, hcycles,
     Boundary.coordinates_identities computed, computed⟩
   refine ⟨⟨data, rfl⟩, ?_, rfl⟩
   unfold checkContracted
@@ -128,7 +128,7 @@ private theorem checkContracted_complete {q : PresentationShape} (t : Boundary.C
   change (if _ : Finset.univ.gcd (fun i => (dt i).natAbs) = 1 then _ else _) = _
   rw [dite_eq_left hprimitive, dite_eq_left hcycles]
 
-private theorem checkContracted_isometry {c : CoordinateData} {q : PresentationShape}
+private theorem checkContracted_isometry {c : RankTenBoundaryCoordinates} {q : PresentationShape}
     (t : Boundary.Coordinates q 10) (computed : Boundary.coordinates q = .ok ⟨10, t⟩)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] c.shape.LatticeCoordinates)
     (isometry : ∀ x y, (c.shape.fan.gram c.shape.labels.size).toBilin' (L x) (L y) =
@@ -136,7 +136,7 @@ private theorem checkContracted_isometry {c : CoordinateData} {q : PresentationS
     (index : Fin q.n ≃ Fin c.shape.n)
     (cycle : ∀ i j, Boundary.cyclePairing c.shape.n (index i) (index j) = Boundary.cyclePairing q.n i j)
     (hclasses : ∀ i : Fin q.n, L (t.embedding (t.boundaryAt i)) = c.contracted.embedding (c.boundary (index i))) :
-    ∃ out : { c : CoordinateData // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
+    ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
       (out.property ▸ out.val.contracted : Boundary.Coordinates q 10) = t := by
   let bt := t.boundaryAt
   let dt := ∑ j, bt j
@@ -159,14 +159,14 @@ private theorem checkContracted_isometry {c : CoordinateData} {q : PresentationS
       cycle]
   exact checkContracted_complete t computed hprimitive hcycles
 
-private theorem checkContracted_transport {c : CoordinateData} {q : PresentationShape}
+private theorem checkContracted_transport {c : RankTenBoundaryCoordinates} {q : PresentationShape}
     (t : Boundary.Coordinates q 10) (computed : Boundary.coordinates q = .ok ⟨10, t⟩)
     (L : q.LatticeCoordinates ≃ₗ[ℤ] c.shape.LatticeCoordinates)
     (isometry : ∀ x y, (c.shape.fan.gram c.shape.labels.size).toBilin' (L x) (L y) =
       (q.fan.gram q.labels.size).toBilin' x y)
     (hn : q.n = c.shape.n)
     (boundary : t.boundaryClasses.map (Prod.map id L) = c.contracted.boundaryClasses) :
-    ∃ out : { c : CoordinateData // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
+    ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
       (out.property ▸ out.val.contracted : Boundary.Coordinates q 10) = t := by
   have hclasses := Boundary.coordinates_boundaryClasses_matching c.contraction_eq computed L id hn (by
     simpa only [Prod.map_id, List.map_id] using boundary)
@@ -174,7 +174,7 @@ private theorem checkContracted_transport {c : CoordinateData} {q : Presentation
 
 /-- Transport a successful rank-ten coordinate computation across a marked auxiliary
 isometry, retaining the standard basis independently computed on each side. -/
-theorem PresentationShape.coordinatesWithShape_transport {p q : PresentationShape}
+theorem PresentationShape.rankTenCoordinatesWithShape_transport {p q : PresentationShape}
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
     (isometry : ∀ x y, (p.fan.gram p.labels.size).toBilin' (L x) (L y) =
       (q.fan.gram q.labels.size).toBilin' x y)
@@ -184,8 +184,8 @@ theorem PresentationShape.coordinatesWithShape_transport {p q : PresentationShap
     (marked : ∀ i : Fin p.cycle.vertices.length,
       L (q.boundaryClass (q.rayOfVertex (finCongr (congrArg List.length vertices).symm i))) =
       p.boundaryClass (p.rayOfVertex i))
-    (source : { c : CoordinateData // c.shape = p }) :
-    ∃ target : { c : CoordinateData // c.shape = q }, q.coordinatesWithShape = .ok target ∧
+    (source : { c : RankTenBoundaryCoordinates // c.shape = p }) :
+    ∃ target : { c : RankTenBoundaryCoordinates // c.shape = q }, q.rankTenCoordinatesWithShape = .ok target ∧
       let s : Boundary.Coordinates p 10 := source.property ▸ source.val.contracted
       let t : Boundary.Coordinates q 10 := target.property ▸ target.val.contracted
       t.boundaryClasses.map (Prod.map id L) = s.boundaryClasses ∧
@@ -196,15 +196,15 @@ theorem PresentationShape.coordinatesWithShape_transport {p q : PresentationShap
   obtain ⟨t, ht, hb, he⟩ := Boundary.coordinates_transport L isometry hd history vertices marked hsource
   obtain ⟨out, hout, ht'⟩ := checkContracted_transport t ht L isometry hn hb
   refine ⟨out, ?_, ?_⟩
-  · exact (coordinatesWithShape_of_contraction q ht).trans hout
+  · exact (rankTenCoordinatesWithShape_of_contraction q ht).trans hout
   · dsimp only
     rw [ht']
     exact ⟨hb, he⟩
 
 /-- A renaming of both the auxiliary marking and the contraction records transports a
 rank-ten coordinate certificate, with the specified correspondence of the minimal classes. -/
-theorem PresentationShape.coordinatesWithShape_transport_reindexed {q : PresentationShape}
-    (c : CoordinateData) (L : q.LatticeCoordinates ≃ₗ[ℤ] c.shape.LatticeCoordinates)
+theorem PresentationShape.rankTenCoordinatesWithShape_transport_reindexed {q : PresentationShape}
+    (c : RankTenBoundaryCoordinates) (L : q.LatticeCoordinates ≃ₗ[ℤ] c.shape.LatticeCoordinates)
     (isometry : ∀ x y, (c.shape.fan.gram c.shape.labels.size).toBilin' (L x) (L y) =
       (q.fan.gram q.labels.size).toBilin' x y)
     (rank : q.fan.rays.size - 2 + q.labels.size = c.shape.fan.rays.size - 2 + c.shape.labels.size)
@@ -215,7 +215,7 @@ theorem PresentationShape.coordinatesWithShape_transport_reindexed {q : Presenta
       ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
       c.shape.history.reverseInsertions q.history.reverseInsertions)
     (marked : (c.shape.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses) :
-    ∃ out : { c : CoordinateData // c.shape = q }, q.coordinatesWithShape = .ok out ∧
+    ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, q.rankTenCoordinatesWithShape = .ok out ∧
       let t : Boundary.Coordinates q 10 := out.property ▸ out.val.contracted
       c.contracted.exceptional.map (Prod.map rename L.symm) = t.exceptional ∧
       ∀ i : Fin q.n, L (t.embedding (out.val.boundary (finCongr (congrArg PresentationShape.n out.property).symm i))) =
@@ -233,7 +233,7 @@ theorem PresentationShape.coordinatesWithShape_transport_reindexed {q : Presenta
       show ∀ x, L (J x) = x from L.apply_symm_apply, c.boundaryAt_eq]
   obtain ⟨⟨out, shape⟩, success, contracted⟩ :=
     checkContracted_isometry t ht L isometry index cycle hclasses
-  refine ⟨⟨out, shape⟩, (coordinatesWithShape_of_contraction q ht).trans success, ?_⟩
+  refine ⟨⟨out, shape⟩, (rankTenCoordinatesWithShape_of_contraction q ht).trans success, ?_⟩
   dsimp only
   rw [contracted]
   refine ⟨exceptional, fun i => ?_⟩
@@ -247,7 +247,7 @@ theorem PresentationShape.coordinatesWithShape_transport_reindexed {q : Presenta
   rw [equal]
   exact hclasses i
 
-private theorem checkContracted_insert {c : CoordinateData} {q : PresentationShape}
+private theorem checkContracted_insert {c : RankTenBoundaryCoordinates} {q : PresentationShape}
     (t : Boundary.Coordinates q 10) (computed : Boundary.coordinates q = .ok ⟨10, t⟩)
     (J : c.shape.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates)
     (P : q.LatticeCoordinates →ₗ[ℤ] c.shape.LatticeCoordinates) (left : Function.LeftInverse P J)
@@ -255,7 +255,7 @@ private theorem checkContracted_insert {c : CoordinateData} {q : PresentationSha
       (c.shape.fan.gram c.shape.labels.size).toBilin' x y)
     (hn : q.n = c.shape.n)
     (boundary : c.contracted.boundaryClasses.map (Prod.map id J) = t.boundaryClasses) :
-    ∃ out : { c : CoordinateData // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
+    ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, checkContracted q 10 t computed = .ok out ∧
       (out.property ▸ out.val.contracted : Boundary.Coordinates q 10) = t := by
   have hclasses := Boundary.coordinates_boundaryClasses_matching c.contraction_eq computed id J hn (by
     simpa only [Prod.map_id, List.map_id] using boundary.symm)
@@ -281,7 +281,7 @@ private theorem checkContracted_insert {c : CoordinateData} {q : PresentationSha
   exact checkContracted_complete t computed hprimitive hcycles
 
 /-- The primitive null condition is transported by an orthogonal inclusion of marked coordinates. -/
-theorem CoordinateData.coordinatesWithShape_of_insert {c : CoordinateData} {q : PresentationShape}
+theorem RankTenBoundaryCoordinates.rankTenCoordinatesWithShape_of_insert {c : RankTenBoundaryCoordinates} {q : PresentationShape}
     (t : Boundary.Coordinates q 10) (checked : Boundary.coordinates q = .ok ⟨10, t⟩)
     (J : c.shape.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates)
     (P : q.LatticeCoordinates →ₗ[ℤ] c.shape.LatticeCoordinates) (left : Function.LeftInverse P J)
@@ -289,14 +289,14 @@ theorem CoordinateData.coordinatesWithShape_of_insert {c : CoordinateData} {q : 
       (c.shape.fan.gram c.shape.labels.size).toBilin' x y)
     (size : q.n = c.shape.n)
     (boundary : c.contracted.boundaryClasses.map (Prod.map id J) = t.boundaryClasses) :
-    ∃ out : { c : CoordinateData // c.shape = q }, q.coordinatesWithShape = .ok out ∧
+    ∃ out : { c : RankTenBoundaryCoordinates // c.shape = q }, q.rankTenCoordinatesWithShape = .ok out ∧
       (out.property ▸ out.val.contracted : Boundary.Coordinates q 10) = t := by
   obtain ⟨out, computed, same⟩ := checkContracted_insert t checked J P left isometry size boundary
-  exact ⟨out, (coordinatesWithShape_of_contraction q checked).trans computed, same⟩
+  exact ⟨out, (rankTenCoordinatesWithShape_of_contraction q checked).trans computed, same⟩
 
-theorem CoordinateData.coordinatesWithShape_eq (c : CoordinateData) :
-    c.shape.coordinatesWithShape = .ok ⟨c, rfl⟩ := by
-  rw [coordinatesWithShape_of_contraction c.shape c.contraction_eq]
+theorem RankTenBoundaryCoordinates.rankTenCoordinatesWithShape_eq (c : RankTenBoundaryCoordinates) :
+    c.shape.rankTenCoordinatesWithShape = .ok ⟨c, rfl⟩ := by
+  rw [rankTenCoordinatesWithShape_of_contraction c.shape c.contraction_eq]
   cases c with
   | mk p state delta eq _ hpair _ computed =>
     cases eq
@@ -305,7 +305,7 @@ theorem CoordinateData.coordinatesWithShape_eq (c : CoordinateData) :
     rw [dite_eq_left ‹Finset.univ.gcd _ = 1›, dite_eq_left hpair]
 
 /-- Identify the minimal boundary classes under an inclusion matching the ordered embedded boundaries. -/
-theorem CoordinateData.boundaryEmbedding_of_inclusion {p q : PresentationShape} (source target : CoordinateData)
+theorem RankTenBoundaryCoordinates.boundaryEmbedding_of_inclusion {p q : PresentationShape} (source target : RankTenBoundaryCoordinates)
     (hs : source.shape = p) (ht : target.shape = q) (hn : target.shape.n = source.shape.n)
     (J : p.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates)
     (related : let s : Boundary.Coordinates p 10 := hs ▸ source.contracted
@@ -321,46 +321,46 @@ theorem CoordinateData.boundaryEmbedding_of_inclusion {p q : PresentationShape} 
     (by simpa only [Prod.map_id, List.map_id] using related.symm) i
 
 /-- Compute the rank-ten coordinate data in the deterministic basis. -/
-def PresentationShape.coordinates (p : PresentationShape) :
-    Except CoordinateError CoordinateData :=
-  p.coordinatesWithShape.map Subtype.val
+def PresentationShape.rankTenCoordinates (p : PresentationShape) :
+    Except RankTenCoordinateError RankTenBoundaryCoordinates :=
+  p.rankTenCoordinatesWithShape.map Subtype.val
 
 /-- Transporting the contracted coordinates depends only on the shape equality. -/
-theorem CoordinateData.contracted_cast_of_eq {a b : CoordinateData} (h : a = b)
+theorem RankTenBoundaryCoordinates.contracted_cast_of_eq {a b : RankTenBoundaryCoordinates} (h : a = b)
     {p : PresentationShape} (hp : b.shape = p) :
-    ((congrArg CoordinateData.shape h).trans hp ▸ a.contracted : Boundary.Coordinates p 10) =
+    ((congrArg RankTenBoundaryCoordinates.shape h).trans hp ▸ a.contracted : Boundary.Coordinates p 10) =
       hp ▸ b.contracted := by
   cases h
   rfl
 
 /-- Revalidating the coordinates of a certified presentation recovers its certificate. -/
-theorem CoordinateData.coordinates_eq (c : CoordinateData) : c.shape.coordinates = .ok c := by
-  rw [PresentationShape.coordinates, c.coordinatesWithShape_eq]
+theorem RankTenBoundaryCoordinates.rankTenCoordinates_eq (c : RankTenBoundaryCoordinates) : c.shape.rankTenCoordinates = .ok c := by
+  rw [PresentationShape.rankTenCoordinates, c.rankTenCoordinatesWithShape_eq]
   rfl
 
 /-- The certificate is determined by its presentation. -/
-theorem CoordinateData.eq_of_shape_eq {s t : CoordinateData} (h : s.shape = t.shape) : s = t := by
-  have hs := s.coordinates_eq
-  rw [h, t.coordinates_eq] at hs
+theorem RankTenBoundaryCoordinates.eq_of_shape_eq {s t : RankTenBoundaryCoordinates} (h : s.shape = t.shape) : s = t := by
+  have hs := s.rankTenCoordinates_eq
+  rw [h, t.rankTenCoordinates_eq] at hs
   exact (Except.ok.inj hs).symm
 
 /-- Validate the ray, label and boundary data and compute the standard minimal basis,
 the Gram matrix, and the coordinate maps between minimal and auxiliary lattices. -/
-def coordinates (raw : RawPresentation) : Except CoordinateError CoordinateData := do
+def rankTenCoordinates (raw : RawPresentation) : Except RankTenCoordinateError RankTenBoundaryCoordinates := do
   let p ← raw.validateShape.mapError .shape
-  p.coordinates
+  p.rankTenCoordinates
 
 /-- Computing coordinates from raw data preserves its exact serialized presentation. -/
-theorem coordinates_serializes {raw : RawPresentation} {c : CoordinateData}
-    (checked : coordinates raw = .ok c) : c.shape.toRaw = raw := by
-  unfold coordinates at checked
+theorem rankTenCoordinates_serializes {raw : RawPresentation} {c : RankTenBoundaryCoordinates}
+    (checked : rankTenCoordinates raw = .ok c) : c.shape.toRaw = raw := by
+  unfold rankTenCoordinates at checked
   cases found : raw.validateShape with
   | error err =>
     simp only [found, Except.mapError, bind, Except.bind] at checked
     cases checked
   | ok shape =>
-    simp only [found, Except.mapError, bind, Except.bind, PresentationShape.coordinates] at checked
-    cases computed : shape.coordinatesWithShape with
+    simp only [found, Except.mapError, bind, Except.bind, PresentationShape.rankTenCoordinates] at checked
+    cases computed : shape.rankTenCoordinatesWithShape with
     | error err =>
       rw [computed] at checked
       cases checked
@@ -368,18 +368,18 @@ theorem coordinates_serializes {raw : RawPresentation} {c : CoordinateData}
       rw [computed] at checked
       have same : marked.val = c := Except.ok.inj checked
       exact (congrArg PresentationShape.toRaw
-        ((congrArg CoordinateData.shape same).symm.trans marked.property)).trans
+        ((congrArg RankTenBoundaryCoordinates.shape same).symm.trans marked.property)).trans
         (RawPresentation.validateShape_serializes found)
 
 /-- A certified presentation is accepted with its original coordinate certificate. -/
-theorem CoordinateData.coordinates_toRaw (c : CoordinateData) : coordinates c.shape.toRaw = .ok c := by
-  unfold coordinates
+theorem RankTenBoundaryCoordinates.rankTenCoordinates_toRaw (c : RankTenBoundaryCoordinates) : rankTenCoordinates c.shape.toRaw = .ok c := by
+  unfold rankTenCoordinates
   rw [c.shape.validateShape_toRaw]
-  exact c.coordinates_eq
+  exact c.rankTenCoordinates_eq
 
-namespace CoordinateData
+namespace RankTenBoundaryCoordinates
 
-theorem delta_ne_zero (c : CoordinateData) : c.delta ≠ 0 := by
+theorem delta_ne_zero (c : RankTenBoundaryCoordinates) : c.delta ≠ 0 := by
   intro h
   have hp := c.delta_primitive
   rw [h] at hp
@@ -387,24 +387,24 @@ theorem delta_ne_zero (c : CoordinateData) : c.delta ≠ 0 := by
     decide
   exact Nat.zero_ne_one (hz.symm.trans hp)
 
-theorem delta_primitive_divisor (c : CoordinateData) {d : ℕ}
+theorem delta_primitive_divisor (c : RankTenBoundaryCoordinates) {d : ℕ}
     (h : ∀ i, d ∣ (c.delta i).natAbs) : d = 1 := by
   have hd : d ∣ Finset.univ.gcd (fun i => (c.delta i).natAbs) :=
     Finset.dvd_gcd (fun i _ => h i)
   exact Nat.dvd_one.mp (c.delta_primitive ▸ hd)
 
-theorem delta_pair_boundary (c : CoordinateData) (j : Fin c.shape.n) :
+theorem delta_pair_boundary (c : RankTenBoundaryCoordinates) (j : Fin c.shape.n) :
     c.contracted.gram.toBilin' c.delta (c.boundary j) = 0 := by
   rw [c.delta_eq]
   simp only [map_sum, LinearMap.sum_apply, c.cycle_pairing, Boundary.cyclePairing_sum_left]
 
-theorem delta_square (c : CoordinateData) :
+theorem delta_square (c : RankTenBoundaryCoordinates) :
     c.contracted.gram.toBilin' c.delta c.delta = 0 := by
   conv_lhs => arg 2; rw [c.delta_eq]
   simp only [map_sum, c.delta_pair_boundary, Finset.sum_const_zero]
 
 /-- The retained and contracted boundary rays are all perpendicular to the total boundary. -/
-theorem weightedBoundary_pair_boundary (c : CoordinateData) (u : Fin c.shape.fan.rays.size) :
+theorem weightedBoundary_pair_boundary (c : RankTenBoundaryCoordinates) (u : Fin c.shape.fan.rays.size) :
     (c.shape.fan.gram c.shape.labels.size).toBilin'
       (c.shape.weightedBoundary) (c.shape.boundaryClass u) = 0 := by
   let s := c.contracted
@@ -426,11 +426,11 @@ theorem weightedBoundary_pair_boundary (c : CoordinateData) (u : Fin c.shape.fan
     exact c.delta_pair_boundary i
 
 /-- The total boundary is perpendicular to the canonical class. -/
-theorem weightedBoundary_pair_canonical (c : CoordinateData) :
+theorem weightedBoundary_pair_canonical (c : RankTenBoundaryCoordinates) :
     (c.shape.fan.gram c.shape.labels.size).toBilin'
       c.shape.weightedBoundary c.shape.canonicalClass = 0 := by
   simp only [PresentationShape.canonicalClass, map_neg, map_sum, weightedBoundary_pair_boundary,
     Finset.sum_const_zero, neg_zero]
 
-end CoordinateData
+end RankTenBoundaryCoordinates
 end ClusterFactorization

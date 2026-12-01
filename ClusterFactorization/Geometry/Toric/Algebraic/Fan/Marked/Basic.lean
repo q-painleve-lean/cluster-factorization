@@ -289,6 +289,58 @@ theorem unstarSubdivide_erasure {p : PresentationShape} {q : Fin p.fan.rays.size
         · cases checked
   · cases checked
 
+/-- Removing an inserted unlabeled ray preserves the origin and all interior charges. -/
+theorem unstarSubdivide_origin_and_charges {p : PresentationShape} {i : Fin p.fan.rays.size}
+    {r : p.UnstarResult i} (checked : p.unstarSubdivide i = .ok r) :
+    r.shape.fan.rays[r.shape.offset] = p.fan.rays[p.offset] ∧
+    ∀ j : Fin r.shape.labels.size, r.shape.charge j = p.charge (finCongr r.labels_size j) := by
+  have offset : p.offset ≠ i := by
+    intro eq
+    obtain ⟨erased, _⟩ := p.unstarSubdivide_erasure checked
+    have id := p.history.erase_inserted_id erased
+    let first : Fin p.cycle.vertices.length := ⟨0, p.cycle.positive_length⟩
+    have atFirst : p.rayOfVertex first = p.offset := Fin.cycleIndices_first p.cycle_length p.offset first rfl
+    have atErased : p.rayOfVertex.symm i = first :=
+      p.rayOfVertex.symm_apply_eq.mpr (atFirst.trans eq).symm
+    have firstInserted : p.n ≤ p.cycle.vertices[first].id :=
+      (congrArg (fun k : Fin p.cycle.vertices.length => p.cycle.vertices[k].id) atErased) ▸ id
+    change p.n ≤ (p.cycle.vertices[0]'p.cycle.positive_length).id at firstInserted
+    rw [p.history.first_vertex_id] at firstInserted
+    exact (Nat.not_le_of_lt p.history.base_pos) firstInserted
+  unfold PresentationShape.unstarSubdivide at checked
+  split at checked
+  · rename_i avoids
+    cases erased : p.history.erase (p.rayOfVertex.symm i) with
+    | error err => simp only [erased, Except.mapError, bind, Except.bind] at checked; cases checked
+    | ok e =>
+      simp only [erased, Except.mapError, bind, Except.bind] at checked
+      split at checked
+      · cases checked
+      · rename_i f fanResult
+        split at checked
+        · rename_i aligned
+          let res : p.UnstarResult i :=
+            ⟨p.unstarShape i avoids e fanResult, fanResult, avoids, Array.size_ofFn, rfl, e, rfl, aligned⟩
+          simp only [pure, Except.pure] at checked
+          cases checked
+          constructor
+          · have target : res.shape.offset = Fan.unstarSubdivideIndex i fanResult p.offset offset := by
+              change (if h : p.offset = i then Fan.unstarSubdivideIndex i fanResult (finRotate _ p.offset) _
+                else Fan.unstarSubdivideIndex i fanResult p.offset h) = _
+              rw [dite_eq_right offset]
+            exact (congrArg (fun j : Fin f.rays.size => f.rays[j]) target).trans
+              ((Fan.unstarSubdivideLift_ray res.fan_ok _).trans
+                (congrArg (fun j : Fin p.fan.rays.size => p.fan.rays[j]) (Fan.unstarSubdivideLift_index res.fan_ok p.offset offset)))
+          · intro j
+            let idx := finCongr res.labels_size j
+            have atLabel : res.shape.labels[j] = Fan.unstarSubdivideIndex i fanResult p.labels[idx] (avoids idx) :=
+              Array.getElem_ofFn _
+            exact (congrArg (fun k : Fin f.rays.size => f.rays[k]) atLabel).trans
+              ((Fan.unstarSubdivideLift_ray res.fan_ok _).trans
+                (congrArg (fun k : Fin p.fan.rays.size => p.fan.rays[k]) (Fan.unstarSubdivideLift_index res.fan_ok _ _)))
+        · cases checked
+  · cases checked
+
 private theorem rayIndexBeforeErase_lift (f : Fan) (edge i : Fin f.rays.size) :
     rayIndexBeforeErase (f.starSubdivideInserted edge).val i.val = (f.starSubdivideLift edge i).val := by
   simp only [rayIndexBeforeErase, Fan.starSubdivideInserted, Fan.starSubdivideLift,
@@ -396,6 +448,18 @@ theorem unstarSubdivide_starSubdivide (p : PresentationShape) (edge : Fin p.cycl
     · exact ⟨_, rfl, restores⟩
     · rename_i rejected
       exact (rejected alignment).elim
+
+/-- Restoring the directed cycle and history restores the marking when all other fields are fixed. -/
+theorem eq_of_restored_history (p : PresentationShape) {cycle : Boundary.Cycle p.n}
+    (history : Boundary.History p.n cycle) (length : cycle.vertices.length = p.fan.rays.size)
+    (same : (⟨cycle, history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩) :
+    (⟨p.fan, p.labels, p.n, cycle, history, length, p.offset⟩ : PresentationShape) = p := by
+  obtain ⟨sameCycle, sameHistory⟩ := Sigma.mk.inj_iff.mp same
+  subst cycle
+  have exactHistory := eq_of_heq sameHistory
+  subst history
+  cases p
+  rfl
 
 end PresentationShape
 

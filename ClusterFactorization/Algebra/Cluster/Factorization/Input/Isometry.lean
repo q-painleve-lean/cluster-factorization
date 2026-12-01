@@ -19,7 +19,7 @@ namespace ClusterFactorization
 open Matrix TauCeti
 
 /-- A validated pullback determines an integral lattice isometry from target to source. -/
-noncomputable def ValidInput.integralIsometry (input : ValidInput) :
+noncomputable def RankTenInput.integralIsometry (input : RankTenInput) :
     IntegralLattice.Isometry input.target.contracted.integralLattice input.source.contracted.integralLattice := by
   let e := input.target.contracted.integralCoordinatesEquiv.symm.trans
     (input.pullbackEquiv.trans input.source.contracted.integralCoordinatesEquiv)
@@ -33,7 +33,7 @@ noncomputable def ValidInput.integralIsometry (input : ValidInput) :
     LinearEquiv.apply_symm_apply]
 
 /-- Tau Ceti's matrix of the pullback in the two minimal bases is the validated input matrix. -/
-theorem ValidInput.integralIsometry_toMatrix (input : ValidInput) :
+theorem RankTenInput.integralIsometry_toMatrix (input : RankTenInput) :
     LinearMap.toMatrix input.target.contracted.integralBasis input.source.contracted.integralBasis
       input.integralIsometry.carrierEquiv.toLinearMap = input.pullback := by
   ext i j
@@ -50,13 +50,13 @@ theorem ValidInput.integralIsometry_toMatrix (input : ValidInput) :
 
 /-- With equal endpoint presentations, the validated matrix is the matrix of the
 corresponding Tau Ceti self-isometry. -/
-theorem ValidInput.exists_toIsometryMatrices_eq (input : ValidInput) (same : input.target = input.source) :
+theorem RankTenInput.exists_toIsometryMatrices_eq (input : RankTenInput) (same : input.target = input.source) :
     ∃ e : IntegralLattice.Isometry input.source.contracted.integralLattice input.source.contracted.integralLattice,
       (e.toIsometryMatrices input.source.contracted.integralBasis : Matrix (Fin 10) (Fin 10) ℤ) = input.pullback := by
   rcases input with ⟨source, target, size, marking, matrix, cert⟩
   dsimp only at same
   subst target
-  let input : ValidInput := ⟨source, source, size, marking, matrix, cert⟩
+  let input : RankTenInput := ⟨source, source, size, marking, matrix, cert⟩
   refine ⟨input.integralIsometry, ?_⟩
   rw [IntegralLattice.Isometry.coe_toIsometryMatrices_apply]
   exact input.integralIsometry_toMatrix

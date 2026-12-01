@@ -71,6 +71,20 @@ def coordinateIndex (f : Fan) (r : ℕ) :
     cases i <;> simp [mul_add]
     ring
 
+/-- Reflecting the rays also reflects the argument of a character relation. -/
+theorem reindex_characterRelations_reflect {p q : Fan} {r s : ℕ} (e : Fin p.rays.size ≃ Fin q.rays.size)
+    (labels : Fin s ≃ Fin r) (rays : ∀ i : Fin p.rays.size, q.rays[e i] = reflectRay p.rays[i]) (m : ℤ × ℤ) :
+    (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (e.symm.sumCongr labels)) (q.characterRelations s m) =
+      p.characterRelations r (reflectRay m) := by
+  funext j
+  cases j with
+  | inl j =>
+    change m.1 * q.rays[e j].1 + m.2 * q.rays[e j].2 =
+      m.1 * p.rays[j].1 + (-m.2) * p.rays[j].2
+    rw [rays j]
+    simp only [reflectRay, mul_neg, neg_mul]
+  | inr _ => rfl
+
 /-- Eliminate the first two generators using the character relations. -/
 def reduce (f : Fan) (r : ℕ) : f.Generators r →ₗ[ℤ] f.Coordinates r where
   toFun x := Sum.elim (fun i => x (.inl i.val) -

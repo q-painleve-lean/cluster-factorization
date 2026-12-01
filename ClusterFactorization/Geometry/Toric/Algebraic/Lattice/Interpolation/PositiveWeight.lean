@@ -38,7 +38,7 @@ theorem planeDegree_weightedBoundary_pos (p : PresentationShape)
   simp only [PresentationShape.weightedBoundary, map_sum, map_smul, smul_eq_mul]
   exact hj.trans_le (Finset.single_le_sum (fun i _ => hn i) (Finset.mem_univ j))
 
-private theorem weightedBoundary_nonnegative_on_numericalMonoid (c : CoordinateData)
+private theorem weightedBoundary_nonnegative_on_numericalMonoid (c : RankTenBoundaryCoordinates)
     {e : c.shape.LatticeCoordinates} (h : e ∈ c.shape.numericalMonoid) :
     0 ≤ (c.shape.fan.gram c.shape.labels.size).toBilin' c.shape.weightedBoundary e := by
   let p := c.shape
@@ -62,7 +62,7 @@ private theorem weightedBoundary_nonnegative_on_numericalMonoid (c : CoordinateD
 
 /-- An exceptional class of positive weighted intersection is on the nonnegative
 degree side in the marked plane basis. -/
-theorem plane_degree_nonnegative_of_positive_weight (c : CoordinateData)
+theorem plane_degree_nonnegative_of_positive_weight (c : RankTenBoundaryCoordinates)
     (path : Fan.StarPath planeFan c.shape.fan) (d : ℤ)
     (m : Fin path.edges.length → ℤ) (n : Fin c.shape.labels.size → ℤ)
     (sq : (c.shape.fan.gram c.shape.labels.size).toBilin'
@@ -80,7 +80,7 @@ theorem plane_degree_nonnegative_of_positive_weight (c : CoordinateData)
 
 /-- A positive weighted intersection gives nonnegative plane degree for any auxiliary class
 of square and canonical degree minus one. -/
-theorem planeDegree_nonneg_of_positive_weight (c : CoordinateData)
+theorem planeDegree_nonneg_of_positive_weight (c : RankTenBoundaryCoordinates)
     (path : Fan.StarPath planeFan c.shape.fan) (e : c.shape.LatticeCoordinates)
     (sq : (c.shape.fan.gram c.shape.labels.size).toBilin' e e = -1)
     (canonical : (c.shape.fan.gram c.shape.labels.size).toBilin' c.shape.canonicalClass e = -1)

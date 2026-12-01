@@ -208,6 +208,21 @@ theorem reflectIndices_apply {n m : ℕ} (size : n = m) [NeZero n] [NeZero m] (i
     reflectIndices size i = -(finCongr size i) :=
   finCongr_neg size i
 
+theorem val_reflectIndices {n m : ℕ} [NeZero n] (size : n = m) (i : Fin n) :
+    (reflectIndices size i).val = if i.val = 0 then 0 else n - i.val := by
+  subst m
+  change (-i).val = _
+  rw [Fin.val_neg]
+  by_cases zero : i.val = 0
+  · rw [ite_eq_left zero, ite_eq_left (Fin.ext zero)]
+  · rw [ite_eq_right zero, ite_eq_right (fun h => zero (congrArg Fin.val h))]
+
+/-- Cast to the target size before reflecting, or reflect directly across the size equality. -/
+theorem reflectIndices_finCongr {n m : ℕ} [NeZero n] [NeZero m] (size : n = m) (i : Fin n) :
+    reflectIndices rfl (finCongr size i) = reflectIndices size i := by
+  subst m
+  rfl
+
 theorem reflectIndices_succ {n m : ℕ} (size : n = m) [NeZero n] [NeZero m] (i : Fin n) :
     reflectIndices size (finRotate _ i) = (finRotate _).symm (reflectIndices size i) := by
   subst m

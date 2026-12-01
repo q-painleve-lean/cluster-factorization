@@ -8,6 +8,8 @@ module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Frame
 public import ClusterFactorization.Algebra.Cluster.Factorization.Boundary.Admissibility
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Rotation
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation.Reflection
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalTransport
 import Mathlib.Logic.Equiv.Fintype
@@ -24,31 +26,31 @@ inductive EquivalenceError
   | badLabelPermutation
   | badBoundaryShift
   | badFan (error : Fan.InputError)
-  | invalidPullback (error : InputError)
+  | invalidPullback (error : RankTenInputError)
   | invalidStructure (error : StructuralInput.Error)
   deriving DecidableEq, Repr
 
 /-- Transport the fan through an orientation-preserving integer frame. -/
-def reframe (p : PresentationShape) (A : Matrix (Fin 2) (Fin 2) ℤ) :
-    Except EquivalenceError ValidInput :=
+def reframeRankTen (p : PresentationShape) (A : Matrix (Fin 2) (Fin 2) ℤ) :
+    Except EquivalenceError RankTenInput :=
   if unit : A.det = 1 then
     match hf : Fan.validate (p.fan.rays.map (Fan.frameRay A)) with
     | .error error => .error (.badFan error)
     | .ok fan => do
-      let source ← p.coordinatesWithShape.mapError (.invalidPullback ∘ .source)
+      let source ← p.rankTenCoordinatesWithShape.mapError (.invalidPullback ∘ .source)
       let frame := p.fan.frameChangeOfMap fan A unit (Fan.validate_rays hf)
       return (p.frameStep frame source).input
   else .error .badFrameDeterminant
 
 /-- A known unimodular image of a checked presentation replays as its certified frame step. -/
-theorem reframe_eq (source : CoordinateData) (f : Fan) (A : Matrix (Fin 2) (Fin 2) ℤ)
+theorem reframeRankTen_eq (source : RankTenBoundaryCoordinates) (f : Fan) (A : Matrix (Fin 2) (Fin 2) ℤ)
     (unit : A.det = 1) (rays : f.rays = source.shape.fan.rays.map (Fan.frameRay A)) :
-    source.shape.reframe A =
+    source.shape.reframeRankTen A =
       .ok (source.shape.frameStep (source.shape.fan.frameChangeOfMap f A unit rays) ⟨source, rfl⟩).input := by
   have success : Fan.validate (source.shape.fan.rays.map (Fan.frameRay A)) = .ok f := by
     rw [← rays]
     exact Fan.validate_complete f.smoothCycle
-  unfold reframe
+  unfold reframeRankTen
   rw [dite_eq_left unit]
   split
   · rename_i err failed
@@ -57,7 +59,7 @@ theorem reframe_eq (source : CoordinateData) (f : Fan) (A : Matrix (Fin 2) (Fin 
   · rename_i fan found
     have he := Except.ok.inj (found.symm.trans success)
     subst fan
-    rw [source.coordinatesWithShape_eq]
+    rw [source.rankTenCoordinatesWithShape_eq]
     rfl
 
 /-- Renumber the labels without changing the fan and marked boundary. -/
@@ -149,10 +151,10 @@ theorem relabel_rayOfVertex (p : PresentationShape) (σ : Equiv.Perm (Fin p.labe
 
 /-- Renumber the labels of a checked presentation and compute its exact minimal action. -/
 def relabelStep (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
-    (source : { c : CoordinateData // c.shape = p }) : ValidInput.AuxiliaryStep (q := p.relabelShape σ) (p.relabelPullback σ) source := by
+    (source : { c : RankTenBoundaryCoordinates // c.shape = p }) : RankTenInput.AuxiliaryStep (q := p.relabelShape σ) (p.relabelPullback σ) source := by
   have count : (p.relabelShape σ).labels.size = p.labels.size := Array.size_ofFn
   have dim := congrArg (p.fan.rays.size - 2 + ·) count
-  refine ValidInput.ofMarkedAuxiliary (p := p) (q := p.relabelShape σ) (p.relabelPullback σ) (p.relabelPullback_pairing σ) dim rfl rfl rfl ?_ source
+  refine RankTenInput.ofMarkedAuxiliary (p := p) (q := p.relabelShape σ) (p.relabelPullback σ) (p.relabelPullback_pairing σ) dim rfl rfl rfl ?_ source
   · intro i
     have h : (p.relabelShape σ).rayOfVertex (finCongr (congrArg List.length
       (show (p.relabelShape σ).cycle.vertices = p.cycle.vertices from rfl)).symm i) = p.rayOfVertex i :=
@@ -185,10 +187,10 @@ private def decodeLabelPermutation (p : PresentationShape) (permutation : Array 
     throw .badLabelPermutation
 
 /-- Renumber the labels. The submitted array gives an old label for each new label. -/
-def relabel (p : PresentationShape) (permutation : Array ℕ) :
-    Except EquivalenceError ValidInput := do
+def relabelRankTen (p : PresentationShape) (permutation : Array ℕ) :
+    Except EquivalenceError RankTenInput := do
   let σ ← p.decodeLabelPermutation permutation
-  let source ← p.coordinatesWithShape.mapError (.invalidPullback ∘ .source)
+  let source ← p.rankTenCoordinatesWithShape.mapError (.invalidPullback ∘ .source)
   return (p.relabelStep σ source).input
 
 private theorem decodeLabelPermutation_ofFn (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
@@ -211,174 +213,12 @@ private theorem decodeLabelPermutation_ofFn (p : PresentationShape) (σ : Equiv.
   exact congrArg Except.ok agree
 
 /-- The validator replays a known label permutation as the certified auxiliary step. -/
-theorem relabel_eq (source : CoordinateData) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
-    source.shape.relabel (Array.ofFn fun i => (σ i).val) =
+theorem relabelRankTen_eq (source : RankTenBoundaryCoordinates) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
+    source.shape.relabelRankTen (Array.ofFn fun i => (σ i).val) =
       .ok (source.shape.relabelStep σ ⟨source, rfl⟩).input := by
-  unfold relabel
-  simp only [decodeLabelPermutation_ofFn, bind, Except.bind, source.coordinatesWithShape_eq,
+  unfold relabelRankTen
+  simp only [decodeLabelPermutation_ofFn, bind, Except.bind, source.rankTenCoordinatesWithShape_eq,
     Except.mapError, pure, Except.pure]
-
-private def reflectRay (v : ℤ × ℤ) : ℤ × ℤ := (v.1, -v.2)
-
-private def reflectedRays (p : PresentationShape) : Array (ℤ × ℤ) :=
-  haveI := p.offset.neZero
-  Array.ofFn fun i : Fin p.fan.rays.size => reflectRay p.fan.rays[(Fin.reflectIndices rfl) i]
-
-private theorem reflectedRays_smooth (p : PresentationShape) : IsSmoothCycle p.reflectedRays := by
-  have := p.offset.neZero
-  let size : p.reflectedRays.size = p.fan.rays.size := Array.size_ofFn
-  let e := (finCongr size).trans (Equiv.neg (Fin p.fan.rays.size))
-  apply p.fan.isSmoothCycle_of_reflected _ e
-  · intro i
-    change finRotate _ (-(finCongr size (finRotate _ i))) = -(finCongr size i)
-    rw [Fin.finCongr_rotate, finRotate_apply, finRotate_apply, neg_add, add_assoc, neg_add_cancel, add_zero]
-  · intro i
-    change (Array.ofFn fun j : Fin p.fan.rays.size =>
-      reflectRay p.fan.rays[(Fin.reflectIndices rfl) j])[i.val] = _
-    exact Array.getElem_ofFn _
-
-private def reflectedPresentation (p : PresentationShape) (f : Fan) (size : p.fan.rays.size = f.rays.size) :
-    PresentationShape :=
-  haveI := p.offset.neZero
-  let lift := Fin.reflectIndices size
-  let reflected := p.history.reflect
-  ⟨f, p.labels.map lift, p.n, reflected.cycle, reflected.history,
-    reflected.length_eq.trans (p.cycle_length.trans size), lift p.offset⟩
-
-private def reflectedGeneratorIndex (p : PresentationShape) (f : Fan)
-    (size : p.fan.rays.size = f.rays.size) :
-    let q := p.reflectedPresentation f size
-    (Fin q.fan.rays.size ⊕ Fin q.labels.size) ≃ (Fin p.fan.rays.size ⊕ Fin p.labels.size) :=
-  haveI := p.offset.neZero
-  (Fin.reflectIndices size).symm.sumCongr (finCongr Array.size_map)
-
-private theorem reflectedRayIndex_cast {n m : ℕ} [NeZero n] [NeZero m] (size : n = m) (i : Fin n) :
-    Fin.reflectIndices rfl (finCongr size i) = Fin.reflectIndices size i := by
-  subst m
-  rfl
-
-private theorem reflectedRays_at (p : PresentationShape) {f : Fan} (size : p.fan.rays.size = f.rays.size)
-    (rays : f.rays = p.reflectedRays) (i : Fin p.fan.rays.size) :
-    have := p.offset.neZero
-    f.rays[Fin.reflectIndices size i] = reflectRay p.fan.rays[i] := by
-  have := p.offset.neZero
-  let j := Fin.reflectIndices rfl i
-  have bound : j.val < p.reflectedRays.size := by
-    rw [reflectedRays, Array.size_ofFn]
-    exact j.isLt
-  have h := congrArg (fun a : Array (ℤ × ℤ) => a[j.val]?) rays
-  rw [← Array.some_getElem_eq_getElem? _ _ (size ▸ j.isLt),
-    ← Array.some_getElem_eq_getElem? _ _ bound] at h
-  apply (Option.some.inj h).trans
-  simp only [reflectedRays, Array.getElem_ofFn]
-  have eq : (⟨j.val, j.isLt⟩ : Fin p.fan.rays.size) = j := rfl
-  rw [eq]
-  change reflectRay p.fan.rays[-(-i)] = _
-  exact congrArg (fun k : Fin p.fan.rays.size => reflectRay p.fan.rays[k]) (neg_neg i)
-
-private theorem reflectedRays_twice (p : PresentationShape) {f : Fan} (size : p.fan.rays.size = f.rays.size)
-    (rays : f.rays = p.reflectedRays) : (p.reflectedPresentation f size).reflectedRays = p.fan.rays := by
-  let q := p.reflectedPresentation f size
-  have := p.offset.neZero
-  have : NeZero f.rays.size := size ▸ p.offset.neZero
-  change q.reflectedRays = p.fan.rays
-  apply Array.ext (by simp only [reflectedRays, Array.size_ofFn]; exact size.symm)
-  intro j _ hj
-  let i : Fin p.fan.rays.size := ⟨j, hj⟩
-  have h := p.reflectedRays_at size rays i
-  simp only [reflectedRays, Array.getElem_ofFn]
-  change reflectRay f.rays[Fin.reflectIndices rfl (finCongr size i)] = _
-  have eq := congrArg (fun k : Fin f.rays.size => reflectRay f.rays[k]) (reflectedRayIndex_cast size i)
-  refine eq.trans (congrArg reflectRay h |>.trans ?_)
-  simp [reflectRay, i]
-
-private theorem eq_of_restored_history (p : PresentationShape) {cycle : Boundary.Cycle p.n}
-    (history : Boundary.History p.n cycle) (length : cycle.vertices.length = p.fan.rays.size)
-    (same : (⟨cycle, history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩) :
-    (⟨p.fan, p.labels, p.n, cycle, history, length, p.offset⟩ : PresentationShape) = p := by
-  obtain ⟨sameCycle, sameHistory⟩ := Sigma.mk.inj_iff.mp same
-  subst cycle
-  have exactHistory := eq_of_heq sameHistory
-  subst history
-  cases p
-  rfl
-
-private theorem reflectedPresentation_twice (p : PresentationShape) (f : Fan) (size : p.fan.rays.size = f.rays.size) :
-    (p.reflectedPresentation f size).reflectedPresentation p.fan size.symm = p := by
-  let q := p.reflectedPresentation f size
-  have := p.offset.neZero
-  have : NeZero f.rays.size := size ▸ p.offset.neZero
-  let forward := Fin.reflectIndices size
-  let back := Fin.reflectIndices size.symm
-  have restore (i : Fin p.fan.rays.size) : back (forward i) = i := by
-    change Fin.reflectIndices size.symm (forward i) = _
-    rw [← Fin.reflectIndices_symm size, Equiv.symm_apply_apply]
-  have labels : (p.labels.map forward).map back = p.labels := by
-    rw [Array.map_map]
-    simp [Function.comp_def, restore]
-  change (⟨p.fan, (p.labels.map forward).map back, p.n, q.history.reflect.cycle, q.history.reflect.history,
-    _, back (forward p.offset)⟩ : PresentationShape) = p
-  rw [labels, restore p.offset]
-  exact eq_of_restored_history p _ _ p.history.reflect_reflect
-
-private theorem reindex_reflected_character {p q : Fan} {r s : ℕ} (e : Fin p.rays.size ≃ Fin q.rays.size)
-    (labels : Fin s ≃ Fin r) (rays : ∀ i : Fin p.rays.size, q.rays[e i] = reflectRay p.rays[i]) (m : ℤ × ℤ) :
-    (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (e.symm.sumCongr labels)) (q.characterRelations s m) =
-      p.characterRelations r (reflectRay m) := by
-  funext j
-  cases j with
-  | inl j =>
-    change m.1 * q.rays[e j].1 + m.2 * q.rays[e j].2 =
-      m.1 * p.rays[j].1 + (-m.2) * p.rays[j].2
-    rw [rays j]
-    simp only [reflectRay, mul_neg, neg_mul]
-  | inr _ => rfl
-
-private theorem reflectedGeneratorIndex_twice (p : PresentationShape) (f : Fan)
-    (size : p.fan.rays.size = f.rays.size) :
-    HEq ((p.reflectedPresentation f size).reflectedGeneratorIndex p.fan size.symm)
-      (p.reflectedGeneratorIndex f size).symm := by
-  let q := p.reflectedPresentation f size
-  have := p.offset.neZero
-  have : NeZero f.rays.size := size ▸ p.offset.neZero
-  let forward := Fin.reflectIndices size
-  let back := Fin.reflectIndices size.symm
-  have inverse : back.symm = forward := Fin.reflectIndices_symm size.symm
-  have equalLabels : (q.reflectedPresentation p.fan size.symm).labels.size = p.labels.size :=
-    congrArg (fun t : PresentationShape => t.labels.size) (p.reflectedPresentation_twice f size)
-  have compare {n : ℕ} (same : n = p.labels.size) (reindex : n = q.labels.size) :
-      HEq (back.symm.sumCongr (finCongr reindex))
-        (forward.symm.sumCongr (finCongr (Array.size_map :
-          q.labels.size = p.labels.size))).symm := by
-    subst n
-    apply heq_of_eq
-    rw [Equiv.sumCongr_symm, Equiv.symm_symm, inverse]
-    rfl
-  exact compare equalLabels Array.size_map
-
-private theorem reflectedFullGram {p q : Fan} {r s : ℕ}
-    (e : Fin p.rays.size ≃ Fin q.rays.size) (labels : Fin r ≃ Fin s)
-    (succ : ∀ i, e (finRotate _ i) = (finRotate _).symm (e i))
-    (rays : ∀ i, q.rays[e i] = reflectRay p.rays[i])
-    (i j : Fin p.rays.size ⊕ Fin r) :
-    q.fullGram s (e.sumCongr labels i) (e.sumCongr labels j) = p.fullGram r i j := by
-  rcases i with i | i <;> rcases j with j | j <;>
-    simp only [Equiv.sumCongr_apply, Sum.map_inl, Sum.map_inr, Fan.fullGram, labels.injective.eq_iff]
-  have pred (i : Fin p.rays.size) : e ((finRotate _).symm i) = finRotate _ (e i) := by
-    have h := succ ((finRotate p.rays.size).symm i)
-    rw [Equiv.apply_symm_apply, Equiv.eq_symm_apply] at h
-    exact h.symm
-  have wall : q.wallCoefficient (e i) = p.wallCoefficient i := by
-    simp only [Fan.wallCoefficient]
-    change rayDet q.rays[(finRotate q.rays.size).symm (e i)] q.rays[finRotate q.rays.size (e i)] = _
-    have hnext := congrArg (fun a : Fin q.rays.size => q.rays[a]) (succ i)
-    have hprev := congrArg (fun a : Fin q.rays.size => q.rays[a]) (pred i)
-    rw [← hnext, ← hprev, rays, rays]
-    simp [reflectRay, rayDet, Matrix.det_fin_two_of]
-    ring
-  rw [← succ, ← pred, wall]
-  simp only [e.injective.eq_iff]
-  rw [add_comm (if j = finRotate p.rays.size i then (1 : ℤ) else 0)]
 
 private theorem markedBoundary_of_reindex {p q : PresentationShape}
     (L : q.LatticeCoordinates ≃ₗ[ℤ] p.LatticeCoordinates)
@@ -427,42 +267,21 @@ private structure ReindexedPresentation (p q : PresentationShape) (marking : Bou
   numerical : ∀ x, x ∈ q.numericalMonoid ↔ pullback x ∈ p.numericalMonoid
 
 private def reflectedReindex (p : PresentationShape) (f : Fan)
-    (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.reflectedRays) :
-    ReindexedPresentation p (p.reflectedPresentation f size) ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ := by
-  let q := p.reflectedPresentation f size
+    (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.fan.reflectedRays) :
+    ReindexedPresentation p (p.reflectedPresentation f size rays) ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ := by
+  let q := p.reflectedPresentation f size rays
   let _ := p.offset.neZero
   let _ : NeZero f.rays.size := size ▸ p.offset.neZero
   let forward := Fin.reflectIndices size
   let labels : Fin q.labels.size ≃ Fin p.labels.size := finCongr Array.size_map
-  let e := p.reflectedGeneratorIndex f size
-  have onRays : ∀ i : Fin p.fan.rays.size, f.rays[forward i] = reflectRay p.fan.rays[i] :=
-    p.reflectedRays_at size rays
-  have backRays (i : Fin f.rays.size) : p.fan.rays[forward.symm i] = reflectRay f.rays[i] := by
-    have h := congrArg reflectRay (onRays (forward.symm i))
-    rw [show f.rays[forward (forward.symm i)] = f.rays[i] from
-      congrArg (fun j : Fin f.rays.size => f.rays[j]) (forward.apply_symm_apply i)] at h
-    simpa [reflectRay] using h.symm
-  have kill (m : ℤ × ℤ) :
-      p.fan.reduce p.labels.size ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e) (q.fan.characterRelations q.labels.size m)) = 0 := by
-    change p.fan.reduce p.labels.size ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (forward.symm.sumCongr labels))
-      (f.characterRelations q.labels.size m)) = 0
-    rw [reindex_reflected_character forward labels onRays, p.fan.reduce_character]
-  have backKill (m : ℤ × ℤ) :
-      q.fan.reduce q.labels.size ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) e.symm)
-        (p.fan.characterRelations p.labels.size m)) = 0 := by
-    change f.reduce q.labels.size ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (forward.symm.sumCongr labels).symm)
-      (p.fan.characterRelations p.labels.size m)) = 0
-    have h := reindex_reflected_character forward.symm labels.symm backRays m
-    rw [Equiv.symm_symm] at h
-    rw [Equiv.sumCongr_symm, Equiv.symm_symm, h, f.reduce_character]
-  let L := Fan.reindexCoordinatesEquiv e kill backKill
-  have frame (i : Fin f.rays.size) :
-      forward.symm (finRotate _ i) = (finRotate _).symm (forward.symm i) := by
-    change (Fin.reflectIndices size).symm (finRotate _ i) = _
-    rw [Fin.reflectIndices_symm, Fin.reflectIndices_succ]
+  let L := p.reflectedPullbackEquiv f size rays
+  have linear : L.toLinearMap = p.reflectedPullback f size rays := p.reflectedPullbackEquiv_toLinearMap f size rays
   have pairing (x y : q.LatticeCoordinates) :
-      (p.fan.gram p.labels.size).toBilin' (L x) (L y) = (q.fan.gram q.labels.size).toBilin' x y :=
-    Fan.reindexCoordinates_pairing e (reflectedFullGram forward.symm labels frame backRays) x y
+      (p.fan.gram p.labels.size).toBilin' (L x) (L y) = (q.fan.gram q.labels.size).toBilin' x y := by
+    -- Apply the pairing theorem to the underlying linear map of the equivalence.
+    change (p.fan.gram p.labels.size).toBilin' (L.toLinearMap x) (L.toLinearMap y) = _
+    rw [linear]
+    exact p.reflectedPullback_pairing f size rays x y
   have label_at (i : Fin q.labels.size) : forward.symm q.labels[i] = p.labels[labels i] := by
     have count : q.labels.size = p.labels.size := Array.size_map
     have bound : i.val < p.labels.size := count ▸ i.isLt
@@ -471,20 +290,19 @@ private def reflectedReindex (p : PresentationShape) (f : Fan)
     exact (congrArg forward.symm h).trans (forward.symm_apply_apply _)
   have toric (u : Fin q.fan.rays.size) :
       L (q.fan.toricBoundary q.labels.size u) = p.fan.toricBoundary p.labels.size (forward.symm u) := by
-    change Fan.reindexCoordinates e (q.fan.toricBoundary q.labels.size u) = _
-    rw [q.fan.toricBoundary_eq_reduce, p.fan.toricBoundary_eq_reduce,
-      Fan.reindexCoordinates_reduce e kill, Fan.reindexGenerators_single]
-    rfl
+    -- The generator law is stated for the underlying linear map.
+    change L.toLinearMap _ = _
+    rw [linear]
+    exact p.reflectedPullback_toric f size rays u
   have exceptional (i : Fin q.labels.size) : L (q.exceptional i) = p.exceptional (labels i) := by
-    change Fan.reindexCoordinates e (Pi.single (.inr i) 1) = Pi.single (.inr (labels i)) 1
-    rw [← q.fan.reduce_exceptional_unit, Fan.reindexCoordinates_reduce e kill,
-      Fan.reindexGenerators_single]
-    exact p.fan.reduce_exceptional_unit _ _
+    -- The generator law is stated for the underlying linear map.
+    change L.toLinearMap _ = _
+    rw [linear]
+    exact p.reflectedPullback_exceptional f size rays i
   have boundary := map_boundaryClass_of_reindex L.toLinearMap forward.symm labels label_at toric exceptional
   let r := p.history.reflect
-  let _ : NeZero q.cycle.vertices.length := ⟨q.cycle.positive_length.ne'⟩
-  have ray (i : Fin q.cycle.vertices.length) : q.rayOfVertex i = forward (p.rayOfVertex (r.indices i)) := by
-    exact Fin.reflectIndices_cycleIndices p.cycle_length q.cycle_length size r.length_eq p.offset i
+  have ray (i : Fin q.cycle.vertices.length) : q.rayOfVertex i = forward (p.rayOfVertex (r.indices i)) :=
+    p.reflectedPresentation_rayOfVertex f size rays i
   have markedAt (i : Fin q.cycle.vertices.length) :
       L (q.boundaryClass (q.rayOfVertex i)) = p.boundaryClass (p.rayOfVertex (r.indices i)) := by
     change L.toLinearMap (q.boundaryClass (q.rayOfVertex i)) = _
@@ -514,71 +332,55 @@ private def reflectedReindex (p : PresentationShape) (f : Fan)
   exact ⟨L, pairing, rank, rename, minimal, history, marked,
     p.mem_numericalMonoid_iff_of_reindex L pairing forward.symm labels boundary exceptional⟩
 
-private theorem validateReflectedPresentation (source : CoordinateData) (f : Fan)
-    (size : source.shape.fan.rays.size = f.rays.size) (rays : f.rays = source.shape.reflectedRays) :
+private theorem validateReflectedPresentation (source : RankTenBoundaryCoordinates) (f : Fan)
+    (size : source.shape.fan.rays.size = f.rays.size) (rays : f.rays = source.shape.fan.reflectedRays) :
     let p := source.shape
-    let q := p.reflectedPresentation f size
-    ∃ action, ValidInput.validateMarkedStep p q rfl ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
-      (Fan.reindexCoordinates (p.reflectedGeneratorIndex f size)) = .ok action ∧ action.source = source := by
+    let q := p.reflectedPresentation f size rays
+    ∃ action, RankTenInput.validateMarkedStep p q rfl ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
+      (p.reflectedPullback f size rays) = .ok action ∧ action.source = source := by
   let r := reflectedReindex source.shape f size rays
-  exact ValidInput.validateMarkedStep_of_reindexing (q := source.shape.reflectedPresentation f size)
-    source rfl _ r.pullback r.pairing r.dimension r.rename
-    r.minimum r.history r.boundary
+  change ∃ action, RankTenInput.validateMarkedStep source.shape (source.shape.reflectedPresentation f size rays)
+    rfl _ (source.shape.reflectedPullback f size rays) = .ok action ∧ action.source = source
+  rw [← source.shape.reflectedPullbackEquiv_toLinearMap f size rays]
+  exact RankTenInput.validateMarkedStep_of_reindexing (q := source.shape.reflectedPresentation f size rays)
+    source rfl _ r.pullback r.pairing r.dimension r.rename r.minimum r.history r.boundary
 
 /-- Reverse the ray order, transport by the fixed determinant-minus-one frame, and
 reflect the directed boundary history. -/
-def reverseOrientation (p : PresentationShape) : Except EquivalenceError ValidInput := do
-  match hf : Fan.validate p.reflectedRays with
+def reverseOrientationRankTen (p : PresentationShape) : Except EquivalenceError RankTenInput := do
+  match hf : Fan.validate p.fan.reflectedRays with
   | .error _ => False.elim (by
-    rw [Fan.validate_complete p.reflectedRays_smooth] at hf
+    rw [Fan.validate_complete p.fan.reflectedRays_smooth] at hf
     cases hf)
   | .ok fan =>
     have size : p.fan.rays.size = fan.rays.size := Eq.symm <|
-      (congrArg Array.size (Fan.validate_rays hf)).trans Array.size_ofFn
-    let q := p.reflectedPresentation fan size
+      (congrArg Array.size (Fan.validate_rays hf)).trans p.fan.reflectedRays_size
+    have rays := Fan.validate_rays hf
+    let q := p.reflectedPresentation fan size rays
     let pullback : q.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates :=
-      Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size)
-    (ValidInput.validateMarkedStep p q rfl ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ pullback).mapError
+      p.reflectedPullback fan size rays
+    (RankTenInput.validateMarkedStep p q rfl ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ pullback).mapError
       .invalidPullback
 
 /-- Change the first ray of the array while retaining the marked boundary vertices. -/
-def rotateRays (p : PresentationShape) (shift : Fin p.fan.rays.size) :
-    Except EquivalenceError ValidInput := do
-  let source ← p.coordinatesWithShape.mapError (.invalidPullback ∘ .source)
+def rotateRaysRankTen (p : PresentationShape) (shift : Fin p.fan.rays.size) :
+    Except EquivalenceError RankTenInput := do
+  let source ← p.rankTenCoordinatesWithShape.mapError (.invalidPullback ∘ .source)
   return (p.frameStep (p.fan.rotateRaysFrame shift) source).input
 
-theorem rotateRays_eq (source : CoordinateData) (shift : Fin source.shape.fan.rays.size) :
-    source.shape.rotateRays shift =
+theorem rotateRaysRankTen_eq (source : RankTenBoundaryCoordinates) (shift : Fin source.shape.fan.rays.size) :
+    source.shape.rotateRaysRankTen shift =
       .ok (source.shape.frameStep (source.shape.fan.rotateRaysFrame shift) ⟨source, rfl⟩).input := by
-  unfold rotateRays
-  rw [source.coordinatesWithShape_eq]
+  unfold rotateRaysRankTen
+  rw [source.rankTenCoordinatesWithShape_eq]
   rfl
 
-private def rotatedPresentation (p : PresentationShape) {shift : Fin p.n}
-    (r : Boundary.History.Rotation p.history shift) : PresentationShape :=
-  ⟨p.fan, p.labels, p.n, r.cycle, r.history, r.length_eq.trans p.cycle_length, p.rayOfVertex r.origin⟩
-
 /-- Renumber the directed boundary so that the old minimal vertex `shift` becomes zero. -/
-def rotateBoundary (p : PresentationShape) (shift : Fin p.n) :
-    Except EquivalenceError ValidInput := do
+def rotateBoundaryRankTen (p : PresentationShape) (shift : Fin p.n) :
+    Except EquivalenceError RankTenInput := do
   let some rotated := p.history.rotate shift | throw .badBoundaryShift
   let q := p.rotatedPresentation rotated
-  (ValidInput.validateMarkedStep p q rfl ⟨.preserving, shift⟩ LinearMap.id).mapError .invalidPullback
-
-private theorem rotatedPresentation_rayOfVertex (p : PresentationShape) {shift : Fin p.n}
-    (r : Boundary.History.Rotation p.history shift) (i : Fin r.cycle.vertices.length) :
-    (p.rotatedPresentation r).rayOfVertex i = p.rayOfVertex (r.indices i) := by
-  have := r.origin.neZero
-  apply Fin.ext
-  calc
-    _ = (i.val + (p.rayOfVertex r.origin).val) % p.fan.rays.size :=
-      (p.rotatedPresentation r).rayOfVertex_val i
-    _ = ((r.indices i).val + p.offset.val) % p.fan.rays.size := by
-      rw [p.rayOfVertex_val, Nat.add_mod_mod, Boundary.History.Rotation.indices, Fin.cycleIndices_apply]
-      simp only [Fin.val_add, finCongr_apply, Fin.val_cast]
-      have modulo := congrArg (fun n : ℕ => (i.val + r.origin.val) % n) p.cycle_length
-      rw [modulo, Nat.mod_add_mod, Nat.add_assoc]
-    _ = _ := (p.rayOfVertex_val _).symm
+  (RankTenInput.validateMarkedStep p q rfl ⟨.preserving, shift⟩ LinearMap.id).mapError .invalidPullback
 
 private def rotatedReindex (p : PresentationShape) (shift : Fin p.n)
     (r : Boundary.History.Rotation p.history shift) :
@@ -627,113 +429,99 @@ private def rotatedReindex (p : PresentationShape) (shift : Fin p.n)
   exact ⟨L, fun _ _ => rfl, rfl, rename, minimal, history, marked, numerical⟩
 
 /-- A rotation by a valid minimal index succeeds on every checked presentation. -/
-theorem rotateBoundary_succeeds (source : CoordinateData) (shift : Fin source.shape.n) :
-    ∃ action, source.shape.rotateBoundary shift = .ok action ∧ action.source = source := by
+theorem rotateBoundaryRankTen_succeeds (source : RankTenBoundaryCoordinates) (shift : Fin source.shape.n) :
+    ∃ action, source.shape.rotateBoundaryRankTen shift = .ok action ∧ action.source = source := by
   let p := source.shape
   obtain ⟨r, replayed⟩ := Option.isSome_iff_exists.mp (p.history.rotate_isSome shift)
   let aligned := rotatedReindex p shift r
-  obtain ⟨result, checked, sourceEq⟩ := ValidInput.validateMarkedStep_of_reindexing
+  obtain ⟨result, checked, sourceEq⟩ := RankTenInput.validateMarkedStep_of_reindexing
     (q := p.rotatedPresentation r) source rfl _
     aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
   refine ⟨result, ?_, sourceEq⟩
-  unfold rotateBoundary
+  unfold rotateBoundaryRankTen
   rw [replayed]
   exact congrArg (fun out => out.mapError EquivalenceError.invalidPullback) checked
 
 /-- The usual reflection checker accepts the reflected presentation of every valid source. -/
-theorem reverseOrientation_succeeds (source : CoordinateData) :
-    ∃ action, source.shape.reverseOrientation = .ok action ∧ action.source = source := by
-  unfold reverseOrientation
+theorem reverseOrientationRankTen_succeeds (source : RankTenBoundaryCoordinates) :
+    ∃ action, source.shape.reverseOrientationRankTen = .ok action ∧ action.source = source := by
+  unfold reverseOrientationRankTen
   split
   · rename_i err h
-    rw [Fan.validate_complete source.shape.reflectedRays_smooth] at h
+    rw [Fan.validate_complete source.shape.fan.reflectedRays_smooth] at h
     cases h
   · rename_i f h
     have rays := Fan.validate_rays h
     have size : source.shape.fan.rays.size = f.rays.size :=
-      ((congrArg Array.size rays).trans Array.size_ofFn).symm
+      ((congrArg Array.size rays).trans source.shape.fan.reflectedRays_size).symm
     obtain ⟨action, checked, same⟩ := validateReflectedPresentation source f size rays
     exact ⟨action, congrArg (fun out => out.mapError EquivalenceError.invalidPullback) checked, same⟩
 
 /-- Reflection reverses the boundary at its marked origin. -/
-theorem reverseOrientation_marking {p : PresentationShape} {result : ValidInput}
-    (checked : p.reverseOrientation = .ok result) :
+theorem reverseOrientationRankTen_marking {p : PresentationShape} {result : RankTenInput}
+    (checked : p.reverseOrientationRankTen = .ok result) :
     HEq result.marking (⟨.reversing, ⟨0, p.history.base_pos⟩⟩ : BoundaryMarking p.n) := by
-  dsimp only [reverseOrientation] at checked
+  dsimp only [reverseOrientationRankTen] at checked
   split at checked
   · rename_i error failed
-    rw [Fan.validate_complete p.reflectedRays_smooth] at failed
+    rw [Fan.validate_complete p.fan.reflectedRays_smooth] at failed
     cases failed
-  · exact (ValidInput.validateMarkedStep_spec (except_of_mapError_ok checked)).marking_eq
+  · exact (RankTenInput.validateMarkedStep_spec (except_of_mapError_ok checked)).marking_eq
 
 /-- Reversing the boundary again undoes the checked reflection, including its lattice action. -/
-theorem reverseOrientation_inverse {p : PresentationShape} {result : ValidInput}
-    (checked : p.reverseOrientation = .ok result) :
-    result.target.shape.reverseOrientation = .ok result.symm := by
-  unfold reverseOrientation at checked
+theorem reverseOrientationRankTen_inverse {p : PresentationShape} {result : RankTenInput}
+    (checked : p.reverseOrientationRankTen = .ok result) :
+    result.target.shape.reverseOrientationRankTen = .ok result.symm := by
+  unfold reverseOrientationRankTen at checked
   split at checked
   · rename_i error failed
-    rw [Fan.validate_complete p.reflectedRays_smooth] at failed
+    rw [Fan.validate_complete p.fan.reflectedRays_smooth] at failed
     cases failed
   · rename_i f valid
     have := p.offset.neZero
     let size : p.fan.rays.size = f.rays.size :=
-      ((congrArg Array.size (Fan.validate_rays valid)).trans Array.size_ofFn).symm
-    let q := p.reflectedPresentation f size
-    let index := p.reflectedGeneratorIndex f size
-    let e := Fin.reflectIndices size
-    let labels : Fin q.labels.size ≃ Fin p.labels.size := finCongr Array.size_map
+      ((congrArg Array.size (Fan.validate_rays valid)).trans p.fan.reflectedRays_size).symm
+    have rays := Fan.validate_rays valid
+    let q := p.reflectedPresentation f size rays
     let marker : BoundaryMarking p.n := ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
-    let pullback : q.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates := Fan.reindexCoordinates index
-    let undo : p.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates := Fan.reindexCoordinates index.symm
-    have tested : ValidInput.validateMarkedStep p q rfl marker pullback = .ok result :=
+    let L := p.reflectedPullbackEquiv f size rays
+    let pullback := p.reflectedPullback f size rays
+    let undo := L.symm.toLinearMap
+    have tested : RankTenInput.validateMarkedStep p q rfl marker pullback = .ok result :=
       except_of_mapError_ok checked
-    let spec := ValidInput.validateMarkedStep_spec tested
+    let spec := RankTenInput.validateMarkedStep_spec tested
     have hp : result.symm.target.shape = p :=
-      (congrArg CoordinateData.shape result.symm_target).trans spec.source_shape
+      (congrArg RankTenBoundaryCoordinates.shape result.symm_target).trans spec.source_shape
     have hq : result.symm.source.shape = q :=
-      (congrArg CoordinateData.shape result.symm_source).trans spec.target_shape
+      (congrArg RankTenBoundaryCoordinates.shape result.symm_source).trans spec.target_shape
     have same : HEq result.symm.marking marker := by
       have h := result.symm_marking (congrArg PresentationShape.n spec.source_shape) spec.marking_eq
       simpa only [marker, BoundaryMarking.symm_reversing] using h
-    have onRays (j : Fin f.rays.size) : p.fan.rays[e.symm j] = reflectRay f.rays[j] := by
-      have h := p.reflectedRays_at size (Fan.validate_rays valid) (e.symm j)
-      change f.rays[e (e.symm j)] = _ at h
-      have idx := congrArg (fun i : Fin f.rays.size => f.rays[i]) (e.apply_symm_apply j).symm
-      have flipped := congrArg reflectRay (idx.trans h)
-      simpa [reflectRay] using flipped.symm
-    have kills (m : ℤ × ℤ) : q.fan.reduce q.labels.size
-        ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) index.symm) (p.fan.characterRelations p.labels.size m)) = 0 := by
-      change f.reduce q.labels.size
-        ((LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (e.symm.sumCongr labels).symm)
-          (p.fan.characterRelations p.labels.size m)) = 0
-      have h := reindex_reflected_character e.symm labels.symm onRays m
-      simp only [Equiv.symm_symm] at h
-      rw [Equiv.sumCongr_symm, Equiv.symm_symm, h, Fan.reduce_character]
-    have reverse : ValidInput.validateMarkedStep q p rfl marker undo = .ok result.symm := by
+    have reverse : RankTenInput.validateMarkedStep q p rfl marker undo = .ok result.symm := by
       apply result.symm.validateMarkedStep_eq_ok hq hp rfl same
       intro x
-      rw [CoordinateData.contracted_cast_of_eq result.symm_target spec.source_shape,
-        CoordinateData.contracted_cast_of_eq result.symm_source spec.target_shape,
-        ValidInput.symm_pullbackEquiv]
+      rw [RankTenBoundaryCoordinates.contracted_cast_of_eq result.symm_target spec.source_shape,
+        RankTenBoundaryCoordinates.contracted_cast_of_eq result.symm_source spec.target_shape,
+        RankTenInput.symm_pullbackEquiv]
       have h := spec.action (result.pullbackEquiv.symm x)
       rw [LinearEquiv.apply_symm_apply] at h
       rw [← h]
-      exact Fan.reindexCoordinates_symm_apply index kills _
-    let back := q.reflectedPresentation p.fan size.symm
+      -- The checker sees a linear map, while the inverse law is for the equivalence.
+      change L.symm (p.reflectedPullback f size rays _) = _
+      rw [← p.reflectedPullbackEquiv_toLinearMap f size rays]
+      exact L.symm_apply_apply _
+    let back := q.reflectedPresentation p.fan size.symm (p.fan.reflectedRays_twice size rays).symm
     have restore (b : PresentationShape) (shape : b = p) (count : b.n = q.n)
-        (permutation : (Fin b.fan.rays.size ⊕ Fin b.labels.size) ≃ (Fin q.fan.rays.size ⊕ Fin q.labels.size))
-        (agrees : HEq permutation index.symm) :
-        ValidInput.validateMarkedStep q b count ⟨.reversing, ⟨0, q.history.base_pos⟩⟩
-          (Fan.reindexCoordinates permutation) = .ok result.symm := by
+        (map : b.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates) (agrees : HEq map undo) :
+        RankTenInput.validateMarkedStep q b count ⟨.reversing, ⟨0, q.history.base_pos⟩⟩
+          map = .ok result.symm := by
       subst b
       rw [eq_of_heq agrees]
       exact reverse
-    have succeeds : Fan.validate q.reflectedRays = .ok p.fan := by
-      rw [p.reflectedRays_twice size (Fan.validate_rays valid)]
-      exact Fan.validate_complete p.fan.smoothCycle
+    have succeeds : Fan.validate q.fan.reflectedRays = .ok p.fan :=
+      (congrArg Fan.validate (p.fan.reflectedRays_twice size rays)).trans (Fan.validate_complete p.fan.smoothCycle)
     rw [spec.target_shape]
-    unfold reverseOrientation
+    unfold reverseOrientationRankTen
     split
     · rename_i error failed
       rw [succeeds] at failed
@@ -742,46 +530,25 @@ theorem reverseOrientation_inverse {p : PresentationShape} {result : ValidInput}
       have eq := Except.ok.inj (found.symm.trans succeeds)
       subst b
       exact congrArg (fun check => check.mapError EquivalenceError.invalidPullback)
-        (restore back (p.reflectedPresentation_twice f size) rfl _ (p.reflectedGeneratorIndex_twice f size))
+        (restore back (p.reflectedPresentation_twice f size rays) rfl _ (p.reflectedPullback_twice f size rays))
 
 /-- A boundary rotation preserves the direction and records the requested shift. -/
-theorem rotateBoundary_marking {p : PresentationShape} {shift : Fin p.n} {result : ValidInput}
-    (checked : p.rotateBoundary shift = .ok result) :
+theorem rotateBoundaryRankTen_marking {p : PresentationShape} {shift : Fin p.n} {result : RankTenInput}
+    (checked : p.rotateBoundaryRankTen shift = .ok result) :
     HEq result.marking (⟨.preserving, shift⟩ : BoundaryMarking p.n) := by
-  dsimp only [rotateBoundary] at checked
+  dsimp only [rotateBoundaryRankTen] at checked
   split at checked
-  · exact (ValidInput.validateMarkedStep_spec (except_of_mapError_ok checked)).marking_eq
+  · exact (RankTenInput.validateMarkedStep_spec (except_of_mapError_ok checked)).marking_eq
   · cases checked
 
-private theorem rotatedPresentation_inverse (p : PresentationShape) {shift backShift : Fin p.n}
-    (r : Boundary.History.Rotation p.history shift) (back : Boundary.History.Rotation r.history backShift)
-    (restored : (⟨back.cycle, back.history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) =
-      ⟨p.cycle, p.history⟩)
-    (closed : (r.origin.val + back.origin.val) % p.cycle.vertices.length = 0) :
-    (p.rotatedPresentation r).rotatedPresentation back = p := by
-  let q := p.rotatedPresentation r
-  have offset : q.rayOfVertex back.origin = p.offset := by
-    apply Fin.ext
-    have wrapped : (r.origin.val + back.origin.val) % p.fan.rays.size = 0 :=
-      (congrArg (fun n : ℕ => (r.origin.val + back.origin.val) % n) p.cycle_length.symm).trans closed
-    calc
-      _ = (back.origin.val + (p.rayOfVertex r.origin).val) % p.fan.rays.size :=
-        q.rayOfVertex_val back.origin
-      _ = p.offset.val := by
-        rw [p.rayOfVertex_val, Nat.add_mod_mod, ← Nat.add_assoc, Nat.add_comm back.origin.val r.origin.val,
-          ← Nat.mod_add_mod, wrapped, Nat.zero_add, Nat.mod_eq_of_lt p.offset.isLt]
-  change (⟨p.fan, p.labels, p.n, back.cycle, back.history, _, q.rayOfVertex back.origin⟩ : PresentationShape) = p
-  rw [offset]
-  exact eq_of_restored_history p back.history _ restored
-
 /-- A checked boundary rotation is inverted by the opposite shift in the ordinary interpreter. -/
-theorem rotateBoundary_inverse {p : PresentationShape} {shift : Fin p.n} {result : ValidInput}
-    (checked : p.rotateBoundary shift = .ok result) :
+theorem rotateBoundaryRankTen_inverse {p : PresentationShape} {shift : Fin p.n} {result : RankTenInput}
+    (checked : p.rotateBoundaryRankTen shift = .ok result) :
     haveI := shift.neZero
     ∃ undo : Fin result.target.shape.n, undo.val = (-shift).val ∧
-      result.target.shape.rotateBoundary undo = .ok result.symm := by
+      result.target.shape.rotateBoundaryRankTen undo = .ok result.symm := by
   have := shift.neZero
-  unfold rotateBoundary at checked
+  unfold rotateBoundaryRankTen at checked
   cases decoded : p.history.rotate shift with
   | none =>
     rw [decoded] at checked
@@ -789,23 +556,23 @@ theorem rotateBoundary_inverse {p : PresentationShape} {shift : Fin p.n} {result
   | some r =>
     rw [decoded] at checked
     let q := p.rotatedPresentation r
-    have tested : (ValidInput.validateMarkedStep p q rfl (⟨.preserving, shift⟩ : BoundaryMarking p.n)
+    have tested : (RankTenInput.validateMarkedStep p q rfl (⟨.preserving, shift⟩ : BoundaryMarking p.n)
         LinearMap.id) = .ok result := except_of_mapError_ok checked
-    let spec := ValidInput.validateMarkedStep_spec tested
+    let spec := RankTenInput.validateMarkedStep_spec tested
     let undo : Fin result.target.shape.n := finCongr (congrArg PresentationShape.n spec.target_shape).symm (-shift)
     have opposite : HEq result.symm.marking (⟨.preserving, -shift⟩ : BoundaryMarking q.n) := by
       have marking := result.symm_marking (congrArg PresentationShape.n spec.source_shape) spec.marking_eq
       rw [BoundaryMarking.symm_preserving] at marking
       exact marking
-    have hs : result.symm.source.shape = q := (congrArg CoordinateData.shape result.symm_source).trans spec.target_shape
-    have ht : result.symm.target.shape = p := (congrArg CoordinateData.shape result.symm_target).trans spec.source_shape
-    have inverse : ValidInput.validateMarkedStep q p rfl ⟨.preserving, -shift⟩ LinearMap.id =
+    have hs : result.symm.source.shape = q := (congrArg RankTenBoundaryCoordinates.shape result.symm_source).trans spec.target_shape
+    have ht : result.symm.target.shape = p := (congrArg RankTenBoundaryCoordinates.shape result.symm_target).trans spec.source_shape
+    have inverse : RankTenInput.validateMarkedStep q p rfl ⟨.preserving, -shift⟩ LinearMap.id =
         .ok result.symm := by
       apply result.symm.validateMarkedStep_eq_ok hs ht rfl opposite
       intro x
-      rw [CoordinateData.contracted_cast_of_eq result.symm_target spec.source_shape,
-        CoordinateData.contracted_cast_of_eq result.symm_source spec.target_shape,
-        ValidInput.symm_pullbackEquiv]
+      rw [RankTenBoundaryCoordinates.contracted_cast_of_eq result.symm_target spec.source_shape,
+        RankTenBoundaryCoordinates.contracted_cast_of_eq result.symm_source spec.target_shape,
+        RankTenInput.symm_pullbackEquiv]
       have h := spec.action (result.pullbackEquiv.symm x)
       rw [LinearEquiv.apply_symm_apply] at h
       exact h.symm
@@ -817,22 +584,22 @@ theorem rotateBoundary_inverse {p : PresentationShape} {shift : Fin p.n} {result
         (size : cycle.vertices.length = p.fan.rays.size) (offset : Fin p.fan.rays.size)
         (same : (⟨cycle, history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩)
         (origin : offset = p.offset) :
-        ValidInput.validateMarkedStep q ⟨p.fan, p.labels, p.n, cycle, history, size, offset⟩
+        RankTenInput.validateMarkedStep q ⟨p.fan, p.labels, p.n, cycle, history, size, offset⟩
           rfl ⟨.preserving, -shift⟩ LinearMap.id = .ok result.symm := by
       obtain ⟨sameCycle, sameHistory⟩ := Sigma.mk.inj_iff.mp same
       subst cycle
       have exactHistory := eq_of_heq sameHistory
       subst history offset
       exact inverse
-    have reverse : q.rotateBoundary (-shift) = .ok result.symm := by
-      unfold rotateBoundary
+    have reverse : q.rotateBoundaryRankTen (-shift) = .ok result.symm := by
+      unfold rotateBoundaryRankTen
       rw [show q.history.rotate (-shift) = some back from replayed]
       exact congrArg (fun checked => checked.mapError EquivalenceError.invalidPullback)
         (restoreCheck back.history _ (q.rayOfVertex back.origin) restored restoreOffset)
     refine ⟨undo, rfl, ?_⟩
     have transport (shape : PresentationShape) (eq : shape = q) :
-        shape.rotateBoundary (finCongr (congrArg PresentationShape.n eq).symm (-shift)) =
-          q.rotateBoundary (-shift) := by
+        shape.rotateBoundaryRankTen (finCongr (congrArg PresentationShape.n eq).symm (-shift)) =
+          q.rotateBoundaryRankTen (-shift) := by
       subst shape
       rfl
     exact (transport result.target.shape spec.target_shape).trans reverse
@@ -847,7 +614,7 @@ def reframeStructural (source : Boundary.ValidatedPresentation) (A : Matrix (Fin
     | .ok fan =>
       let frame := p.fan.frameChangeOfMap fan A unit (Fan.validate_rays hf)
       let step := frameStructuralStep source frame
-      return ⟨step.input, step.source_eq⟩
+      return ⟨step.input, step.restriction.source_eq⟩
   else
     throw .badFrameDeterminant
 
@@ -856,7 +623,7 @@ theorem reframeStructural_eq (source : Boundary.ValidatedPresentation) (f : Fan)
     (A : Matrix (Fin 2) (Fin 2) ℤ) (unit : A.det = 1)
     (rays : f.rays = source.shape.fan.rays.map (Fan.frameRay A)) :
     let step := frameStructuralStep source (source.shape.fan.frameChangeOfMap f A unit rays)
-    reframeStructural source A = .ok ⟨step.input, step.source_eq⟩ := by
+    reframeStructural source A = .ok ⟨step.input, step.restriction.source_eq⟩ := by
   have accepted : Fan.validate (source.shape.fan.rays.map (Fan.frameRay A)) = .ok f := by
     rw [← rays]
     exact Fan.validate_complete f.smoothCycle
@@ -901,35 +668,96 @@ def relabelStructural (source : Boundary.ValidatedPresentation) (permutation : A
     Except EquivalenceError {step : StructuralInput // step.source = source} := do
   let σ ← source.shape.decodeLabelPermutation permutation
   let step := relabelStructuralStep source σ
-  return ⟨step.input, step.source_eq⟩
+  return ⟨step.input, step.restriction.source_eq⟩
 
 theorem relabelStructural_eq (source : Boundary.ValidatedPresentation) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
     let step := relabelStructuralStep source σ
-    relabelStructural source (Array.ofFn fun i => (σ i).val) = .ok ⟨step.input, step.source_eq⟩ := by
+    relabelStructural source (Array.ofFn fun i => (σ i).val) = .ok ⟨step.input, step.restriction.source_eq⟩ := by
   unfold relabelStructural
   simp only [decodeLabelPermutation_ofFn, bind, Except.bind, pure, Except.pure]
+
+/-- Successful relabeling recovers the permutation and its action on the marked presentation. -/
+theorem relabelStructural_spec (S : Boundary.ValidatedPresentation) (order : Array ℕ)
+    (out : {a : StructuralInput // a.source = S}) (checked : PresentationShape.relabelStructural S order = .ok out) :
+    ∃ (σ : Equiv.Perm (Fin S.shape.labels.size)),
+      order = Array.ofFn (fun i => (σ i).val) ∧
+      out = ⟨(PresentationShape.relabelStructuralStep S σ).input,
+        (PresentationShape.relabelStructuralStep S σ).restriction.source_eq⟩ := by
+  unfold PresentationShape.relabelStructural at checked
+  cases decoded : S.shape.decodeLabelPermutation order with
+  | error err => simp only [decoded, bind, Except.bind] at checked; cases checked
+  | ok σ =>
+    simp only [decoded, bind, Except.bind, pure, Except.pure] at checked
+    refine ⟨σ, ?_, (Except.ok.inj checked).symm⟩
+    unfold PresentationShape.decodeLabelPermutation at decoded
+    split at decoded
+    · rename_i size
+      dsimp only at decoded
+      split at decoded
+      · split at decoded
+        · simp only [pure, Except.pure] at decoded
+          cases decoded
+          apply Array.ext
+          · simpa only [Array.size_ofFn] using size
+          · intro i hi hj
+            rw [Array.getElem_ofFn]
+            rfl
+        · cases decoded
+      · cases decoded
+    · cases decoded
 
 /-- Check the structural action of reversing the boundary orientation. -/
 def reverseOrientationStructural (source : Boundary.ValidatedPresentation) :
     Except EquivalenceError {step : StructuralInput // step.source = source} := do
   let p := source.shape
-  match hf : Fan.validate p.reflectedRays with
+  match hf : Fan.validate p.fan.reflectedRays with
   | .error err => throw (.badFan err)
   | .ok fan =>
     have size : p.fan.rays.size = fan.rays.size := Eq.symm <|
-      (congrArg Array.size (Fan.validate_rays hf)).trans Array.size_ofFn
-    let q := p.reflectedPresentation fan size
+      (congrArg Array.size (Fan.validate_rays hf)).trans p.fan.reflectedRays_size
+    have rays := Fan.validate_rays hf
+    let q := p.reflectedPresentation fan size rays
     let L : q.LatticeCoordinates →ₗ[ℤ] p.LatticeCoordinates :=
-      Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size)
+      p.reflectedPullback fan size rays
     let step ← (StructuralInput.validateAuxiliaryMove source q rfl
       ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ L).mapError .invalidStructure
     return ⟨step.val, step.property.1⟩
+
+/-- Successful reversal reflects the fan and restricts the induced generator reindexing. -/
+theorem reverseOrientationStructural_spec (S : Boundary.ValidatedPresentation)
+    (out : {a : StructuralInput // a.source = S})
+    (checked : PresentationShape.reverseOrientationStructural S = .ok out) :
+    ∃ (f : Fan) (size : S.shape.fan.rays.size = f.rays.size) (rays : f.rays = S.shape.fan.reflectedRays),
+      out.val.RestrictsAuxiliaryMap S (S.shape.reflectedPresentation f size rays)
+        ⟨.reversing, ⟨0, S.shape.history.base_pos⟩⟩ (S.shape.reflectedPullback f size rays) := by
+  let p := S.shape
+  have := p.offset.neZero
+  unfold PresentationShape.reverseOrientationStructural at checked
+  dsimp only at checked
+  split at checked
+  · cases checked
+  · rename_i f hf
+    let size : p.fan.rays.size = f.rays.size := ((congrArg Array.size (Fan.validate_rays hf)).trans p.fan.reflectedRays_size).symm
+    have rays := Fan.validate_rays hf
+    let q := p.reflectedPresentation f size rays
+    let L := p.reflectedPullback f size rays
+    change (do let res ← (StructuralInput.validateAuxiliaryMove S q rfl
+                  ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ L).mapError PresentationShape.EquivalenceError.invalidStructure
+               pure (⟨res.val, res.property.1⟩ : {a : StructuralInput // a.source = S})) = _ at checked
+    cases checkedStep : StructuralInput.validateAuxiliaryMove S q rfl
+        ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ L with
+    | error err => simp only [checkedStep, Except.mapError, bind, Except.bind] at checked; cases checked
+    | ok res =>
+      simp only [checkedStep, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
+      cases Except.ok.inj checked
+      exact ⟨f, size, rays,
+        StructuralInput.validateAuxiliaryMove_sound checkedStep⟩
 
 /-- Check rotation of the ray array while retaining the marked boundary. -/
 @[expose] def rotateRaysStructural (source : Boundary.ValidatedPresentation) (shift : Fin source.shape.fan.rays.size) :
     {step : StructuralInput // step.source = source} :=
   let step := frameStructuralStep source (source.shape.fan.rotateRaysFrame shift)
-  ⟨step.input, step.source_eq⟩
+  ⟨step.input, step.restriction.source_eq⟩
 
 /-- Check the structural action of changing the boundary origin. -/
 def rotateBoundaryStructural (source : Boundary.ValidatedPresentation) (shift : Fin source.shape.n) :
@@ -939,6 +767,26 @@ def rotateBoundaryStructural (source : Boundary.ValidatedPresentation) (shift : 
   let step ← (StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation rotated) rfl
     ⟨.preserving, shift⟩ LinearMap.id).mapError .invalidStructure
   return ⟨step.val, step.property.1⟩
+
+/-- Successful origin rotation restricts the identity of the unchanged auxiliary lattice. -/
+theorem rotateBoundaryStructural_spec (S : Boundary.ValidatedPresentation) (shift : Fin S.shape.n)
+    (out : {a : StructuralInput // a.source = S})
+    (checked : PresentationShape.rotateBoundaryStructural S shift = .ok out) :
+    ∃ (r : S.shape.history.Rotation shift),
+      out.val.RestrictsAuxiliaryMap S (S.shape.rotatedPresentation r) ⟨.preserving, shift⟩ LinearMap.id := by
+  let p := S.shape
+  unfold PresentationShape.rotateBoundaryStructural at checked
+  cases rotated : p.history.rotate shift with
+  | none => simp only [p, rotated] at checked; cases checked
+  | some r =>
+    simp only [p, rotated] at checked
+    cases checkedStep : StructuralInput.validateAuxiliaryMove S (p.rotatedPresentation r) rfl
+        ⟨.preserving, shift⟩ LinearMap.id with
+    | error err => simp only [p, checkedStep, Except.mapError, bind, Except.bind] at checked; cases checked
+    | ok res =>
+      simp only [p, checkedStep, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
+      cases Except.ok.inj checked
+      exact ⟨r, StructuralInput.validateAuxiliaryMove_sound checkedStep⟩
 
 /-- Rotation succeeds on every validated presentation and retains the prescribed signed marking. -/
 theorem rotateBoundaryStructural_succeeds (source : Boundary.ValidatedPresentation) (shift : Fin source.shape.n) :
@@ -950,7 +798,7 @@ theorem rotateBoundaryStructural_succeeds (source : Boundary.ValidatedPresentati
   have charges : (p.rotatedPresentation r).HasRankTwoCharges := source.chargesRankTwo
   obtain ⟨step, checked⟩ := StructuralInput.validateAuxiliaryMove_of_reindexing source charges rfl _
     aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
-  refine ⟨⟨step.input, step.source_eq⟩, ?_, step.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
+  refine ⟨⟨step.input, step.restriction.source_eq⟩, ?_, step.restriction.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
   unfold rotateBoundaryStructural
   change (show Except EquivalenceError {a : StructuralInput // a.source = source} from do
     let some r := p.history.rotate shift | throw EquivalenceError.badBoundaryShift
@@ -959,30 +807,8 @@ theorem rotateBoundaryStructural_succeeds (source : Boundary.ValidatedPresentati
     return ⟨step.val, step.property.1⟩) = _
   rw [found]
   have exactCheck : StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation r) rfl
-      ⟨.preserving, shift⟩ LinearMap.id = .ok ⟨step.input, step.source_eq, step.target_shape⟩ := checked
+      ⟨.preserving, shift⟩ LinearMap.id = .ok ⟨step.input, step.restriction.source_eq, step.restriction.target_shape⟩ := checked
   simp only [exactCheck, Except.mapError, bind, Except.bind, pure, Except.pure]
-
-private theorem reflectedPresentation_hasRankTwoCharges (p : PresentationShape) (f : Fan)
-    (size : p.fan.rays.size = f.rays.size) (rays : f.rays = p.reflectedRays)
-    (charges : p.HasRankTwoCharges) : (p.reflectedPresentation f size).HasRankTwoCharges := by
-  let _ := p.offset.neZero
-  let _ : NeZero f.rays.size := size ▸ p.offset.neZero
-  let q := p.reflectedPresentation f size
-  let labels : Fin q.labels.size ≃ Fin p.labels.size := finCongr Array.size_map
-  have charge (i : Fin q.labels.size) : q.charge i = reflectRay (p.charge (labels i)) := by
-    have label : q.labels[i] = Fin.reflectIndices size p.labels[labels i] :=
-      Array.getElem_map _ _
-    change f.rays[q.labels[i]] = _
-    rw [label]
-    exact p.reflectedRays_at size rays p.labels[labels i]
-  obtain ⟨i, j, independent⟩ := charges
-  refine ⟨labels.symm i, labels.symm j, ?_⟩
-  change rayDet (q.charge (labels.symm i)) (q.charge (labels.symm j)) ≠ 0
-  rw [charge, charge, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
-  simp only [reflectRay, rayDet, Matrix.det_fin_two_of, mul_neg] at independent ⊢
-  intro zero
-  apply independent
-  linarith
 
 /-- Reflection succeeds on every validated presentation and reverses the directed boundary. -/
 theorem reverseOrientationStructural_succeeds (source : Boundary.ValidatedPresentation) :
@@ -993,26 +819,28 @@ theorem reverseOrientationStructural_succeeds (source : Boundary.ValidatedPresen
   dsimp only
   split
   · rename_i err checked
-    rw [Fan.validate_complete source.shape.reflectedRays_smooth] at checked
+    rw [Fan.validate_complete source.shape.fan.reflectedRays_smooth] at checked
     cases checked
   · rename_i fan hf
     let p := source.shape
     have rays := Fan.validate_rays hf
     let size : p.fan.rays.size = fan.rays.size :=
-      ((congrArg Array.size rays).trans Array.size_ofFn).symm
-    let q := p.reflectedPresentation fan size
+      ((congrArg Array.size rays).trans p.fan.reflectedRays_size).symm
+    let q := p.reflectedPresentation fan size rays
     let aligned := reflectedReindex p fan size rays
-    have charges := reflectedPresentation_hasRankTwoCharges p fan size rays source.chargesRankTwo
+    have charges := p.reflectedPresentation_hasRankTwoCharges fan size rays source.chargesRankTwo
     obtain ⟨step, checked⟩ := StructuralInput.validateAuxiliaryMove_of_reindexing source charges rfl _
       aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
-    refine ⟨⟨step.input, step.source_eq⟩, ?_, step.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
+    refine ⟨⟨step.input, step.restriction.source_eq⟩, ?_, step.restriction.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
     have exactCheck : StructuralInput.validateAuxiliaryMove source q rfl
-        ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ (Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size)) =
-        .ok ⟨step.input, step.source_eq, step.target_shape⟩ := checked
+        ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ (p.reflectedPullback fan size rays) =
+        .ok ⟨step.input, step.restriction.source_eq, step.restriction.target_shape⟩ := by
+      rw [← p.reflectedPullbackEquiv_toLinearMap fan size rays]
+      exact checked
     change (show Except EquivalenceError {a : StructuralInput // a.source = source} from do
       let step ← (StructuralInput.validateAuxiliaryMove source q rfl
         ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
-        (Fan.reindexCoordinates (p.reflectedGeneratorIndex fan size))).mapError EquivalenceError.invalidStructure
+        (p.reflectedPullback fan size rays)).mapError EquivalenceError.invalidStructure
       return ⟨step.val, step.property.1⟩) = _
     simp only [exactCheck, Except.mapError, bind, Except.bind, pure, Except.pure]
 

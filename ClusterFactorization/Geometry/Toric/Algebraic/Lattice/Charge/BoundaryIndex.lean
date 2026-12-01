@@ -33,7 +33,7 @@ private theorem det_rankThree_even {G : Matrix (Fin 3) (Fin 3) ℤ} (symm : G.Is
   rw [Matrix.det_fin_three, ha, hb, hc, symm.apply 0 1, symm.apply 0 2, symm.apply 1 2]
   ring
 
-private theorem chargeIndex_factors (data : CoordinateData) :
+private theorem chargeIndex_factors (data : RankTenBoundaryCoordinates) :
     ∃ d : ℕ, data.shape.n = data.shape.chargeIndex ^ 2 * d ∧
       (data.shape.n = 4 → 2 ∣ d) ∧ (data.shape.n = 9 → d = 1) := by
   obtain ⟨f, pair, square⟩ := data.exists_null_partner
@@ -143,14 +143,14 @@ private theorem chargeIndex_factors (data : CoordinateData) :
     exact Int.isUnit_iff_natAbs_eq.mp (Module.Basis.isUnit_det_of_isPerfPair s s form perfect)
 
 /-- The square of the charge index divides the number of minimal boundary components. -/
-theorem CoordinateData.chargeIndex_sq_dvd_boundaryCount (data : CoordinateData) :
+theorem RankTenBoundaryCoordinates.chargeIndex_sq_dvd_boundaryCount (data : RankTenBoundaryCoordinates) :
     data.shape.chargeIndex ^ 2 ∣ data.shape.n := by
   obtain ⟨d, hd, _, _⟩ := chargeIndex_factors data
   exact ⟨d, hd⟩
 
 /-- Charge index one occurs with at most eight boundary components. The remaining
 possibilities are index two with eight components or index three with nine. -/
-theorem CoordinateData.chargeIndex_cases (data : CoordinateData) :
+theorem RankTenBoundaryCoordinates.chargeIndex_cases (data : RankTenBoundaryCoordinates) :
     (data.shape.n ≤ 8 ∧ data.shape.chargeIndex = 1) ∨
     (data.shape.n = 8 ∧ data.shape.chargeIndex = 2) ∨
     (data.shape.n = 9 ∧ data.shape.chargeIndex = 3) := by

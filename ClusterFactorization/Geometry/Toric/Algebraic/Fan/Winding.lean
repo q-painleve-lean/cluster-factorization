@@ -295,7 +295,7 @@ horizontal axis, preserves the smooth-cycle conditions. -/
 theorem isSmoothCycle_of_reflected (f : Fan) (out : Array (ℤ × ℤ))
     (e : Fin out.size ≃ Fin f.rays.size)
     (succ : ∀ i, finRotate _ (e (finRotate _ i)) = e i)
-    (rays : ∀ i, out[i] = (f.rays[e i].1, -f.rays[e i].2)) : IsSmoothCycle out := by
+    (rays : ∀ i, out[i] = reflectRay f.rays[e i]) : IsSmoothCycle out := by
   have size : out.size = f.rays.size := by simpa only [Fintype.card_fin] using Fintype.card_congr e
   refine isSmoothCycle_of_det_winding out (size.symm ▸ f.smoothCycle.three_le) ?_ ?_
   · intro i
@@ -303,15 +303,7 @@ theorem isSmoothCycle_of_reflected (f : Fan) (out : Array (ℤ × ℤ))
     have endpoint : f.rays[finRotate _ (e (finRotate _ i))] = f.rays[e i] :=
       congrArg (fun k : Fin f.rays.size => f.rays[k]) (succ i)
     rw [endpoint] at before
-    have left := rays i
-    have right := rays (finRotate _ i)
-    calc
-      rayDet out[i] out[finRotate _ i] =
-          rayDet (f.rays[e i].1, -f.rays[e i].2)
-            (f.rays[e (finRotate _ i)].1, -f.rays[e (finRotate _ i)].2) := congrArg₂ rayDet left right
-      _ = 1 := by
-        simp only [rayDet, Matrix.det_fin_two_of] at before ⊢
-        linear_combination before
+    rw [rays, rays, rayDet_reflectRay, rayDet_flip, neg_neg, before]
   · let index := (finRotate out.size).trans e
     let crossing (j : Fin f.rays.size) : ℕ := if f.rays[j].2 ≤ 0 ∧ 0 < f.rays[finRotate _ j].2 then 1 else 0
     have one : (∑ j, crossing j) = 1 := by
@@ -323,8 +315,82 @@ theorem isSmoothCycle_of_reflected (f : Fan) (out : Array (ℤ × ℤ))
       change _ = if f.rays[e (finRotate _ i)].2 ≤ 0 ∧ 0 < f.rays[finRotate _ (e (finRotate _ i))].2 then 1 else 0
       have endpoint : f.rays[finRotate _ (e (finRotate _ i))].2 = f.rays[e i].2 :=
         congrArg (fun k : Fin f.rays.size => f.rays[k].2) (succ i)
-      simp only [rays i, rays (finRotate _ i), endpoint, neg_lt_zero, neg_nonneg, and_comm]
+      simp only [rays i, rays (finRotate _ i), reflectRay, endpoint, neg_lt_zero, neg_nonneg, and_comm]
     simp only [terms]
     exact one
+
+/-- Reflect each ray and reverse the cyclic order while fixing its first position. -/
+def reflectedRays (p : Fan) : Array (ℤ × ℤ) :=
+  haveI := p.first.neZero
+  Array.ofFn fun i : Fin p.rays.size => Fan.reflectRay p.rays[(Fin.reflectIndices rfl) i]
+
+/-- The reflected array contains the same number of rays. -/
+@[simp] theorem reflectedRays_size (f : Fan) : f.reflectedRays.size = f.rays.size := by
+  unfold reflectedRays
+  exact Array.size_ofFn
+
+/-- Reflection accompanied by reversal preserves smoothness and completeness. -/
+theorem reflectedRays_smooth (p : Fan) : IsSmoothCycle p.reflectedRays := by
+  have := p.first.neZero
+  let size := p.reflectedRays_size
+  have : NeZero p.reflectedRays.size := size.symm ▸ p.first.neZero
+  let e := Fin.reflectIndices size
+  apply p.isSmoothCycle_of_reflected _ e
+  · intro i
+    rw [Fin.reflectIndices_succ, Equiv.apply_symm_apply]
+  · intro i
+    -- Reading the array constructed by `ofFn` uses the reflected index with the same value.
+    change (Array.ofFn fun j : Fin p.rays.size => Fan.reflectRay p.rays[(Fin.reflectIndices rfl) j])[i.val] = _
+    exact (Array.getElem_ofFn _).trans
+      (congrArg (fun j : Fin p.rays.size => Fan.reflectRay p.rays[j]) (Fin.reflectIndices_finCongr size i))
+
+/-- Read the ray corresponding to an original ray after reflection. -/
+theorem reflectedRays_at (p : Fan) {f : Fan} (size : p.rays.size = f.rays.size)
+    (rays : f.rays = p.reflectedRays) (i : Fin p.rays.size) :
+    have := p.first.neZero
+    f.rays[Fin.reflectIndices size i] = Fan.reflectRay p.rays[i] := by
+  have := p.first.neZero
+  let j := Fin.reflectIndices rfl i
+  have bound : j.val < p.reflectedRays.size := by
+    rw [reflectedRays, Array.size_ofFn]
+    exact j.isLt
+  have h := congrArg (fun a : Array (ℤ × ℤ) => a[j.val]?) rays
+  rw [← Array.some_getElem_eq_getElem? _ _ (size ▸ j.isLt),
+    ← Array.some_getElem_eq_getElem? _ _ bound] at h
+  apply (Option.some.inj h).trans
+  simp only [reflectedRays, Array.getElem_ofFn]
+  have eq : (⟨j.val, j.isLt⟩ : Fin p.rays.size) = j := rfl
+  rw [eq]
+  -- The array lookup reflects the already reflected index.
+  change Fan.reflectRay p.rays[-(-i)] = _
+  exact congrArg (fun k : Fin p.rays.size => Fan.reflectRay p.rays[k]) (neg_neg i)
+
+/-- Read an original ray by the reflected ray index. -/
+theorem reflectedRays_back (p : Fan) (f : Fan)
+    (size : p.rays.size = f.rays.size) (rays : f.rays = p.reflectedRays) (i : Fin f.rays.size) :
+    haveI := p.first.neZero
+    p.rays[(Fin.reflectIndices size).symm i] = Fan.reflectRay f.rays[i] := by
+  have := p.first.neZero
+  let forward := Fin.reflectIndices size
+  have h := congrArg Fan.reflectRay (p.reflectedRays_at size rays (forward.symm i))
+  have index := congrArg (fun j : Fin f.rays.size => f.rays[j]) (forward.apply_symm_apply i)
+  rw [index] at h
+  simpa [Fan.reflectRay] using h.symm
+
+/-- Applying the ray reflection twice recovers the original ray array. -/
+theorem reflectedRays_twice (p : Fan) {f : Fan} (size : p.rays.size = f.rays.size)
+    (rays : f.rays = p.reflectedRays) : f.reflectedRays = p.rays := by
+  have := p.first.neZero
+  have : NeZero f.rays.size := size ▸ p.first.neZero
+  apply Array.ext (by simp only [reflectedRays, Array.size_ofFn]; exact size.symm)
+  intro j _ hj
+  let i : Fin p.rays.size := ⟨j, hj⟩
+  have h := p.reflectedRays_at size rays i
+  simp only [reflectedRays, Array.getElem_ofFn]
+  -- The second reflection uses the index obtained by transporting `i` to the new size.
+  change Fan.reflectRay f.rays[Fin.reflectIndices rfl (finCongr size i)] = _
+  have eq := congrArg (fun k : Fin f.rays.size => Fan.reflectRay f.rays[k]) (Fin.reflectIndices_finCongr size i)
+  refine eq.trans (congrArg Fan.reflectRay h |>.trans ?_)
+  simp [Fan.reflectRay, i]
 
 end ClusterFactorization.Fan

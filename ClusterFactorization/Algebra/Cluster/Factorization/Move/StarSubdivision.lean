@@ -21,13 +21,13 @@ namespace ClusterFactorization.PresentationShape
 
 /-- Check the pullback from the coarser minimal lattice to the original one. -/
 @[expose] def UnstarResult.validatePullback {p : PresentationShape} {q : Fin p.fan.rays.size}
-    (r : UnstarResult p q) : Except InputError ValidInput :=
-  ValidInput.validatePreservingStep p r.shape r.n_eq r.inclusion
+    (r : UnstarResult p q) : Except RankTenInputError RankTenInput :=
+  RankTenInput.validatePreservingStep p r.shape r.n_eq r.inclusion
 
 
 /-- A star subdivision of a checked presentation, with its restriction to the standard lattice. -/
-structure StarStep (source : CoordinateData) (edge : Fin source.shape.cycle.vertices.length) where
-  input : ValidInput
+structure StarStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length) where
+  input : RankTenInput
   source_eq : input.source = source
   target_shape : input.target.shape = source.shape.starSubdivide edge
   marking_eq : input.marking = ⟨.preserving, ⟨0, input.source.shape.history.base_pos⟩⟩
@@ -35,8 +35,8 @@ structure StarStep (source : CoordinateData) (edge : Fin source.shape.cycle.vert
     (target_shape ▸ input.target.contracted : Boundary.Coordinates (source.shape.starSubdivide edge) 10).embedding
       x = source.shape.starInclusion edge (source.contracted.embedding (input.pullbackEquiv x))
 
-private def starMinimalOfCoordinates (source : CoordinateData) (edge : Fin source.shape.cycle.vertices.length)
-    (target : { c : CoordinateData // c.shape = source.shape.starSubdivide edge })
+private def starMinimalOfCoordinates (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length)
+    (target : { c : RankTenBoundaryCoordinates // c.shape = source.shape.starSubdivide edge })
     (related : let p := source.shape
       let s := source.contracted
       let t : Boundary.Coordinates (p.starSubdivide edge) 10 := target.property ▸ target.val.contracted
@@ -68,27 +68,27 @@ private def starMinimalOfCoordinates (source : CoordinateData) (edge : Fin sourc
     have h := congrArg R.val he
     rw [LinearEquiv.apply_symm_apply] at h
     simpa only [marking, BoundaryMarking.vertices_preserving_zero] using h.symm
-  let step := ValidInput.ofLinearEquiv source target.val hn marking L hPairing hBoundary
-  have hs : step.source = source := ValidInput.ofLinearEquiv_source
-  have ht : step.target = target.val := ValidInput.ofLinearEquiv_target
-  have hL : step.pullbackEquiv = L := ValidInput.ofLinearEquiv_pullbackEquiv
-  refine ⟨step, hs, (congrArg CoordinateData.shape ht).trans target.property, ?_, fun x => ?_⟩
-  · have zero_marking (a b : CoordinateData) (same : a = b) :
+  let step := RankTenInput.ofLinearEquiv source target.val hn marking L hPairing hBoundary
+  have hs : step.source = source := RankTenInput.ofLinearEquiv_source
+  have ht : step.target = target.val := RankTenInput.ofLinearEquiv_target
+  have hL : step.pullbackEquiv = L := RankTenInput.ofLinearEquiv_pullbackEquiv
+  refine ⟨step, hs, (congrArg RankTenBoundaryCoordinates.shape ht).trans target.property, ?_, fun x => ?_⟩
+  · have zero_marking (a b : RankTenBoundaryCoordinates) (same : a = b) :
         HEq (⟨.preserving, ⟨0, a.shape.history.base_pos⟩⟩ : BoundaryMarking a.shape.n)
           (⟨.preserving, ⟨0, b.shape.history.base_pos⟩⟩ : BoundaryMarking b.shape.n) := by
       subst b
       rfl
-    exact eq_of_heq (ValidInput.ofLinearEquiv_marking.trans (zero_marking source step.source hs.symm))
-  · rw [CoordinateData.contracted_cast_of_eq ht target.property, hL]
+    exact eq_of_heq (RankTenInput.ofLinearEquiv_marking.trans (zero_marking source step.source hs.symm))
+  · rw [RankTenBoundaryCoordinates.contracted_cast_of_eq ht target.property, hL]
     have hEmbed := R.property (R.val x)
     rw [LinearEquiv.symm_apply_apply] at hEmbed
     exact hEmbed
 
 /-- The refined presentation has standard coordinates when the original presentation does. -/
 private theorem starCoordinates_transport (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
-    (source : { c : CoordinateData // c.shape = p }) :
+    (source : { c : RankTenBoundaryCoordinates // c.shape = p }) :
     let q := p.starSubdivide edge
-    ∃ target : { c : CoordinateData // c.shape = q }, q.coordinatesWithShape = .ok target ∧
+    ∃ target : { c : RankTenBoundaryCoordinates // c.shape = q }, q.rankTenCoordinatesWithShape = .ok target ∧
       let s : Boundary.Coordinates p 10 := source.property ▸ source.val.contracted
       let t : Boundary.Coordinates q 10 := target.property ▸ target.val.contracted
       s.boundaryClasses.map (Prod.map id (p.starInclusion edge)) = t.boundaryClasses ∧
@@ -97,7 +97,7 @@ private theorem starCoordinates_transport (p : PresentationShape) (edge : Fin p.
   rcases source with ⟨data, shape⟩
   subst p
   obtain ⟨t, checked, boundary, exceptionals⟩ := data.shape.starCoordinates_insert edge data.contraction_eq
-  obtain ⟨out, computed, casts⟩ := data.coordinatesWithShape_of_insert t checked (data.shape.starInclusion edge)
+  obtain ⟨out, computed, casts⟩ := data.rankTenCoordinatesWithShape_of_insert t checked (data.shape.starInclusion edge)
     (data.shape.starProjection edge) (data.shape.starProjection_starInclusion edge)
     (data.shape.starInclusion_pairing edge) rfl boundary
   refine ⟨out, computed, ?_⟩
@@ -106,10 +106,10 @@ private theorem starCoordinates_transport (p : PresentationShape) (edge : Fin p.
   exact ⟨boundary, exceptionals⟩
 
 /-- Subdivide a presentation with standard coordinates and transport its minimal pullback. -/
-def starStep (source : CoordinateData) (edge : Fin source.shape.cycle.vertices.length) : StarStep source edge := by
+def starStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length) : StarStep source edge := by
   let p := source.shape
   have transported := p.starCoordinates_transport edge ⟨source, rfl⟩
-  exact match ht : (p.starSubdivide edge).coordinatesWithShape with
+  exact match ht : (p.starSubdivide edge).rankTenCoordinatesWithShape with
   | .error _ => False.elim (by
       obtain ⟨_, success, _⟩ := transported
       rw [ht] at success
@@ -120,16 +120,16 @@ def starStep (source : CoordinateData) (edge : Fin source.shape.cycle.vertices.l
       exact (Except.ok.inj success).symm ▸ relation)
 
 /-- Compute the pullback of a star subdivision in the two standard minimal bases. -/
-def validateStar (p : PresentationShape) (edge : Fin p.cycle.vertices.length) : Except InputError ValidInput :=
-  match p.coordinatesWithShape with
+def validateStarRankTen (p : PresentationShape) (edge : Fin p.cycle.vertices.length) : Except RankTenInputError RankTenInput :=
+  match p.rankTenCoordinatesWithShape with
   | .error e => .error (.source e)
   | .ok source => .ok (starStep source.val (source.property.symm ▸ edge)).input
 
 /-- A star subdivision of a presentation with standard coordinates always has a minimal pullback. -/
-theorem validateStar_succeeds (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
-    {source : { c : CoordinateData // c.shape = p }} (hs : p.coordinatesWithShape = .ok source) :
-    ∃ step, p.validateStar edge = .ok step := by
-  unfold validateStar
+theorem validateStarRankTen_succeeds (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
+    {source : { c : RankTenBoundaryCoordinates // c.shape = p }} (hs : p.rankTenCoordinatesWithShape = .ok source) :
+    ∃ step, p.validateStarRankTen edge = .ok step := by
+  unfold validateStarRankTen
   split
   · rename_i err h
     rw [h] at hs
@@ -138,7 +138,7 @@ theorem validateStar_succeeds (p : PresentationShape) (edge : Fin p.cycle.vertic
 
 /-- The general inverse-star checker computes the inverse of the certified forward action
 when erasing the most recent subdivision. -/
-theorem UnstarResult.validatePullback_of_star (source : CoordinateData)
+theorem UnstarResult.validatePullback_of_star (source : RankTenBoundaryCoordinates)
     (edge : Fin source.shape.cycle.vertices.length)
     (r : UnstarResult (source.shape.starSubdivide edge)
       (source.shape.fan.starSubdivideInserted (source.shape.rayOfVertex edge))) (restores : r.shape = source.shape) :
@@ -150,15 +150,15 @@ theorem UnstarResult.validatePullback_of_star (source : CoordinateData)
   let inverse := forward.symm
   have hn : inverse.source = forward.target := forward.symm_source
   have ht : inverse.target = source := forward.symm_target.trans step.source_eq
-  have hq : inverse.source.shape = q := (congrArg CoordinateData.shape hn).trans step.target_shape
-  have hp : inverse.target.shape = r.shape := (congrArg CoordinateData.shape ht).trans restores.symm
+  have hq : inverse.source.shape = q := (congrArg RankTenBoundaryCoordinates.shape hn).trans step.target_shape
+  have hp : inverse.target.shape = r.shape := (congrArg RankTenBoundaryCoordinates.shape ht).trans restores.symm
   unfold validatePullback
   apply inverse.validatePreservingStep_eq_ok hq hp r.n_eq
     (forward.symm_marking_of_preserving_zero step.marking_eq)
   intro z
-  rw [CoordinateData.contracted_cast_of_eq hn step.target_shape, ValidInput.symm_pullbackEquiv]
+  rw [RankTenBoundaryCoordinates.contracted_cast_of_eq hn step.target_shape, RankTenInput.symm_pullbackEquiv]
   rw [step.embedding_apply, LinearEquiv.apply_symm_apply]
-  rw [CoordinateData.contracted_cast_of_eq ht restores.symm]
+  rw [RankTenBoundaryCoordinates.contracted_cast_of_eq ht restores.symm]
   have compat (t : PresentationShape) (h : t = p)
       (L : t.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates) :
       L ((h.symm ▸ source.contracted : Boundary.Coordinates t 10).embedding z) =

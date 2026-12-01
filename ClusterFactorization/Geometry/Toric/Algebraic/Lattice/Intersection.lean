@@ -63,6 +63,31 @@ theorem fullGram_isSymm (f : Fan) (r : ℕ) : (f.fullGram r).IsSymm := by
     · simp [h, Ne.symm h, add_comm]
   · simp only [eq_comm (a := j) (b := i)]
 
+
+/-- Reflection with reversed cyclic order preserves the full Gram matrix. -/
+theorem fullGram_reflect {p q : Fan} {r s : ℕ}
+    (e : Fin p.rays.size ≃ Fin q.rays.size) (labels : Fin r ≃ Fin s)
+    (succ : ∀ i, e (finRotate _ i) = (finRotate _).symm (e i))
+    (rays : ∀ i, q.rays[e i] = reflectRay p.rays[i])
+    (i j : Fin p.rays.size ⊕ Fin r) :
+    q.fullGram s (e.sumCongr labels i) (e.sumCongr labels j) = p.fullGram r i j := by
+  rcases i with i | i <;> rcases j with j | j <;>
+    simp only [Equiv.sumCongr_apply, Sum.map_inl, Sum.map_inr, Fan.fullGram, labels.injective.eq_iff]
+  have pred (i : Fin p.rays.size) : e ((finRotate _).symm i) = finRotate _ (e i) := by
+    have h := succ ((finRotate p.rays.size).symm i)
+    rw [Equiv.apply_symm_apply, Equiv.eq_symm_apply] at h
+    exact h.symm
+  have wall : q.wallCoefficient (e i) = p.wallCoefficient i := by
+    simp only [Fan.wallCoefficient]
+    change rayDet q.rays[(finRotate q.rays.size).symm (e i)] q.rays[finRotate q.rays.size (e i)] = _
+    have hnext := congrArg (fun a : Fin q.rays.size => q.rays[a]) (succ i)
+    have hprev := congrArg (fun a : Fin q.rays.size => q.rays[a]) (pred i)
+    rw [← hnext, ← hprev, rays, rays]
+    rw [rayDet_reflectRay, rayDet_flip, neg_neg]
+  rw [← succ, ← pred, wall]
+  simp only [e.injective.eq_iff]
+  rw [add_comm (if j = finRotate p.rays.size i then (1 : ℤ) else 0)]
+
 /-- The character relations lie in the kernel of the matrix on free generators. -/
 theorem fullGram_mulVec_character (f : Fan) (r : ℕ) (m : ℤ × ℤ) :
     f.fullGram r *ᵥ f.characterRelations r m = 0 := by

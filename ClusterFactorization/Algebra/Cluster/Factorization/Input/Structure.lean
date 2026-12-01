@@ -193,25 +193,32 @@ theorem StructuralInput.ofAuxiliary_embedding {source target : Boundary.Validate
   rw [StructuralInput.ofLinearEquiv_pullbackEquiv]
   exact (source.contracted.restrictEquivalence target.contracted L isometry id exceptions).property x
 
+/-- An exact action is the restriction of the given linear map in the auxiliary coordinates. -/
+structure StructuralInput.RestrictsAuxiliaryMap (a : StructuralInput)
+    (source : Boundary.ValidatedPresentation) (q : PresentationShape)
+    (marking : BoundaryMarking source.shape.n)
+    (L : q.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates) : Prop where
+  source_eq : a.source = source
+  target_shape : a.target.shape = q
+  marking_eq : HEq a.marking marking
+  embedding_apply (x : Fin a.target.rank → ℤ) :
+    L ((target_shape ▸ a.target.contracted : Boundary.Coordinates q a.target.rank).embedding x) =
+      source.contracted.embedding (source_eq ▸ a.pullbackEquiv x)
+
 /-- The specified action obtained by restricting an auxiliary isometry to the contracted lattice. -/
 structure StructuralInput.AuxiliaryRestriction (source : Boundary.ValidatedPresentation)
     (q : PresentationShape) (L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates)
     (marking : BoundaryMarking source.shape.n) where
   input : StructuralInput
-  source_eq : input.source = source
-  target_shape : input.target.shape = q
-  marking_eq : HEq input.marking marking
-  embedding_apply : ∀ x,
-    L ((target_shape ▸ input.target.contracted : Boundary.Coordinates q input.target.rank).embedding x) =
-      source.contracted.embedding (source_eq ▸ input.pullbackEquiv x)
+  restriction : input.RestrictsAuxiliaryMap source q marking L.toLinearMap
 
 theorem StructuralInput.AuxiliaryRestriction.hasIdentityMarking
     {source : Boundary.ValidatedPresentation} {q : PresentationShape}
     {L : q.LatticeCoordinates ≃ₗ[ℤ] source.shape.LatticeCoordinates}
     (step : StructuralInput.AuxiliaryRestriction source q L ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩) :
     step.input.HasIdentityMarking :=
-  eq_of_heq (step.marking_eq.trans
-    (BoundaryMarking.heq_of_fields (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) step.source_eq.symm)
+  eq_of_heq (step.restriction.marking_eq.trans
+    (BoundaryMarking.heq_of_fields (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) step.restriction.source_eq.symm)
       rfl rfl))
 
 /-- Identify the auxiliary target of a checked restriction along presentation equality. -/
@@ -223,12 +230,11 @@ def StructuralInput.AuxiliaryRestriction.transportTarget {source : Boundary.Vali
     (action : ∀ x, M (shape ▸ x) = L x) :
     StructuralInput.AuxiliaryRestriction source r M marking where
   input := step.input
-  source_eq := step.source_eq
-  target_shape := step.target_shape.trans shape
-  marking_eq := step.marking_eq
-  embedding_apply x := by
+  restriction := by
+    refine ⟨step.restriction.source_eq, step.restriction.target_shape.trans shape,
+      step.restriction.marking_eq, fun x => ?_⟩
     subst r
-    exact (action _).trans (step.embedding_apply x)
+    exact (action _).trans (step.restriction.embedding_apply x)
 
 @[simp] theorem StructuralInput.AuxiliaryRestriction.transportTarget_input
     {source : Boundary.ValidatedPresentation} {q r : PresentationShape}
@@ -408,14 +414,14 @@ def StructuralInput.AuxiliaryRestriction.comp {source : Boundary.ValidatedPresen
       ⟨.preserving, ⟨0, first.input.target.shape.history.base_pos⟩⟩) :
     StructuralInput.AuxiliaryRestriction source r
       (M.trans ((LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates)
-        first.target_shape).trans L)) ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ := by
-  let action := first.input.comp second.input second.source_eq
-  have identity := StructuralInput.comp_hasIdentityMarking second.source_eq
+        first.restriction.target_shape).trans L)) ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ := by
+  let action := first.input.comp second.input second.restriction.source_eq
+  have identity := StructuralInput.comp_hasIdentityMarking second.restriction.source_eq
     first.hasIdentityMarking second.hasIdentityMarking
   have mark : HEq action.marking (⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ : BoundaryMarking source.shape.n) :=
     (heq_of_eq identity).trans (BoundaryMarking.heq_of_fields
-      (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) first.source_eq) rfl rfl)
-  refine ⟨action, first.source_eq, second.target_shape, mark, fun x => ?_⟩
+      (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) first.restriction.source_eq) rfl rfl)
+  refine ⟨action, first.restriction.source_eq, second.restriction.target_shape, mark, fun x => ?_⟩
   have rankCast {a b : Boundary.ValidatedPresentation} (same : a = b) (u : Fin a.rank → ℤ) :
       (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg Boundary.ValidatedPresentation.rank same))) u =
         (same ▸ u : Fin b.rank → ℤ) := by
@@ -427,22 +433,22 @@ def StructuralInput.AuxiliaryRestriction.comp {source : Boundary.ValidatedPresen
         (C.embedding u) = (same ▸ C : Boundary.Coordinates b d).embedding u := by
     subst b
     rfl
-  let C := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) first.target_shape
-  let y : Fin first.input.target.rank → ℤ := second.source_eq ▸ second.input.pullbackEquiv x
-  let castSource (z : Fin first.input.source.rank → ℤ) : Fin source.rank → ℤ := first.source_eq ▸ z
+  let C := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) first.restriction.target_shape
+  let y : Fin first.input.target.rank → ℤ := second.restriction.source_eq ▸ second.input.pullbackEquiv x
+  let castSource (z : Fin first.input.source.rank → ℤ) : Fin source.rank → ℤ := first.restriction.source_eq ▸ z
   let t := Eq.rec (motive := fun p _ => Boundary.Coordinates p second.input.target.rank)
-    second.input.target.contracted second.target_shape
+    second.input.target.contracted second.restriction.target_shape
   change L (C (M (t.embedding x))) =
     source.contracted.embedding (castSource (action.pullbackEquiv x))
   have act : action.pullbackEquiv x = first.input.pullbackEquiv y := by
-    exact (LinearEquiv.congr_fun (first.input.comp_pullbackEquiv second.input second.source_eq) x).trans
-      (congrArg first.input.pullbackEquiv (rankCast second.source_eq _))
+    exact (LinearEquiv.congr_fun (first.input.comp_pullbackEquiv second.input second.restriction.source_eq) x).trans
+      (congrArg first.input.pullbackEquiv (rankCast second.restriction.source_eq _))
   calc
-    _ = L (C (first.input.target.contracted.embedding y)) := congrArg (L ∘ C) (second.embedding_apply x)
+    _ = L (C (first.input.target.contracted.embedding y)) := congrArg (L ∘ C) (second.restriction.embedding_apply x)
     _ = L ((Eq.rec (motive := fun p _ => Boundary.Coordinates p first.input.target.rank)
-          first.input.target.contracted first.target_shape).embedding y) :=
-      congrArg L (shapeCast first.target_shape _ y)
-    _ = source.contracted.embedding (castSource (first.input.pullbackEquiv y)) := first.embedding_apply y
+          first.input.target.contracted first.restriction.target_shape).embedding y) :=
+      congrArg L (shapeCast first.restriction.target_shape _ y)
+    _ = source.contracted.embedding (castSource (first.input.pullbackEquiv y)) := first.restriction.embedding_apply y
     _ = _ := congrArg (source.contracted.embedding ∘ castSource) act.symm
 
 @[simp] theorem StructuralInput.AuxiliaryRestriction.comp_input
@@ -452,7 +458,7 @@ def StructuralInput.AuxiliaryRestriction.comp {source : Boundary.ValidatedPresen
     {M : r.LatticeCoordinates ≃ₗ[ℤ] first.input.target.shape.LatticeCoordinates}
     (second : StructuralInput.AuxiliaryRestriction first.input.target r M
       ⟨.preserving, ⟨0, first.input.target.shape.history.base_pos⟩⟩) :
-    (first.comp second).input = first.input.comp second.input second.source_eq := by
+    (first.comp second).input = first.input.comp second.input second.restriction.source_eq := by
   unfold comp
   rfl
 
@@ -606,7 +612,7 @@ theorem StructuralInput.AuxiliaryRestriction.identity_input {source : Boundary.V
       ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩) : step.input = StructuralInput.refl source := by
   have target : step.input.target = source := by
     have raw := step.input.target.validate_toRaw
-    rw [step.target_shape] at raw
+    rw [step.restriction.target_shape] at raw
     exact Except.ok.inj (raw.symm.trans source.validate_toRaw)
   have action (a : StructuralInput) (hs : a.source = source) (ht : a.target = source)
       (embedded : ∀ x, ((congrArg Boundary.ValidatedPresentation.shape ht ▸ a.target.contracted :
@@ -623,8 +629,8 @@ theorem StructuralInput.AuxiliaryRestriction.identity_input {source : Boundary.V
       apply LinearEquiv.ext
       intro x
       exact (Function.LeftInverse.injective source.contracted.project_embed) (embedded x).symm
-  exact StructuralInput.ext step.source_eq target step.marking_eq
-    (action step.input step.source_eq target step.embedding_apply)
+  exact StructuralInput.ext step.restriction.source_eq target step.restriction.marking_eq
+    (action step.input step.restriction.source_eq target step.restriction.embedding_apply)
 
 /-- Inverting a composed certificate reverses composition. -/
 theorem StructuralInput.symm_comp (first second : StructuralInput) (adjacent : second.source = first.target) :
@@ -729,18 +735,13 @@ private theorem reindex_embedding {p : PresentationShape} {d e : ℕ} (same : d 
   subst e
   rfl
 
-/-- Successful checking recovers the prescribed marking and the restriction of the auxiliary map. -/
+/-- Successful checking recovers the marked restriction of the auxiliary map. -/
 theorem StructuralInput.validateAuxiliaryMove_sound {source : Boundary.ValidatedPresentation}
     {q : PresentationShape} {size : q.n = source.shape.n} {marking : BoundaryMarking source.shape.n}
     {L : q.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates}
     {out : {a : StructuralInput // a.source = source ∧ a.target.shape = q}}
     (checked : StructuralInput.validateAuxiliaryMove source q size marking L = .ok out) :
-    HEq out.val.marking marking ∧ ∀ x : Fin out.val.target.rank → ℤ,
-      L ((Eq.mp (congrArg (fun p : PresentationShape => Boundary.Coordinates p out.val.target.rank) out.property.2)
-        out.val.target.contracted).embedding x) =
-        source.contracted.embedding
-          (Eq.mp (congrArg (fun p : Boundary.ValidatedPresentation => Fin p.rank → ℤ) out.property.1)
-            (out.val.pullbackEquiv x)) := by
+    out.val.RestrictsAuxiliaryMap source q marking L := by
   unfold StructuralInput.validateAuxiliaryMove at checked
   cases decoded : q.validate with
   | error err => simp only [decoded, Except.mapError, bind, Except.bind] at checked; cases checked
@@ -767,7 +768,7 @@ theorem StructuralInput.validateAuxiliaryMove_sound {source : Boundary.Validated
         | ok valid =>
           simp only [certificate, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
           cases Except.ok.inj checked
-          refine ⟨HEq.rfl, fun x => ?_⟩
+          refine ⟨rfl, rfl, HEq.rfl, fun x => ?_⟩
           let E := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr rank)
           have evaluation := (source.contracted.restrictionMatrix_eq_some t L A).mp rows (E x)
           rw [reindex_embedding rank target.contracted x] at evaluation
@@ -828,7 +829,7 @@ theorem StructuralInput.validateAuxiliaryMove_ofEquiv {q : PresentationShape}
     (embedded : ∀ x, source.contracted.embedding (R x) = L (t.embedding x)) :
     ∃ step : StructuralInput.AuxiliaryRestriction source q L marking,
       StructuralInput.validateAuxiliaryMove source q size marking L.toLinearMap =
-        .ok ⟨step.input, step.source_eq, step.target_shape⟩ := by
+        .ok ⟨step.input, step.restriction.source_eq, step.restriction.target_shape⟩ := by
   let target : Boundary.ValidatedPresentation := ⟨q, source.rank, t, computed, charges⟩
   let step := StructuralInput.ofLinearEquiv source target rfl size marking R pairing boundary
   have action : step.pullbackEquiv = R := StructuralInput.ofLinearEquiv_pullbackEquiv
@@ -853,7 +854,7 @@ theorem StructuralInput.validateAuxiliaryMove_of_reindexing {q : PresentationSha
     (marked : (source.shape.markedBoundaryClasses.map (Prod.map rename L.symm)).Perm q.markedBoundaryClasses) :
     ∃ step : StructuralInput.AuxiliaryRestriction source q L marking,
       StructuralInput.validateAuxiliaryMove source q size marking L.toLinearMap =
-        .ok ⟨step.input, step.source_eq, step.target_shape⟩ := by
+        .ok ⟨step.input, step.restriction.source_eq, step.restriction.target_shape⟩ := by
   let J := L.symm.toLinearMap
   have inverse_pairing x y : (q.fan.gram q.labels.size).toBilin' (J x) (J y) =
       (source.shape.fan.gram source.shape.labels.size).toBilin' x y := by

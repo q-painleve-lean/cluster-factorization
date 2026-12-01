@@ -154,7 +154,7 @@ private theorem PresentationShape.charge_isPrimitive (p : PresentationShape) (i 
   simp only [LinearMap.neg_apply, Fan.rayDetLinear_apply, ← rayDet_flip (p.charge i) (p.chargeSuccessorRay i),
     p.det_chargeSuccessorRay]
 
-private theorem CoordinateData.exists_weight_not_dvd (data : CoordinateData) {d : ℕ}
+private theorem RankTenBoundaryCoordinates.exists_weight_not_dvd (data : RankTenBoundaryCoordinates) {d : ℕ}
     (positive : 0 < d) (nonunit : d ≠ 1) :
     ∃ i, ¬(d : ℤ) ∣ ((Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩).val i := by
   let w := (Boundary.Coordinates.chargeKernelEquiv data.contraction_eq).symm ⟨data.delta, data.delta_mem_boundaryOrthogonal⟩
@@ -172,7 +172,7 @@ private theorem CoordinateData.exists_weight_not_dvd (data : CoordinateData) {d 
     exact LinearMap.mem_ker.mpr ((smul_eq_zero.mp h).resolve_left (by exact_mod_cast positive.ne'))
   exact nonunit (primitive.eq_one_of_eq_nsmul (w := ⟨y, kernel⟩) (Subtype.ext value))
 
-private theorem normalized_slope_dvd (data : CoordinateData)
+private theorem normalized_slope_dvd (data : RankTenBoundaryCoordinates)
     (E : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ) (a a' b c u : Fin data.shape.labels.size → ℤ)
     (t : ℤ) (pivot : Fin data.shape.labels.size)
     (first : ∀ i, (E (data.shape.charge i)).1 = a i)
@@ -244,7 +244,7 @@ private theorem signedShear_apply (s : ℤˣ) (k : ℤ) (x : ℤ × ℤ) :
 
 /-- A signed identification of the charge minors extends uniquely to an integral
 linear equivalence of the entire ray lattice. The sign is its action on determinants. -/
-theorem CoordinateData.existsUnique_chargeFrame (source target : CoordinateData)
+theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : RankTenBoundaryCoordinates)
     (labels : Fin source.shape.labels.size ≃ Fin target.shape.labels.size) (s : ℤˣ)
     (signed : ∀ i j, rayDet (target.shape.charge (labels i)) (target.shape.charge (labels j)) =
       (s : ℤ) * rayDet (source.shape.charge i) (source.shape.charge j)) :
