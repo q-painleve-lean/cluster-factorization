@@ -83,7 +83,7 @@ theorem RankTenBoundaryCoordinates.exists_independent_charges (data : RankTenBou
     data.shape.HasRankTwoCharges := by
   obtain ⟨j, _⟩ := data.exists_charge_transverse data.shape.fan.first
   obtain ⟨i, independent⟩ := data.exists_charge_transverse data.shape.labels[j]
-  exact ⟨i, j, independent⟩
+  exact data.shape.hasRankTwoCharges_iff.mpr ⟨i, j, independent⟩
 
 /-- A primitive null presentation uses the same structural coordinates. -/
 @[expose] def RankTenBoundaryCoordinates.toValidatedPresentation (data : RankTenBoundaryCoordinates) : Boundary.ValidatedPresentation :=
@@ -108,7 +108,7 @@ theorem RankTenBoundaryCoordinates.chargeKernelEquiv_symm_delta (data : RankTenB
   rw [Boundary.Coordinates.chargeKernelEquiv_symm_apply data.contraction_eq]
   change (data.shape.fan.gram data.shape.labels.size).toBilin'
     (data.contracted.embedding data.delta) (data.shape.exceptional i) = _
-  rw [data.identities.1, data.shape.weightedBoundary_pair_exceptional_eq]
+  rw [data.identities.embedding_delta, data.shape.weightedBoundary_pair_exceptional_eq]
 
 /-- The null vector of label weights is primitive in the integral charge kernel. -/
 theorem RankTenBoundaryCoordinates.chargeKernelEquiv_symm_delta_isPrimitive (data : RankTenBoundaryCoordinates) :
@@ -120,7 +120,7 @@ theorem RankTenBoundaryCoordinates.chargeKernelEquiv_symm_delta_isPrimitive (dat
 /-- Two independent charges together with the positive null vector require at least three labels. -/
 theorem RankTenBoundaryCoordinates.three_le_labelCount (data : RankTenBoundaryCoordinates) : 3 ≤ data.shape.labels.size := by
   let p := data.shape
-  obtain ⟨i, j, det⟩ := data.exists_independent_charges
+  obtain ⟨i, j, det⟩ := data.shape.hasRankTwoCharges_iff.mp data.exists_independent_charges
   have different : i ≠ j := by
     rintro rfl
     exact det (rayDet_self _)

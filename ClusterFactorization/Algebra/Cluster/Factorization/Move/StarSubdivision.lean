@@ -154,7 +154,7 @@ theorem UnstarResult.validatePullback_of_star (source : RankTenBoundaryCoordinat
   have hp : inverse.target.shape = r.shape := (congrArg RankTenBoundaryCoordinates.shape ht).trans restores.symm
   unfold validatePullback
   apply inverse.validatePreservingStep_eq_ok hq hp r.n_eq
-    (forward.symm_marking_of_preserving_zero step.marking_eq)
+    (forward.symm_marking_of_preserving_zero (forward.hasIdentityMarking_iff.mpr step.marking_eq))
   intro z
   rw [RankTenBoundaryCoordinates.contracted_cast_of_eq hn step.target_shape, RankTenInput.symm_pullbackEquiv]
   rw [step.embedding_apply, LinearEquiv.apply_symm_apply]
@@ -179,6 +179,11 @@ structure StructuralStarStep (source : Boundary.ValidatedPresentation)
     (target_shape ▸ input.target.contracted :
       Boundary.Coordinates (source.shape.starSubdivide edge) input.target.rank).embedding x =
       source.shape.starInclusion edge (source.contracted.embedding (source_eq ▸ input.pullbackEquiv x))
+
+theorem StructuralStarStep.hasIdentityMarking {source : Boundary.ValidatedPresentation}
+    {edge : Fin source.shape.cycle.vertices.length} (step : StructuralStarStep source edge) :
+    step.input.HasIdentityMarking :=
+  step.input.hasIdentityMarking_iff.mpr step.marking_eq
 
 /-- Every star subdivision of a validated presentation yields its exact contracted action. -/
 def starStructuralStep (source : Boundary.ValidatedPresentation)
@@ -251,8 +256,8 @@ theorem StructuralStarStep.validateInverse {source : Boundary.ValidatedPresentat
   let h := (congrArg Boundary.ValidatedPresentation.shape s.source_eq).trans restores.symm
   let L : r.shape.LatticeCoordinates →ₗ[ℤ] forward.target.shape.LatticeCoordinates :=
     Eq.ndrec (motive := fun q => r.shape.LatticeCoordinates →ₗ[ℤ] q.LatticeCoordinates) r.inclusion s.target_shape.symm
-  have mark := forward.symm_hasIdentityMarking s.marking_eq
-  change forward.symm.marking = _ at mark
+  have mark := forward.symm.hasIdentityMarking_iff.mp
+    (forward.symm_hasIdentityMarking s.hasIdentityMarking)
   change StructuralInput.validateAuxiliaryMove forward.target r.shape _ _ L = .ok ⟨forward.symm, rfl, h⟩
   refine (congrArg (fun m => StructuralInput.validateAuxiliaryMove forward.target r.shape _ m L) mark.symm).trans ?_
   refine forward.symm.validateAuxiliaryMove_eq_ok h _ L ?_

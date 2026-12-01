@@ -38,7 +38,7 @@ theorem PresentationShape.boundaryClass_linearIndependent {p : PresentationShape
     have zero : c p.labels[i] = 0 := by
       simpa [x, Finset.sum_apply, mul_ite] using eq.symm
     exact (onRay p.labels[i]).trans zero
-  obtain ⟨i, j, independent⟩ := rankTwo
+  obtain ⟨i, j, independent⟩ := (p.hasRankTwoCharges_iff).mp rankTwo
   let v := p.charge i
   let w := p.charge j
   have det : v.1 * w.2 - v.2 * w.1 ≠ 0 := by

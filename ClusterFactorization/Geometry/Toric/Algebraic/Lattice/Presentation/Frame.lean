@@ -82,7 +82,7 @@ theorem inFrame_coordinateCount (p : PresentationShape) {f : Fan} (e : Fan.Frame
 /-- Reframing preserves the nonzero minors of the charge matrix. -/
 theorem inFrame_hasRankTwoCharges (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (charges : p.HasRankTwoCharges) : (p.inFrame e).HasRankTwoCharges := by
-  obtain ⟨i, j, independent⟩ := charges
+  obtain ⟨i, j, independent⟩ := (p.hasRankTwoCharges_iff).mp charges
   let q := p.inFrame e
   let index := finCongr (p.inFrame_labelCount e)
   let a := index.symm i
@@ -91,6 +91,7 @@ theorem inFrame_hasRankTwoCharges (p : PresentationShape) {f : Fan} (e : Fan.Fra
     (p.inFrame_label e a).trans (congrArg (fun k : Fin p.labels.size => p.labels[k]) (index.apply_symm_apply i))
   have hb : e.rays q.labels[b] = p.labels[j] :=
     (p.inFrame_label e b).trans (congrArg (fun k : Fin p.labels.size => p.labels[k]) (index.apply_symm_apply j))
+  apply q.hasRankTwoCharges_iff.mpr
   refine ⟨a, b, ?_⟩
   have h := e.det_eq q.labels[a] q.labels[b]
   change rayDet p.fan.rays[e.rays q.labels[a]] p.fan.rays[e.rays q.labels[b]] =

@@ -92,7 +92,7 @@ private theorem replaysStructuralHistory_star (start : ValidatedPresentation) (s
   have forward := replayStructural_single (Move.interpretStructural_starAt action.val.target edge)
   have replay := replayStructural_append replayed forward
   exact ⟨_, by simpa only [List.reverse_cons] using replay, step.target_shape,
-    StructuralInput.comp_hasIdentityMarking step.source_eq marking step.marking_eq,
+    StructuralInput.comp_hasIdentityMarking step.source_eq marking step.hasIdentityMarking,
     StructuralInput.Admissible.comp step.source_eq admissible step.admissible⟩
 
 private theorem completeHistoryStep_success (s : PresentationShape) (word : StarWord) {a : Address}
@@ -185,7 +185,7 @@ private def completeHistory (s t : PresentationShape) (size : s.n = t.n) : Histo
       facts.1.trans size.symm, facts.2, by
         intro data same
         have initial : ReplaysStructuralHistory data start :=
-          ⟨⟨StructuralInput.refl data, rfl⟩, replayStructural_nil data, same, rfl,
+          ⟨⟨StructuralInput.refl data, rfl⟩, replayStructural_nil data, same, StructuralInput.refl_hasIdentityMarking data,
             StructuralInput.admissible_refl data⟩
         exact completeHistoryFold_preserves (replaysStructuralHistory_star data) _ initial h⟩
   | none => False.elim (by
@@ -487,7 +487,8 @@ def AlignedSynchronization.extend {input : StructuralInput} (sync : AlignedSynch
     let residual := synchronizedResidual input sync.source.action sync.target.action
     residual.source.contracted.HistoryExtension residual.target.contracted residual.pullbackEquiv sync.cycleSize := by
   let residual := synchronizedResidual input sync.source.action sync.target.action
-  exact residual.extendAlignedBoundary (sync.residual_hasIdentityMarking marking) sync.same_leaves sync.same_splits
+  exact residual.extendAlignedBoundary (residual.hasIdentityMarking_iff.mp (sync.residual_hasIdentityMarking marking))
+    sync.same_leaves sync.same_splits
 
 theorem AlignedSynchronization.residual_admissible {input : StructuralInput}
     (sync : AlignedSynchronization input) (admissible : input.Admissible) :
@@ -710,6 +711,7 @@ private theorem alignmentStructuralWord_succeeds (input : StructuralInput) :
       (heq_of_eq (input.marking.symm_eq_reflect_rotate positive))
   refine ⟨⟨align, turn.property⟩, replayStructural_append turned shifted, ?_,
     StructuralInput.Admissible.comp shift.property admissibleTurn admissibleShift⟩
+  apply (input.comp align turn.property).hasIdentityMarking_iff.mpr
   apply eq_of_heq
   exact (StructuralInput.comp_marking (first := input) (second := align) turn.property rfl HEq.rfl inverse).trans
     (heq_of_eq (input.marking.comp_symm positive))

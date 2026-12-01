@@ -11,7 +11,6 @@ public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import ClusterFactorization.Algebra.Order.Ring.Threshold
 
 import Mathlib.Algebra.Order.Ring.Int
-import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import TauCeti.Data.Int.SumSquares
 

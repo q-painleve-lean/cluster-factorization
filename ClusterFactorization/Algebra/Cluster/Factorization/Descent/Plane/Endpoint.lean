@@ -276,8 +276,8 @@ theorem replayToTarget {input : StructuralInput} (s : PlanePreparation input) (m
       apply (Function.LeftInverse.injective p.contracted.project_embed)
       exact (embedded x).symm.trans (w.pullback_embedding marked x)
   have sameMark : HEq step.input.marking residual.marking := by
-    have h := step.hasIdentityMarking
-    have k := w.residual_hasIdentityMarking marked
+    have h := step.input.hasIdentityMarking_iff.mp step.hasIdentityMarking
+    have k := residual.hasIdentityMarking_iff.mp (w.residual_hasIdentityMarking marked)
     exact (heq_of_eq h).trans ((BoundaryMarking.heq_of_fields
       (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) step.restriction.source_eq) rfl rfl).trans
       (heq_of_eq k.symm))

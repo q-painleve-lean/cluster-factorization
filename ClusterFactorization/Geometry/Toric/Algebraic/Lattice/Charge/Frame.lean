@@ -111,7 +111,7 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
       (∀ i, F (source.shape.charge i) = target.shape.charge (labels i)) ∧
       ∀ x y, rayDet (F x) (F y) = (s : ℤ) * rayDet x y := by
   -- Normalize both coordinate systems using the corresponding charge as first basis vector.
-  obtain ⟨i, j, indep⟩ := source.exists_independent_charges
+  obtain ⟨i, j, indep⟩ := source.shape.hasRankTwoCharges_iff.mp source.exists_independent_charges
   let p := source.shape
   let q := target.shape
   let E := Fan.rayBasisCoordinates (p.charge i) (p.chargeSuccessorRay i) (p.det_chargeSuccessorRay i)

@@ -18,7 +18,7 @@ namespace ClusterFactorization
 /-- On every valid presentation, the exchange-matrix kernel equals the charge kernel. -/
 theorem PresentationShape.chargeMatrix_ker_eq {p : PresentationShape} (rankTwo : p.HasRankTwoCharges) :
     (chargeMatrix p.charge).toLin'.ker = (chargeMap p.charge).ker := by
-  obtain ⟨i, j, independent⟩ := rankTwo
+  obtain ⟨i, j, independent⟩ := (p.hasRankTwoCharges_iff).mp rankTwo
   exact ClusterFactorization.chargeMatrix_ker_eq p.charge i j independent
 
 namespace PresentationShape

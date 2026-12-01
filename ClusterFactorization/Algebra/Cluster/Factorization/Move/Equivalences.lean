@@ -645,7 +645,8 @@ def relabelStructuralStep (source : Boundary.ValidatedPresentation) (σ : Equiv.
     change p.fan.rays[q.labels[i]] = p.fan.rays[p.labels[labels i]]
     exact congrArg (fun u : Fin p.fan.rays.size => p.fan.rays[u]) (p.relabel_label σ i)
   have charges : q.HasRankTwoCharges := by
-    obtain ⟨i, j, independent⟩ := source.chargesRankTwo
+    obtain ⟨i, j, independent⟩ := p.hasRankTwoCharges_iff.mp source.chargesRankTwo
+    apply q.hasRankTwoCharges_iff.mpr
     refine ⟨labels.symm i, labels.symm j, ?_⟩
     rw [transported, transported, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
     exact independent
@@ -797,7 +798,8 @@ theorem rotateBoundaryStructural_succeeds (source : Boundary.ValidatedPresentati
   let p := source.shape
   obtain ⟨r, found⟩ := Option.isSome_iff_exists.mp (p.history.rotate_isSome shift)
   let aligned := rotatedReindex p shift r
-  have charges : (p.rotatedPresentation r).HasRankTwoCharges := source.chargesRankTwo
+  have charges : (p.rotatedPresentation r).HasRankTwoCharges :=
+    (p.rotatedPresentation r).hasRankTwoCharges_iff.mpr (p.hasRankTwoCharges_iff.mp source.chargesRankTwo)
   obtain ⟨step, checked⟩ := StructuralInput.validateAuxiliaryMove_of_reindexing source charges rfl _
     aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
   refine ⟨⟨step.input, step.restriction.source_eq⟩, ?_, step.restriction.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩

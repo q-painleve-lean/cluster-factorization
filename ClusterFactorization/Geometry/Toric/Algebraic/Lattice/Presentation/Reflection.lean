@@ -47,10 +47,9 @@ theorem reflectedPresentation_hasRankTwoCharges (p : PresentationShape) (f : Fan
   let labels : Fin q.labels.size ≃ Fin p.labels.size := finCongr Array.size_map
   have charge (i : Fin q.labels.size) : q.charge i = Fan.reflectRay (p.charge (labels i)) :=
     p.reflectedPresentation_charge f size rays i
-  obtain ⟨i, j, independent⟩ := charges
+  obtain ⟨i, j, independent⟩ := (p.hasRankTwoCharges_iff).mp charges
+  apply q.hasRankTwoCharges_iff.mpr
   refine ⟨labels.symm i, labels.symm j, ?_⟩
-  -- Expose the determinant goal to apply the two charge formulas.
-  change rayDet (q.charge (labels.symm i)) (q.charge (labels.symm j)) ≠ 0
   rw [charge, charge, Equiv.apply_symm_apply, Equiv.apply_symm_apply, rayDet_reflectRay]
   exact neg_ne_zero.mpr independent
 

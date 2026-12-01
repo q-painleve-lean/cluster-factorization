@@ -18,14 +18,28 @@ namespace ClusterFactorization
 
 /-- Admissibility preserves the integral points in the positive cone component
 and the positive numerical exceptional classes. -/
-@[expose] def StructuralInput.Admissible (input : StructuralInput) : Prop :=
+def StructuralInput.Admissible (input : StructuralInput) : Prop :=
   input.pullbackEquiv '' input.target.positiveCone = input.source.positiveCone ∧
     input.pullbackEquiv '' input.target.positiveNumericalExceptionals = input.source.positiveNumericalExceptionals
+
+theorem StructuralInput.admissible_iff (input : StructuralInput) :
+    input.Admissible ↔ input.pullbackEquiv '' input.target.positiveCone = input.source.positiveCone ∧
+      input.pullbackEquiv '' input.target.positiveNumericalExceptionals = input.source.positiveNumericalExceptionals :=
+  Iff.rfl
+
+theorem StructuralInput.Admissible.image_positiveCone {input : StructuralInput} (h : input.Admissible) :
+    input.pullbackEquiv '' input.target.positiveCone = input.source.positiveCone :=
+  ((input.admissible_iff).mp h).1
+
+theorem StructuralInput.Admissible.image_positiveNumericalExceptionals {input : StructuralInput}
+    (h : input.Admissible) :
+    input.pullbackEquiv '' input.target.positiveNumericalExceptionals = input.source.positiveNumericalExceptionals :=
+  ((input.admissible_iff).mp h).2
 
 /-- The identity on a validated presentation is admissible. -/
 theorem StructuralInput.admissible_refl (p : Boundary.ValidatedPresentation) :
     (StructuralInput.refl p).Admissible := by
-  unfold StructuralInput.Admissible
+  rw [StructuralInput.admissible_iff]
   rw [StructuralInput.refl_pullbackEquiv]
   exact ⟨Set.image_id _, Set.image_id _⟩
 
@@ -34,6 +48,7 @@ theorem StructuralInput.admissible_of_mem (input : StructuralInput)
     (cone : ∀ x, x ∈ input.target.positiveCone ↔ input.pullbackEquiv x ∈ input.source.positiveCone)
     (exceptional : ∀ x, x ∈ input.target.positiveNumericalExceptionals ↔
       input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals) : input.Admissible := by
+  apply (input.admissible_iff).mpr
   exact ⟨(input.pullbackEquiv.toEquiv.eq_preimage_iff_image_eq _ _).mp (Set.ext cone),
     (input.pullbackEquiv.toEquiv.eq_preimage_iff_image_eq _ _).mp (Set.ext exceptional)⟩
 
@@ -86,7 +101,7 @@ theorem StructuralInput.Admissible.preserves_positiveOrientation {input : Struct
     exact ⟨asquare, a, amem, asquare, asquare⟩
   have gcone : g a ∈ source.positiveCone := by
     change input.pullbackEquiv a ∈ input.source.positiveCone
-    rw [← admissible.1]
+    rw [← admissible.image_positiveCone]
     exact ⟨a, acone, rfl⟩
   have gsquare : 0 ≤ s.gram.toBilin' (g x) (g x) := by
     change 0 ≤ input.source.contracted.gram.toBilin' (input.pullbackEquiv x) (input.pullbackEquiv x)
@@ -107,16 +122,17 @@ private theorem image_endpoint (sets : (p : Boundary.ValidatedPresentation) → 
 /-- The inverse of an admissible structural isometry is admissible. -/
 theorem StructuralInput.Admissible.symm {input : StructuralInput} (h : input.Admissible) :
     input.symm.Admissible := by
+  rw [StructuralInput.admissible_iff]
   -- Inversion interchanges the endpoints, which index the two numerical sets.
   change input.symm.pullbackEquiv '' input.source.positiveCone = input.target.positiveCone ∧
     input.symm.pullbackEquiv '' input.source.positiveNumericalExceptionals = input.target.positiveNumericalExceptionals
-  rw [input.symm_pullbackEquiv, ← h.1, ← h.2]
+  rw [input.symm_pullbackEquiv, ← h.image_positiveCone, ← h.image_positiveNumericalExceptionals]
   exact ⟨input.pullbackEquiv.toEquiv.symm_image_image _, input.pullbackEquiv.toEquiv.symm_image_image _⟩
 
 /-- Composing matching admissible structural isometries preserves admissibility. -/
 theorem StructuralInput.Admissible.comp {first second : StructuralInput} (same : second.source = first.target)
     (a : first.Admissible) (b : second.Admissible) : (first.comp second same).Admissible := by
-  unfold StructuralInput.Admissible
+  rw [StructuralInput.admissible_iff]
   rw [first.comp_pullbackEquiv second same]
   have through (sets : (p : Boundary.ValidatedPresentation) → Set (Fin p.rank → ℤ))
       (firstImage : first.pullbackEquiv '' sets first.target = sets first.source)
@@ -130,7 +146,7 @@ theorem StructuralInput.Admissible.comp {first second : StructuralInput} (same :
       funext x
       simp only [LinearEquiv.trans_apply, Function.comp_apply]
     rw [coe, Set.image_comp, Set.image_comp, secondImage, image_endpoint sets same, firstImage]
-  exact ⟨through Boundary.ValidatedPresentation.positiveCone a.1 b.1,
-    through Boundary.ValidatedPresentation.positiveNumericalExceptionals a.2 b.2⟩
+  exact ⟨through Boundary.ValidatedPresentation.positiveCone a.image_positiveCone b.image_positiveCone,
+    through Boundary.ValidatedPresentation.positiveNumericalExceptionals a.image_positiveNumericalExceptionals b.image_positiveNumericalExceptionals⟩
 
 end ClusterFactorization

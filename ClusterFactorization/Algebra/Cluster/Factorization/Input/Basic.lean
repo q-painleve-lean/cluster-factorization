@@ -11,7 +11,6 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coo
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Charge.Null
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
-import Mathlib.Tactic.Abel
 import ClusterFactorization.LinearAlgebra.Pi
 
 /-!
@@ -52,8 +51,17 @@ theorem RankTenInput.pullbackEquiv_toLinearMap (input : RankTenInput) :
   input.certificate.equiv_eq
 
 /-- The marking retains the directed minimal boundary numbering. -/
-@[expose] def RankTenInput.HasIdentityMarking (action : RankTenInput) : Prop :=
+def RankTenInput.HasIdentityMarking (action : RankTenInput) : Prop :=
   action.marking = ⟨.preserving, ⟨0, action.source.shape.history.base_pos⟩⟩
+
+theorem RankTenInput.hasIdentityMarking_iff (action : RankTenInput) :
+    action.HasIdentityMarking ↔
+      action.marking = ⟨.preserving, ⟨0, action.source.shape.history.base_pos⟩⟩ := Iff.rfl
+
+private theorem RankTenInput.toStructuralInput_hasIdentityMarking_iff (input : RankTenInput) :
+    input.toStructuralInput.HasIdentityMarking ↔ input.HasIdentityMarking := by
+  rw [StructuralInput.hasIdentityMarking_iff, RankTenInput.hasIdentityMarking_iff]
+  rfl
 
 /-- The exact endpoints, directed boundary marking and integer matrix determine a checked step. -/
 @[ext] theorem RankTenInput.ext {a b : RankTenInput}
@@ -173,27 +181,6 @@ def RankTenInput.ofMarkedAuxiliary {p q : PresentationShape}
       obtain ⟨out, success, relation⟩ := transported
       rw [certificate] at success
       exact (Except.ok.inj success).symm ▸ relation)
-
-/-- The identity move on a checked presentation. -/
-def RankTenInput.refl (data : RankTenBoundaryCoordinates) : RankTenInput := by
-  let marking : BoundaryMarking data.shape.n :=
-    ⟨.preserving, ⟨0, data.shape.history.base_pos⟩⟩
-  refine ⟨data, data, rfl, marking, 1, ?_⟩
-  simpa only [marking, BoundaryMarking.vertices_preserving_zero, finCongr_refl, Equiv.refl_apply] using
-    BoundaryPullback.refl data.contracted.gram data.contracted.boundaryAt
-
-@[simp] theorem RankTenInput.refl_source (data : RankTenBoundaryCoordinates) :
-    (RankTenInput.refl data).source = data := by
-  rfl
-
-@[simp] theorem RankTenInput.refl_target (data : RankTenBoundaryCoordinates) :
-    (RankTenInput.refl data).target = data := by
-  rfl
-
-@[simp] theorem RankTenInput.refl_hasIdentityMarking (data : RankTenBoundaryCoordinates) :
-    (RankTenInput.refl data).HasIdentityMarking := by
-  unfold HasIdentityMarking refl
-  rfl
 
 /-- Failed validation of an input presentation, matrix, or boundary identification. -/
 inductive RankTenInputError
@@ -467,14 +454,17 @@ theorem RankTenInput.symm_marking (input : RankTenInput) {n : ℕ} (size : input
   have moved := eq_of_heq ((input.marking.transport_heq size).symm.trans given)
   have inverse := congrArg BoundaryMarking.symm moved
   rw [BoundaryMarking.symm_transport] at inverse
-  change HEq (input.marking.symm.transport input.boundary_size.symm) marking.symm
-  exact (input.marking.symm.transport_heq input.boundary_size.symm).symm.trans
-    ((input.marking.symm.transport_heq size).trans (heq_of_eq inverse))
+  exact (heq_of_eq input.toStructuralInput.symm_marking).trans
+    ((input.marking.symm.transport_heq input.boundary_size.symm).symm.trans
+      ((input.marking.symm.transport_heq size).trans (heq_of_eq inverse)))
 
 /-- Reversing an identity marking preserves the directed boundary numbering. -/
 theorem RankTenInput.symm_marking_of_preserving_zero (input : RankTenInput)
-    (marking : input.HasIdentityMarking) : input.symm.HasIdentityMarking :=
-  input.toStructuralInput.symm_hasIdentityMarking marking
+    (marking : input.HasIdentityMarking) : input.symm.HasIdentityMarking := by
+  apply input.symm.hasIdentityMarking_iff.mpr
+  have inverse :=
+    input.toStructuralInput.symm_hasIdentityMarking (input.toStructuralInput_hasIdentityMarking_iff.mpr marking)
+  exact input.toStructuralInput.symm.hasIdentityMarking_iff.mp inverse
 
 /-- Compose adjacent pullbacks in source-to-target order. -/
 def RankTenInput.comp (first second : RankTenInput) (agrees : second.source = first.target) : RankTenInput :=
@@ -505,17 +495,13 @@ def RankTenInput.comp (first second : RankTenInput) (agrees : second.source = fi
 /-- Retaining the directed numbering is closed under concatenation. -/
 theorem RankTenInput.comp_hasIdentityMarking {first second : RankTenInput} (h : second.source = first.target)
     (left : first.HasIdentityMarking) (right : second.HasIdentityMarking) :
-    (first.comp second h).HasIdentityMarking :=
-  StructuralInput.comp_hasIdentityMarking (first := first.toStructuralInput) (second := second.toStructuralInput)
-    (congrArg RankTenBoundaryCoordinates.toValidatedPresentation h) left right
-
-/-- Read the marking of a composite in any common boundary numbering size. -/
-theorem RankTenInput.comp_marking {first second : RankTenInput} (h : second.source = first.target)
-    {n : ℕ} (hn : first.source.shape.n = n) {left right : BoundaryMarking n}
-    (hl : HEq first.marking left) (hr : HEq second.marking right) :
-    HEq (first.comp second h).marking (left.comp right) :=
-  StructuralInput.comp_marking (first := first.toStructuralInput) (second := second.toStructuralInput)
-    (congrArg RankTenBoundaryCoordinates.toValidatedPresentation h) hn hl hr
+    (first.comp second h).HasIdentityMarking := by
+  apply (first.comp second h).hasIdentityMarking_iff.mpr
+  let h' := congrArg RankTenBoundaryCoordinates.toValidatedPresentation h
+  have identity := StructuralInput.comp_hasIdentityMarking h'
+    (first.toStructuralInput_hasIdentityMarking_iff.mpr left)
+    (second.toStructuralInput_hasIdentityMarking_iff.mpr right)
+  exact (first.toStructuralInput.comp second.toStructuralInput h').hasIdentityMarking_iff.mp identity
 
 /-- Compose certified auxiliary actions while retaining their checked minimal action. -/
 def RankTenInput.AuxiliaryStep.comp {p q r : PresentationShape} {source : { c : RankTenBoundaryCoordinates // c.shape = p }}
@@ -549,132 +535,6 @@ theorem RankTenInput.comp_pullback (first second : RankTenInput) (h : second.sou
   rw [← (first.comp second h).pullbackEquiv_toLinearMap, RankTenInput.comp_pullbackEquiv, Matrix.toLin'_mul,
     ← first.pullbackEquiv_toLinearMap, ← second.pullbackEquiv_toLinearMap]
   rfl
-
-/-- A checked move followed by its inverse has the identity matrix and marking. -/
-theorem RankTenInput.comp_symm (input : RankTenInput) :
-    input.comp input.symm input.symm_source = RankTenInput.refl input.source := by
-  apply RankTenInput.ext
-  · exact input.comp_source _ _
-  · exact (input.comp_target _ _).trans input.symm_target
-  · change HEq (input.marking.comp ((input.marking.symm.transport input.boundary_size.symm).transport
-      input.boundary_size)) (RankTenInput.refl input.source).marking
-    have mark : (input.marking.symm.transport input.boundary_size.symm).transport input.boundary_size =
-        input.marking.symm := by
-      rw [BoundaryMarking.transport_transport]
-      rfl
-    rw [mark, input.marking.comp_symm input.source.shape.history.base_pos]
-    rfl
-  · apply Matrix.toLin'.injective
-    rw [← (input.comp input.symm input.symm_source).pullbackEquiv_toLinearMap, RankTenInput.comp_pullbackEquiv,
-      RankTenInput.symm_pullbackEquiv]
-    change (input.pullbackEquiv.symm.trans input.pullbackEquiv).toLinearMap = Matrix.toLin' 1
-    rw [LinearEquiv.symm_trans_self, Matrix.toLin'_one]
-    rfl
-
-/-- The inverse of the identity is the identity on the same checked presentation. -/
-@[simp] theorem RankTenInput.symm_refl (data : RankTenBoundaryCoordinates) : (RankTenInput.refl data).symm = RankTenInput.refl data := by
-  let identity := RankTenInput.refl data
-  apply RankTenInput.ext identity.symm_source identity.symm_target
-  · exact heq_of_eq (identity.symm_marking_of_preserving_zero rfl)
-  · apply Matrix.toLin'.injective
-    rw [← identity.symm.pullbackEquiv_toLinearMap, RankTenInput.symm_pullbackEquiv, ← identity.pullbackEquiv_toLinearMap]
-    have same : identity.pullbackEquiv = LinearEquiv.refl ℤ (Fin 10 → ℤ) := by
-      apply LinearEquiv.toLinearMap_injective
-      rw [identity.pullbackEquiv_toLinearMap]
-      change Matrix.toLin' (1 : Matrix (Fin 10) (Fin 10) ℤ) = _
-      rw [Matrix.toLin'_one]
-      rfl
-    simp [same]
-
-/-- Invert a composite checked action in the reverse order. -/
-theorem RankTenInput.symm_comp (first second : RankTenInput) (h : second.source = first.target) :
-    (first.comp second h).symm = second.symm.comp first.symm
-      (first.symm_source.trans (h.symm.trans second.symm_target.symm)) := by
-  let reversed := first.symm_source.trans (h.symm.trans second.symm_target.symm)
-  apply RankTenInput.ext
-  · rw [RankTenInput.symm_source, RankTenInput.comp_target, RankTenInput.comp_source, RankTenInput.symm_source]
-  · rw [RankTenInput.symm_target, RankTenInput.comp_source, RankTenInput.comp_target, RankTenInput.symm_target]
-  · let adjacent := congrArg (fun data : RankTenBoundaryCoordinates => data.shape.n) h
-    let mid := adjacent.trans first.boundary_size
-    let total := second.boundary_size.trans mid
-    let back := adjacent.symm.trans second.boundary_size.symm
-    change HEq (((first.marking.comp (second.marking.transport mid)).symm).transport total.symm)
-      ((second.marking.symm.transport second.boundary_size.symm).comp
-        ((first.marking.symm.transport first.boundary_size.symm).transport back))
-    apply heq_of_eq
-    simp only [BoundaryMarking.symm_comp, BoundaryMarking.symm_transport, BoundaryMarking.transport_comp,
-      BoundaryMarking.transport_transport]
-  · apply Matrix.toLin'.injective
-    rw [← (first.comp second h).symm.pullbackEquiv_toLinearMap, ← (second.symm.comp first.symm reversed).pullbackEquiv_toLinearMap,
-      RankTenInput.symm_pullbackEquiv, RankTenInput.comp_pullbackEquiv, RankTenInput.comp_pullbackEquiv,
-      LinearEquiv.trans_symm, RankTenInput.symm_pullbackEquiv, RankTenInput.symm_pullbackEquiv]
-
-@[simp] theorem RankTenInput.symm_symm (input : RankTenInput) : input.symm.symm = input := by
-  apply RankTenInput.ext
-  · simp
-  · simp
-  · change HEq ((input.marking.symm.transport input.boundary_size.symm).symm.transport input.boundary_size)
-      input.marking
-    apply heq_of_eq
-    rw [BoundaryMarking.symm_transport, BoundaryMarking.symm_symm, BoundaryMarking.transport_transport]
-    rfl
-  · apply Matrix.toLin'.injective
-    rw [← input.symm.symm.pullbackEquiv_toLinearMap, ← input.pullbackEquiv_toLinearMap, RankTenInput.symm_pullbackEquiv,
-      RankTenInput.symm_pullbackEquiv, LinearEquiv.symm_symm]
-
-/-- Composing in the opposite order gives the identity on the other endpoint. -/
-theorem RankTenInput.symm_comp_self (input : RankTenInput) :
-    input.symm.comp input input.symm_target.symm = RankTenInput.refl input.target := by
-  have compose (other : RankTenInput) (eq : other = input) (adjacent : other.source = input.symm.target) :
-      input.symm.comp other adjacent = input.symm.comp input input.symm_target.symm := by
-    subst other
-    rfl
-  exact (compose _ input.symm_symm input.symm.symm_source).symm.trans
-    (input.symm.comp_symm.trans (congrArg RankTenInput.refl input.symm_source))
-
-/-- Starting a checked composite with the identity leaves the step unchanged. -/
-theorem RankTenInput.refl_comp (input : RankTenInput) (first : RankTenBoundaryCoordinates) (agrees : input.source = first) :
-    (RankTenInput.refl first).comp input (agrees.trans (RankTenInput.refl_target first).symm) = input := by
-  subst first
-  apply RankTenInput.ext
-  · rfl
-  · exact RankTenInput.comp_target _ _ _
-  · change HEq ((⟨.preserving, ⟨0, input.source.shape.history.base_pos⟩⟩ :
-      BoundaryMarking input.source.shape.n).comp input.marking) input.marking
-    apply heq_of_eq
-    rcases input.marking with ⟨orientation, shift⟩
-    cases orientation <;> simp [BoundaryMarking.comp]
-  · rw [RankTenInput.comp_pullback]
-    exact Matrix.one_mul _
-
-/-- Composition is associative on checked maps, including their directed boundary markings. -/
-theorem RankTenInput.comp_assoc (a b c : RankTenInput) (ab : b.source = a.target) (bc : c.source = b.target) :
-    (a.comp b ab).comp c (bc.trans (RankTenInput.comp_target a b ab).symm) =
-      a.comp (b.comp c bc) ((RankTenInput.comp_source b c bc).trans ab) := by
-  apply RankTenInput.ext
-  · simp
-  · simp
-  · let h := (congrArg (fun data : RankTenBoundaryCoordinates => data.shape.n) ab).trans a.boundary_size
-    let g := (congrArg (fun data : RankTenBoundaryCoordinates => data.shape.n) bc).trans b.boundary_size
-    change HEq ((a.marking.comp (b.marking.transport h)).comp (c.marking.transport (g.trans h)))
-      (a.marking.comp ((b.marking.comp (c.marking.transport g)).transport h))
-    apply heq_of_eq
-    rw [BoundaryMarking.comp_assoc, BoundaryMarking.transport_comp, BoundaryMarking.transport_transport]
-  · simp only [RankTenInput.comp_pullback, Matrix.mul_assoc]
-
-/-- A checked composite ends with the same map after appending the identity. -/
-theorem RankTenInput.comp_refl (input : RankTenInput) :
-    input.comp (RankTenInput.refl input.target) (RankTenInput.refl_source _) = input := by
-  apply RankTenInput.ext
-  · rfl
-  · rfl
-  · change HEq (input.marking.comp ⟨.preserving, ⟨0, input.source.shape.history.base_pos⟩⟩) input.marking
-    apply heq_of_eq
-    obtain ⟨orientation, shift⟩ := input.marking
-    have := shift.neZero
-    cases orientation <;> simp [BoundaryMarking.comp, BoundaryMarking.vertices, Equiv.trans_apply]
-  · rw [RankTenInput.comp_pullback]
-    exact Matrix.mul_one _
 
 /-- A verified boundary permutation preserves the sum of the minimal boundary classes. -/
 theorem RankTenInput.preserves_delta (input : RankTenInput) :

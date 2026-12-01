@@ -247,7 +247,8 @@ private theorem HistoryOrder.structuralStep (source : ValidatedPresentation) (or
       R.val (t.boundaryAt i) = source.contracted.boundaryAt (marking.vertices (finCongr rfl i)) := by
     rw [BoundaryMarking.vertices_preserving_zero]
     exact order.restriction_boundaryAt source.contraction_eq computed i
-  have charges : order.shape.HasRankTwoCharges := source.chargesRankTwo
+  have charges : order.shape.HasRankTwoCharges :=
+    order.shape.hasRankTwoCharges_iff.mpr (source.shape.hasRankTwoCharges_iff.mp source.chargesRankTwo)
   obtain ⟨step, seen⟩ := StructuralInput.validateAuxiliaryMove_ofEquiv source charges rfl marking
     (LinearEquiv.refl ℤ _) t computed R.val pairing boundary R.property
   refine ⟨step, ?_⟩
@@ -293,7 +294,7 @@ private def HistoryOrder.step (source : RankTenBoundaryCoordinates) (order : His
   have hs : action.source = source := RankTenInput.ofLinearEquiv_source
   have ht : action.target = target := RankTenInput.ofLinearEquiv_target
   have hm : action.HasIdentityMarking := by
-    unfold RankTenInput.HasIdentityMarking
+    apply action.hasIdentityMarking_iff.mpr
     have chosen : HEq action.marking marking := RankTenInput.ofLinearEquiv_marking
     exact eq_of_heq (chosen.trans (BoundaryMarking.heq_of_fields
       (congrArg (fun d : RankTenBoundaryCoordinates => d.shape.n) hs.symm) rfl rfl))

@@ -391,7 +391,7 @@ theorem weightedBoundary_pair_boundary (c : RankTenBoundaryCoordinates) (u : Fin
       (c.shape.weightedBoundary) (c.shape.boundaryClass u) = 0 := by
   let s := c.contracted
   have symm := Matrix.isSymm_toBilin'_iff_isSymm.mpr (c.shape.fan.gram_isSymm c.shape.labels.size)
-  rw [symm.eq, ← c.identities.1, s.projection_pairing]
+  rw [symm.eq, ← c.identities.embedding_delta, s.projection_pairing]
   let j := c.shape.rayOfVertex.symm u
   rw [← c.shape.rayOfVertex.apply_symm_apply u]
   rcases s.projected_boundary j with hz | hm

@@ -331,7 +331,7 @@ theorem commonPlaneDegree_spec (p : ValidatedPresentation)
   have negative : H (-p.boundarySum) < 0 := by
     change s.gram.toBilin' (s.projection A) (-p.boundarySum) < 0
     rw [map_neg, neg_lt_zero, ← s.projection_pairing]
-    exact (coordinates_identities p.contraction_eq).1.symm ▸ positive_boundary
+    exact (coordinates_identities p.contraction_eq).embedding_delta.symm ▸ positive_boundary
   change x ∉ s.numericalMonoid ↔ -p.boundarySum - x ∈ s.numericalMonoid
   refine ⟨one_side.resolve_left, fun opposite mem => ?_⟩
   have current := nonnegative x mem

@@ -22,10 +22,10 @@ public section
 namespace ClusterFactorization
 
 /-- Identities relating the contracted boundary to the auxiliary boundary and canonical class. -/
-@[expose] def CoordinateIdentities (p : PresentationShape) {d : ℕ} (state : Boundary.Coordinates p d)
-    (delta : Fin d → ℤ) : Prop :=
-  state.embedding delta = p.weightedBoundary ∧
-  p.canonicalClass = -state.embedding delta + (state.exceptional.map Prod.snd).sum
+structure CoordinateIdentities (p : PresentationShape) {d : ℕ} (state : Boundary.Coordinates p d)
+    (delta : Fin d → ℤ) : Prop where
+  embedding_delta : state.embedding delta = p.weightedBoundary
+  canonicalClass_eq : p.canonicalClass = -state.embedding delta + (state.exceptional.map Prod.snd).sum
 
 namespace Boundary
 
@@ -139,7 +139,7 @@ theorem Coordinates.orthogonalCoordinates_canonicalClass {p : PresentationShape}
     s.orthogonalCoordinates p.canonicalClass = (-(∑ j, s.boundaryAt j), fun _ => 1) := by
   apply s.orthogonalCoordinates.symm.injective
   rw [s.orthogonalCoordinates.symm_apply_apply, s.orthogonalCoordinates_symm_apply,
-    (coordinates_identities checked).2]
+    (coordinates_identities checked).canonicalClass_eq]
   simp only [map_neg, one_smul, ← List.ofFn_getElem_eq_map, List.sum_ofFn]
   rfl
 

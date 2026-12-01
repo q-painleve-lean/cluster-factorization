@@ -51,7 +51,7 @@ theorem RankTenBoundaryCoordinates.delta_isCharacteristic (data : RankTenBoundar
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hy
     exact s.projection_exceptional a ha
   have projected : s.projection data.shape.canonicalClass = -data.delta := by
-    rw [data.identities.2, map_add, map_neg, s.project_embed, vanishes, add_zero]
+    rw [data.identities.canonicalClass_eq, map_add, map_neg, s.project_embed, vanishes, add_zero]
   apply BilinForm.isCharacteristic_neg_iff.mp
   apply BilinForm.isCharacteristic_iff.mpr
   intro x

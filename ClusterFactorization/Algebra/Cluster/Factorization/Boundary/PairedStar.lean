@@ -27,7 +27,7 @@ def ReplayedSide.appendStar {start : ValidatedPresentation} {finish : Presentati
   let endpoint := previous.action.val.target
   let step := PresentationShape.starStructuralStep endpoint edge
   let out := previous.append step.source_eq (Move.interpretStructural_starAt endpoint edge)
-    step.marking_eq step.admissible
+    step.hasIdentityMarking step.admissible
   ⟨out.word, out.action, out.replayed, step.target_shape, out.marking, out.admissible⟩
 
 private def ReplayedSide.appendStar_inverse {start : ValidatedPresentation} {finish : PresentationShape}
@@ -430,14 +430,16 @@ theorem prepareRoot_pairing_coordinates (marking : input.HasIdentityMarking) {so
   intro front hfront
   cases front with
   | present rest =>
-    dsimp only [pairing, prepareRootAt, Fan.StarPath.Front.PreservesCoordinates] at hfront ⊢
+    dsimp only [pairing, prepareRootAt]
+    simp only [Fan.StarPath.Front.present_preservesCoordinates] at hfront
     have same : rest.pullback p.labels.size (sourceBase.starPullback root p.labels.size (x _)) =
         source.pullback p.labels.size (x _) := hfront p.labels.size
     simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, ← Fan.starPullback_apply]
     exact congrArg ((p.fan.gram p.labels.size).toBilin'
       (s.pullback marking (target.pullback q.labels.size (y _)))) same
   | intact pos _ _ rest =>
-    dsimp only [pairing, prepareRootAt, Fan.StarPath.Front.PreservesCoordinates] at hfront ⊢
+    dsimp only [pairing, prepareRootAt]
+    simp only [Fan.StarPath.Front.intact_preservesCoordinates] at hfront
     let edge := p.rayOfVertex.symm pos
     let other := s.correspondingEdge edge
     let pp := p.starSubdivide edge

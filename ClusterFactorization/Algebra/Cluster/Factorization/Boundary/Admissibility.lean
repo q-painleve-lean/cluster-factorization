@@ -192,7 +192,7 @@ private theorem StructuralInput.Admissible.extendByExceptional_mem_exceptionals
       rfl
   have minimal : input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals ↔
       x ∈ input.target.positiveNumericalExceptionals := by
-    rw [← valid.2]
+    rw [← valid.image_positiveNumericalExceptionals]
     constructor
     · rintro ⟨y, mem, eq⟩
       exact input.pullbackEquiv.injective eq ▸ mem

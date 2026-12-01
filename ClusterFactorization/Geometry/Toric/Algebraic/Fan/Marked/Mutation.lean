@@ -181,7 +181,7 @@ theorem MutationResult.hasRankTwoCharges {p : PresentationShape} {k : Fin p.labe
     simpa only [a, v, charge, Equiv.apply_symm_apply] using
       p.fan.smoothCycle.det_succ ((finRotate p.fan.rays.size).symm p.labels[k])
   have transverse : ∃ i, rayDet (p.charge i) v ≠ 0 := by
-    obtain ⟨i, j, independent⟩ := rankTwo
+    obtain ⟨i, j, independent⟩ := (p.hasRankTwoCharges_iff).mp rankTwo
     by_contra! h
     have parallel (l : Fin p.labels.size) : p.charge l = rayDet a (p.charge l) • v := by
       have coords := Fan.determinant_coordinates a v (p.charge l) ha
@@ -194,6 +194,7 @@ theorem MutationResult.hasRankTwoCharges {p : PresentationShape} {k : Fin p.labe
   obtain ⟨i, transverse⟩ := transverse
   have other : i ≠ k := fun eq => transverse (by subst i; exact rayDet_self _)
   let e := finCongr r.labels_size.symm
+  apply r.shape.hasRankTwoCharges_iff.mpr
   refine ⟨e i, e k, ?_⟩
   have ith := r.charges_eq i
   have kth := r.charges_eq k

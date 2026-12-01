@@ -562,6 +562,7 @@ private theorem Presentation.shape_rankTwo (p : Presentation) (valid : p.Valid) 
   obtain ⟨u, hu, v, hv, independent⟩ := (p.validData valid).rankTwo
   obtain ⟨i, hi⟩ := List.mem_iff_get.mp hu
   obtain ⟨j, hj⟩ := List.mem_iff_get.mp hv
+  apply (p.shape valid).hasRankTwoCharges_iff.mpr
   refine ⟨finCongr (p.shape_labels_size valid).symm i, finCongr (p.shape_labels_size valid).symm j, ?_⟩
   rw [p.shape_charge valid, p.shape_charge valid, show p.labels[i] = u from hi,
     show p.labels[j] = v from hj, ← det_eq_rayDet]
@@ -2565,7 +2566,8 @@ private theorem encodedTransition_comp (a b : StructuralInput) (adjacent : b.sou
   have marking :
       encodeMarking (a.comp b rfl).marking =
         (encodeMarking a.marking).comp (encodeMarking b.marking) p.boundaryRays.length := by
-    change encodeMarking (a.marking.comp (b.marking.transport a.sameBoundarySize)) = _
+    refine (congrArg (fun m : BoundaryMarking a.source.shape.n => encodeMarking m)
+      (a.comp_marking_eq b rfl)).trans ?_
     rw [encodeMarking_comp, encodeMarking_transport, encodedBoundaryCount a.source]
   change Transition.mk r _ _ = Transition.mk r _ _
   exact congrArg₂ (fun map marking => Transition.mk r map marking)

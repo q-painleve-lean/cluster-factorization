@@ -84,8 +84,12 @@ structure StructuralInput where
       t.boundaryAt matrix
 
 /-- The boundary directions and its starting vertex are unchanged by this marking. -/
-@[expose] def StructuralInput.HasIdentityMarking (input : StructuralInput) : Prop :=
+def StructuralInput.HasIdentityMarking (input : StructuralInput) : Prop :=
   input.marking = ⟨.preserving, ⟨0, input.source.shape.history.base_pos⟩⟩
+
+theorem StructuralInput.hasIdentityMarking_iff (input : StructuralInput) :
+    input.HasIdentityMarking ↔
+      input.marking = ⟨.preserving, ⟨0, input.source.shape.history.base_pos⟩⟩ := Iff.rfl
 
 /-- The checked matrix acts from the target's own coordinate type to the source's. -/
 @[expose] def StructuralInput.pullbackEquiv (input : StructuralInput) :
@@ -295,6 +299,13 @@ def StructuralInput.ofMarkedAuxiliary {q : PresentationShape}
   simpa only [marking, BoundaryMarking.vertices_preserving_zero, finCongr_refl, Equiv.refl_apply] using
     BoundaryPullback.refl p.contracted.gram p.contracted.boundaryAt
 
+theorem StructuralInput.refl_marking (p : Boundary.ValidatedPresentation) :
+    (StructuralInput.refl p).marking = ⟨.preserving, ⟨0, p.shape.history.base_pos⟩⟩ := rfl
+
+@[simp] theorem StructuralInput.refl_hasIdentityMarking (p : Boundary.ValidatedPresentation) :
+    (StructuralInput.refl p).HasIdentityMarking :=
+  (StructuralInput.refl p).hasIdentityMarking_iff.mpr (StructuralInput.refl_marking p)
+
 /-- Invert the structural isometry and its signed boundary marking. -/
 @[expose] def StructuralInput.symm (input : StructuralInput) : StructuralInput := by
   let size := input.sameBoundarySize.symm
@@ -319,12 +330,12 @@ def StructuralInput.ofMarkedAuxiliary {q : PresentationShape}
   unfold StructuralInput.symm
   apply StructuralInput.ofLinearEquiv_pullbackEquiv
 
+theorem StructuralInput.symm_marking (input : StructuralInput) :
+    input.symm.marking = input.marking.symm.transport input.sameBoundarySize.symm := rfl
+
 theorem StructuralInput.symm_hasIdentityMarking (input : StructuralInput)
     (marking : input.HasIdentityMarking) : input.symm.HasIdentityMarking := by
-  unfold HasIdentityMarking at marking
-  change input.marking.symm.transport input.sameBoundarySize.symm =
-    (⟨.preserving, ⟨0, input.target.shape.history.base_pos⟩⟩ : BoundaryMarking input.target.shape.n)
-  rw [marking]
+  rw [hasIdentityMarking_iff, input.symm_marking, input.hasIdentityMarking_iff.mp marking]
   apply congrArg (BoundaryMarking.mk .preserving)
   apply Fin.ext
   have := (⟨0, input.source.shape.history.base_pos⟩ : Fin input.source.shape.n).neZero
@@ -379,14 +390,16 @@ theorem StructuralInput.comp_pullbackEquiv (first second : StructuralInput) (adj
   unfold StructuralInput.comp
   apply StructuralInput.ofLinearEquiv_pullbackEquiv
 
+theorem StructuralInput.comp_marking_eq (first second : StructuralInput)
+    (adjacent : second.source = first.target) :
+    (first.comp second adjacent).marking = first.marking.comp (second.marking.transport
+      ((congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) adjacent).trans first.sameBoundarySize)) := rfl
+
 theorem StructuralInput.comp_hasIdentityMarking {first second : StructuralInput}
     (adjacent : second.source = first.target) (a : first.HasIdentityMarking)
     (b : second.HasIdentityMarking) : (first.comp second adjacent).HasIdentityMarking := by
-  let mid := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) adjacent).trans first.sameBoundarySize
-  change first.marking.comp (second.marking.transport mid) =
-    ⟨.preserving, ⟨0, first.source.shape.history.base_pos⟩⟩
-  unfold HasIdentityMarking at a b
-  rw [a, b]
+  rw [hasIdentityMarking_iff, first.comp_marking_eq second adjacent,
+    first.hasIdentityMarking_iff.mp a, second.hasIdentityMarking_iff.mp b]
   simp only [BoundaryMarking.transport, BoundaryMarking.comp, ite_true, BoundaryMarking.vertices_preserving_zero]
   congr
 
@@ -404,8 +417,8 @@ theorem StructuralInput.comp_marking {first second : StructuralInput} (adjacent 
   have together : m.transport size = left.comp right := by
     unfold m
     rw [BoundaryMarking.transport_comp, BoundaryMarking.transport_transport, hl', hr']
-  change HEq m (left.comp right)
-  exact (m.transport_heq size).trans (heq_of_eq together)
+  exact (heq_of_eq (first.comp_marking_eq second adjacent)).trans
+    ((m.transport_heq size).trans (heq_of_eq together))
 
 /-- Compose checked auxiliary restrictions that keep the directed marking. -/
 def StructuralInput.AuxiliaryRestriction.comp {source : Boundary.ValidatedPresentation}
@@ -488,8 +501,11 @@ theorem StructuralInput.ext {a b : StructuralInput}
 theorem StructuralInput.comp_refl (a : StructuralInput) :
     a.comp (StructuralInput.refl a.target) rfl = a := by
   refine StructuralInput.ext rfl rfl ?_ ?_
-  · change HEq (a.marking.comp ⟨.preserving, ⟨0, a.source.shape.history.base_pos⟩⟩) a.marking
-    apply heq_of_eq
+  · apply heq_of_eq
+    refine (a.comp_marking_eq (StructuralInput.refl a.target) rfl).trans ?_
+    rw [refl_marking]
+    -- Transporting the identity marking casts the zero vertex to the source numbering.
+    change a.marking.comp ⟨.preserving, ⟨0, a.source.shape.history.base_pos⟩⟩ = a.marking
     obtain ⟨orientation, shift⟩ := a.marking
     have := shift.neZero
     cases orientation <;> simp [BoundaryMarking.comp, BoundaryMarking.vertices, Equiv.trans_apply]
@@ -505,9 +521,12 @@ theorem StructuralInput.comp_refl (a : StructuralInput) :
 theorem StructuralInput.refl_comp (a : StructuralInput) :
     (StructuralInput.refl a.source).comp a rfl = a := by
   refine StructuralInput.ext rfl rfl ?_ ?_
-  · change HEq ((⟨.preserving, ⟨0, a.source.shape.history.base_pos⟩⟩ :
-      BoundaryMarking a.source.shape.n).comp a.marking) a.marking
-    apply heq_of_eq
+  · apply heq_of_eq
+    refine ((StructuralInput.refl a.source).comp_marking_eq a rfl).trans ?_
+    rw [refl_marking]
+    -- The intermediate numbering is the source numbering, so this transport is the identity.
+    change (⟨.preserving, ⟨0, a.source.shape.history.base_pos⟩⟩ :
+      BoundaryMarking a.source.shape.n).comp a.marking = a.marking
     rcases a.marking with ⟨orientation, shift⟩
     cases orientation <;> simp [BoundaryMarking.comp]
   · apply heq_of_eq
@@ -524,11 +543,15 @@ theorem StructuralInput.comp_assoc (a b c : StructuralInput)
     (ab : b.source = a.target) (bc : c.source = b.target) :
     (a.comp b ab).comp c bc = a.comp (b.comp c bc) ab := by
   refine StructuralInput.ext rfl rfl ?_ ?_
-  · let h := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) ab).trans a.sameBoundarySize
+  · apply heq_of_eq
+    refine ((a.comp b ab).comp_marking_eq c bc).trans ?_
+    refine Eq.trans ?_ (a.comp_marking_eq (b.comp c bc) ab).symm
+    rw [a.comp_marking_eq b ab, b.comp_marking_eq c bc]
+    let h := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) ab).trans a.sameBoundarySize
     let g := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) bc).trans b.sameBoundarySize
-    change HEq ((a.marking.comp (b.marking.transport h)).comp (c.marking.transport (g.trans h)))
-      (a.marking.comp ((b.marking.comp (c.marking.transport g)).transport h))
-    apply heq_of_eq
+    -- Express the nested transport in terms of the two intermediate boundary sizes.
+    change (a.marking.comp (b.marking.transport h)).comp (c.marking.transport (g.trans h)) =
+      a.marking.comp ((b.marking.comp (c.marking.transport g)).transport h)
     rw [BoundaryMarking.comp_assoc, BoundaryMarking.transport_comp, BoundaryMarking.transport_transport]
   · apply heq_of_eq
     let e := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ)
@@ -555,9 +578,11 @@ theorem StructuralInput.comp_congr {a a' b b' : StructuralInput} (left : a = a')
 theorem StructuralInput.comp_symm (a : StructuralInput) :
     a.comp a.symm rfl = StructuralInput.refl a.source := by
   refine StructuralInput.ext rfl rfl ?_ ?_
-  · change HEq (a.marking.comp ((a.marking.symm.transport a.sameBoundarySize.symm).transport a.sameBoundarySize))
-      (StructuralInput.refl a.source).marking
-    apply heq_of_eq
+  · apply heq_of_eq
+    refine (a.comp_marking_eq a.symm rfl).trans ?_
+    rw [a.symm_marking, refl_marking]
+    -- The intermediate boundary of the inverse is the target boundary of a.
+    change a.marking.comp ((a.marking.symm.transport a.sameBoundarySize.symm).transport a.sameBoundarySize) = _
     rw [BoundaryMarking.transport_transport]
     exact a.marking.comp_symm a.source.shape.history.base_pos
   · apply heq_of_eq
@@ -583,8 +608,11 @@ theorem StructuralInput.comp_cancel_right (a b : StructuralInput) (adjacent : b.
 
 @[simp] theorem StructuralInput.symm_symm (a : StructuralInput) : a.symm.symm = a := by
   refine StructuralInput.ext rfl rfl ?_ ?_
-  · change HEq ((a.marking.symm.transport a.sameBoundarySize.symm).symm.transport a.sameBoundarySize) a.marking
-    apply heq_of_eq
+  · apply heq_of_eq
+    refine a.symm.symm_marking.trans ?_
+    rw [a.symm_marking]
+    -- The inverse reverses the equality between the two numbering sizes.
+    change ((a.marking.symm.transport a.sameBoundarySize.symm).symm.transport a.sameBoundarySize) = a.marking
     simp only [BoundaryMarking.symm_transport, BoundaryMarking.symm_symm, BoundaryMarking.transport_transport]
     rfl
   · apply heq_of_eq
@@ -635,14 +663,18 @@ theorem StructuralInput.symm_comp (first second : StructuralInput) (adjacent : s
     (first.comp second adjacent).symm = second.symm.comp first.symm adjacent.symm := by
   refine StructuralInput.ext (a := (first.comp second adjacent).symm)
     (b := second.symm.comp first.symm adjacent.symm) rfl rfl ?_ ?_
-  · let mid := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) adjacent).trans first.sameBoundarySize
+  · apply heq_of_eq
+    refine (first.comp second adjacent).symm_marking.trans ?_
+    refine Eq.trans ?_ (second.symm.comp_marking_eq first.symm adjacent.symm).symm
+    rw [first.comp_marking_eq second adjacent, first.symm_marking, second.symm_marking]
+    let mid := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) adjacent).trans first.sameBoundarySize
     let total := second.sameBoundarySize.trans mid
     let back := (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) adjacent.symm).trans
       second.sameBoundarySize.symm
-    change HEq ((first.marking.comp (second.marking.transport mid)).symm.transport total.symm)
-      ((second.marking.symm.transport second.sameBoundarySize.symm).comp
-        ((first.marking.symm.transport first.sameBoundarySize.symm).transport back))
-    apply heq_of_eq
+    -- In the reverse order, the common numbering runs from the old middle to the old target.
+    change ((first.marking.comp (second.marking.transport mid)).symm.transport total.symm) =
+      (second.marking.symm.transport second.sameBoundarySize.symm).comp
+        ((first.marking.symm.transport first.sameBoundarySize.symm).transport back)
     simp only [BoundaryMarking.symm_comp, BoundaryMarking.symm_transport, BoundaryMarking.transport_comp,
       BoundaryMarking.transport_transport]
   · apply heq_of_eq

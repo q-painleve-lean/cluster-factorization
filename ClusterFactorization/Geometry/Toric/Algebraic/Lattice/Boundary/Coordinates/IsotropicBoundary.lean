@@ -51,7 +51,7 @@ theorem Coordinates.exists_exceptional_eq_add_zsmul_of_boundary_orthogonal
     exact (s.decomposition e).trans (congrArg (e + ·) (by
       exact congrArg List.sum (List.ofFn_getElem_eq_map s.exceptional
         (fun entry => B e entry.2 • entry.2)).symm))
-  have hzval : z = p.weightedBoundary := identities.1
+  have hzval : z = p.weightedBoundary := identities.embedding_delta
   have cz : B e z = 0 := by
     rw [hs.eq, hzval]
     exact zero
@@ -68,7 +68,7 @@ theorem Coordinates.exists_exceptional_eq_add_zsmul_of_boundary_orthogonal
     p.fan.gram_isotropic_orthogonal p.labels.size z (s.embedding x) zne zsquare horth
   have hsum : (∑ i, n i) = 1 := by
     have hK : p.canonicalClass = -z + ∑ i, P i := by
-      rw [← Fin.sum_ofFn, identities.2]
+      rw [← Fin.sum_ofFn, identities.canonicalClass_eq]
       congr 1
       exact congrArg List.sum (List.ofFn_getElem_eq_map s.exceptional Prod.snd).symm
     change B p.canonicalClass e = -1 at canonical
@@ -125,8 +125,8 @@ private theorem nodeClass_lt_totalBoundary {p : PresentationShape} {d : ℕ} {s 
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hv
     exact hn q hq
   have hK : L p.canonicalClass = -L p.weightedBoundary + (E.map fun v => L v.2).sum := by
-    have hcan := identities.2
-    rw [identities.1] at hcan
+    have hcan := identities.canonicalClass_eq
+    rw [identities.embedding_delta] at hcan
     change p.canonicalClass = -p.weightedBoundary + (E.map Prod.snd).sum at hcan
     rw [hcan, map_add, map_neg, map_list_sum, List.map_map, Function.comp_def]
   have hstrict : L p.canonicalClass < 0 := by

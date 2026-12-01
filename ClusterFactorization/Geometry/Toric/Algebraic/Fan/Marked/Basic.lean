@@ -77,12 +77,15 @@ theorem charge_ne_zero (p : PresentationShape) (i : Fin p.labels.size) : p.charg
   simp [hz, rayDet, Matrix.det_fin_two_of] at hd
 
 /-- Two independent supporting rays certify that the charge image has rank two. -/
-@[expose] def HasRankTwoCharges (p : PresentationShape) : Prop :=
+def HasRankTwoCharges (p : PresentationShape) : Prop :=
   ∃ i j : Fin p.labels.size, rayDet (p.charge i) (p.charge j) ≠ 0
 
-instance (p : PresentationShape) : Decidable p.HasRankTwoCharges := by
-  unfold HasRankTwoCharges
-  infer_instance
+theorem hasRankTwoCharges_iff (p : PresentationShape) :
+    p.HasRankTwoCharges ↔ ∃ i j : Fin p.labels.size, rayDet (p.charge i) (p.charge j) ≠ 0 :=
+  Iff.rfl
+
+instance (p : PresentationShape) : Decidable p.HasRankTwoCharges :=
+  decidable_of_iff _ (p.hasRankTwoCharges_iff).symm
 
 /-- The vertex-to-ray correspondence is addition by the stored offset modulo the cycle length. -/
 theorem rayOfVertex_val (p : PresentationShape) (i : Fin p.cycle.vertices.length) :
@@ -153,7 +156,7 @@ theorem starSubdivide_charge (p : PresentationShape) (edge : Fin p.cycle.vertice
 /-- A star subdivision preserves two linearly independent charges. -/
 theorem starSubdivide_hasRankTwoCharges (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
     (charges : p.HasRankTwoCharges) : (p.starSubdivide edge).HasRankTwoCharges := by
-  obtain ⟨i, j, independent⟩ := charges
+  obtain ⟨i, j, independent⟩ := (p.hasRankTwoCharges_iff).mp charges
   let e := finCongr (p.starSubdivide_labelCount edge).symm
   exact ⟨e i, e j, by rw [p.starSubdivide_charge edge i, p.starSubdivide_charge edge j]; exact independent⟩
 

@@ -229,7 +229,7 @@ noncomputable def chargeDualTorsionEquivZMod (i : Fin p.labels.size) (positive :
 end PresentationShape
 
 theorem PresentationShape.chargeIndex_pos {p : PresentationShape} (rankTwo : p.HasRankTwoCharges) : 0 < p.chargeIndex := by
-  obtain ⟨i, j, nonzero⟩ := rankTwo
+  obtain ⟨i, j, nonzero⟩ := (p.hasRankTwoCharges_iff).mp rankTwo
   by_contra! h
   have zero : p.chargeIndex = 0 := Nat.eq_zero_of_le_zero h
   have divides := (p.dvd_chargeIndex_iff (p.chargeIndex : ℤ)).mp dvd_rfl i j
@@ -241,7 +241,7 @@ of the ray lattice by its integral charge image. -/
 theorem PresentationShape.card_chargeQuotient {p : PresentationShape} (rankTwo : p.HasRankTwoCharges) :
     Nat.card ((ℤ × ℤ) ⧸ (chargeMap p.charge).range) = p.chargeIndex := by
   have existsLabel : Nonempty (Fin p.labels.size) := by
-    obtain ⟨i, _, _⟩ := rankTwo
+    obtain ⟨i, _, _⟩ := p.hasRankTwoCharges_iff.mp rankTwo
     exact ⟨i⟩
   obtain ⟨i⟩ := existsLabel
   have : NeZero p.chargeIndex := ⟨(PresentationShape.chargeIndex_pos rankTwo).ne'⟩
@@ -276,7 +276,7 @@ theorem Boundary.Coordinates.card_boundarySaturationQuotient {p : PresentationSh
     Nat.card (data.saturatedBoundarySpan ⧸ data.boundarySpan.comap data.saturatedBoundarySpan.subtype) =
       p.chargeIndex := by
   have existsLabel : Nonempty (Fin p.labels.size) := by
-    obtain ⟨i, _, _⟩ := rankTwo
+    obtain ⟨i, _, _⟩ := p.hasRankTwoCharges_iff.mp rankTwo
     exact ⟨i⟩
   obtain ⟨i⟩ := existsLabel
   have : NeZero p.chargeIndex := ⟨(PresentationShape.chargeIndex_pos rankTwo).ne'⟩

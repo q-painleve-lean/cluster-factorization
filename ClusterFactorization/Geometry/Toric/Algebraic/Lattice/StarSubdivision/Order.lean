@@ -128,13 +128,28 @@ private theorem pullback_castBase {f f' g : Fan} (h : f = f') (path : StarPath f
 
 /-- The pullback from the old base and, for an intact edge, the new orthogonal
 corner coordinate are preserved by bringing a root to the front. -/
-@[expose] def Front.PreservesCoordinates {f g : Fan} {path : StarPath f g} {edge : Fin f.rays.size}
+def Front.PreservesCoordinates {f g : Fan} {path : StarPath f g} {edge : Fin f.rays.size}
     (front : path.Front edge) (r : ℕ) (x : f.Coordinates r) (m : ℤ) : Prop :=
   match front with
   | .present tail => tail.pullback r (f.starPullback edge r x) = path.pullback r x
   | .intact position _ _ tail =>
     tail.pullback r (f.starCoordinatesEquiv edge r (x, m)) =
       g.starCoordinatesEquiv position r (path.pullback r x, m)
+
+@[simp] theorem Front.present_preservesCoordinates {f g : Fan} {path : StarPath f g}
+    {edge : Fin f.rays.size} (tail : StarPath (f.starSubdivide edge) g)
+    (r : ℕ) (x : f.Coordinates r) (m : ℤ) :
+    (Front.present tail : path.Front edge).PreservesCoordinates r x m ↔
+      tail.pullback r (f.starPullback edge r x) = path.pullback r x := Iff.rfl
+
+@[simp] theorem Front.intact_preservesCoordinates {f g : Fan} {path : StarPath f g}
+    {edge : Fin f.rays.size} (position : Fin g.rays.size)
+    (left : g.rays[position] = f.rays[edge]) (right : g.rays[finRotate _ position] = f.rays[finRotate _ edge])
+    (tail : StarPath (f.starSubdivide edge) (g.starSubdivide position))
+    (r : ℕ) (x : f.Coordinates r) (m : ℤ) :
+    (Front.intact position left right tail : path.Front edge).PreservesCoordinates r x m ↔
+      tail.pullback r (f.starCoordinatesEquiv edge r (x, m)) =
+        g.starCoordinatesEquiv position r (path.pullback r x, m) := Iff.rfl
 
 /-- Reordering or inserting a root preserves the base pullback and transports the new corner. -/
 theorem front_coordinates {f g : Fan} (path : StarPath f g) (edge : Fin f.rays.size)
@@ -204,7 +219,7 @@ theorem front_intact_retainedCorners {f g : Fan} (path : StarPath f g) (edge : F
     cases branch with
     | present _ => trivial
     | intact pos left right rest =>
-      dsimp only [Front.PreservesCoordinates] at pull
+      simp only [Front.intact_preservesCoordinates] at pull
       obtain ⟨hl, ray, exception⟩ := htail
       let adjusted : StarPath ((f.starSubdivide edge).starSubdivide j') (g.starSubdivide pos) := swap ▸ rest
       let e := congrArg List.length (edges_castBase swap rest)
