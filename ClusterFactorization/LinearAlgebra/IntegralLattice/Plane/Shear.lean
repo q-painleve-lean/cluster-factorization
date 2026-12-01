@@ -10,6 +10,7 @@ public import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Determina
 public import Mathlib.Algebra.Order.Group.Unbundled.Abs
 
 import Mathlib.Algebra.Module.Prod
+import Mathlib.LinearAlgebra.Prod
 import Mathlib.Tactic.Ring
 
 /-! # Piecewise-linear shears of the integer plane -/
@@ -100,5 +101,20 @@ theorem shearRay_neg_shearRay (u v : ℤ × ℤ) :
   rw [rayDet_neg_right, det_through_shear, posPart_neg, smul_neg]
   rw [shearRay_def]
   rw [← sub_eq_add_neg, add_sub_assoc, ← sub_smul, posPart_sub_negPart]
+
+/-- A horizontal shear followed by multiplication of the second coordinate by a unit. -/
+def signedShear (s : ℤˣ) (k : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
+  (LinearEquiv.prodComm ℤ ℤ ℤ).trans
+    (((s.mulLeftLinearEquiv ℤ ℤ).skewProd (LinearEquiv.refl ℤ ℤ) (k • LinearMap.id)).trans
+      (LinearEquiv.prodComm ℤ ℤ ℤ))
+
+theorem signedShear_apply (s : ℤˣ) (k : ℤ) (x : ℤ × ℤ) :
+    signedShear s k x = (x.1 + k * x.2, (s : ℤ) * x.2) := by
+  simp [signedShear, LinearEquiv.skewProd_apply]
+
+theorem rayDet_signedShear (s : ℤˣ) (k : ℤ) (x y : ℤ × ℤ) :
+    rayDet (signedShear s k x) (signedShear s k y) = (s : ℤ) * rayDet x y := by
+  simp only [signedShear_apply, rayDet, Matrix.det_fin_two_of]
+  ring
 
 end ClusterFactorization

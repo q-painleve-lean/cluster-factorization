@@ -150,13 +150,15 @@ def RuledPreparation.descendOfSmallMultiplicities {input : StructuralInput} {k :
         2 * planeDegree _ next.source (next.synchronized.goalClass marking next.target) <
           3 * (s.coefficients marking).sectionCoeff } := by
   have exits : (k = 0 ∧ (s.coefficients marking).fiberCoeff < (s.coefficients marking).sectionCoeff) ∨
-      (k = 1 ∧ 2 * (s.coefficients marking).fiberCoeff < 3 * (s.coefficients marking).sectionCoeff) :=
-    s.synchronized.ruled_no_high marking valid s.frame s.source s.target small
+      (k = 1 ∧ 2 * (s.coefficients marking).fiberCoeff < 3 * (s.coefficients marking).sectionCoeff) := by
+    rw [RuledPreparation.coefficients_def] at small ⊢
+    exact s.synchronized.ruled_no_high marking valid s.frame s.source s.target small
   if zero : k = 0 then
     subst k
     let next : RuledPreparation input 0 := {s with frame := hirzebruchRulingSwap.trans s.frame}
-    have exchanged : (next.coefficients marking).sectionCoeff = (s.coefficients marking).fiberCoeff :=
-      (hirzebruchPathCoefficients_swap _ s.frame s.source (s.synchronized.goalClass marking s.target)).1
+    have exchanged : (next.coefficients marking).sectionCoeff = (s.coefficients marking).fiberCoeff := by
+      rw [RuledPreparation.coefficients_def, RuledPreparation.coefficients_def]
+      exact (hirzebruchPathCoefficients_swap _ s.frame s.source (s.synchronized.goalClass marking s.target)).1
     have lower := (exits.resolve_right (by omega)).2
     exact .inl ⟨next, mul_lt_mul_of_pos_left (exchanged.trans_lt lower) (by decide : (0 : ℤ) < 3)⟩
   else
@@ -165,8 +167,9 @@ def RuledPreparation.descendOfSmallMultiplicities {input : StructuralInput} {k :
     let r := ruledOneToPlane s.frame s.source
     let next := normalizePlane s.synchronized r s.target
     have d : planeDegree _ next.source (next.synchronized.goalClass marking next.target) =
-        (s.coefficients marking).fiberCoeff :=
-      (normalizePlane_degree s.synchronized marking r s.target).trans
+        (s.coefficients marking).fiberCoeff := by
+      rw [RuledPreparation.coefficients_def]
+      exact (normalizePlane_degree s.synchronized marking r s.target).trans
         (ruledOneToPlane_pairing _ s.frame s.source (s.synchronized.goalClass marking s.target))
     exact .inr ⟨next, d.symm ▸ lower⟩
 

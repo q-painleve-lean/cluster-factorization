@@ -742,13 +742,14 @@ theorem reverseOrientationStructural_spec (S : Boundary.ValidatedPresentation)
     have rays := Fan.validate_rays hf
     let q := p.reflectedPresentation f size rays
     let L := p.reflectedPullback f size rays
-    change (do let res ← (StructuralInput.validateAuxiliaryMove S q rfl
-                  ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ L).mapError PresentationShape.EquivalenceError.invalidStructure
-               pure (⟨res.val, res.property.1⟩ : {a : StructuralInput // a.source = S})) = _ at checked
     cases checkedStep : StructuralInput.validateAuxiliaryMove S q rfl
         ⟨.reversing, ⟨0, p.history.base_pos⟩⟩ L with
-    | error err => simp only [checkedStep, Except.mapError, bind, Except.bind] at checked; cases checked
+    | error err =>
+      dsimp only [q, p, L] at checkedStep
+      simp only [checkedStep, Except.mapError, bind, Except.bind] at checked
+      cases checked
     | ok res =>
+      dsimp only [q, p, L] at checkedStep
       simp only [checkedStep, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
       cases Except.ok.inj checked
       exact ⟨f, size, rays,
@@ -801,14 +802,10 @@ theorem rotateBoundaryStructural_succeeds (source : Boundary.ValidatedPresentati
     aligned.pullback aligned.pairing aligned.dimension aligned.rename aligned.minimum aligned.history aligned.boundary
   refine ⟨⟨step.input, step.restriction.source_eq⟩, ?_, step.restriction.marking_eq, step.admissible_of_numericalMonoid aligned.numerical⟩
   unfold rotateBoundaryStructural
-  change (show Except EquivalenceError {a : StructuralInput // a.source = source} from do
-    let some r := p.history.rotate shift | throw EquivalenceError.badBoundaryShift
-    let step ← (StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation r) rfl
-      ⟨.preserving, shift⟩ LinearMap.id).mapError EquivalenceError.invalidStructure
-    return ⟨step.val, step.property.1⟩) = _
-  rw [found]
+  simp only [p, found]
   have exactCheck : StructuralInput.validateAuxiliaryMove source (p.rotatedPresentation r) rfl
       ⟨.preserving, shift⟩ LinearMap.id = .ok ⟨step.input, step.restriction.source_eq, step.restriction.target_shape⟩ := checked
+  dsimp only [p] at exactCheck
   simp only [exactCheck, Except.mapError, bind, Except.bind, pure, Except.pure]
 
 /-- Reflection succeeds on every validated presentation and reverses the directed boundary. -/
@@ -838,11 +835,7 @@ theorem reverseOrientationStructural_succeeds (source : Boundary.ValidatedPresen
         .ok ⟨step.input, step.restriction.source_eq, step.restriction.target_shape⟩ := by
       rw [← p.reflectedPullbackEquiv_toLinearMap fan size rays]
       exact checked
-    change (show Except EquivalenceError {a : StructuralInput // a.source = source} from do
-      let step ← (StructuralInput.validateAuxiliaryMove source q rfl
-        ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
-        (p.reflectedPullback fan size rays)).mapError EquivalenceError.invalidStructure
-      return ⟨step.val, step.property.1⟩) = _
+    dsimp only [q, p] at exactCheck
     simp only [exactCheck, Except.mapError, bind, Except.bind, pure, Except.pure]
 
 end ClusterFactorization.PresentationShape

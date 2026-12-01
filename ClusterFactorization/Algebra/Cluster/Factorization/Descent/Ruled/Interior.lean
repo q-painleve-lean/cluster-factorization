@@ -507,6 +507,8 @@ theorem replay_coefficients {input : StructuralInput} {k : ℕ} (s : RuledPrepar
   let fields {c d : ℕ} (u : HirzebruchCoordinates c d) : ℤ × ℤ × ℤ :=
     (u.sectionCoeff, u.fiberCoeff, u.totalMultiplicity)
   have moved := s.synchronized.goalClass_mutateSource marking pivot.mutation_eq s.target
+  dsimp only
+  rw [RuledPreparation.coefficients_def]
   exact (hirzebruchPathCoefficients_toEndpoint shape frame path new).trans
     (congrArg (fields ∘ hirzebruchPathCoefficients pivot.mutation.shape side.nextIndex frame path) moved)
 
@@ -530,6 +532,7 @@ theorem replay_positiveSection {input : StructuralInput} {k : ℕ} (s : RuledPre
   change (shape ▸ new : q.LatticeCoordinates) = pivot.goalClass H at moved
   have same := centerMultiplicitiesOnRay_toEndpoint shape path new v
   rw [moved] at same
+  rw [RuledPreparation.positiveSectionMultiplicities_def, RuledPreparation.positiveSectionMultiplicities_def]
   refine same.trans ?_
   have updated := pivot.sectionMultiplicities_eq s.source H
   have old := hirzebruchPathCoefficients_centers p s.frame s.source H
@@ -601,17 +604,22 @@ end RuledInteriorMutation
   let next := pivot.replay s
   let z := pivot.coefficients s.source H
   have same := pivot.replay_coefficients s marking
-  have degree : z.sectionCoeff = y.sectionCoeff := pivot.fiberDegree_eq s.source H
+  have degree : z.sectionCoeff = y.sectionCoeff := by
+    simpa only [y, RuledPreparation.coefficients_def] using pivot.fiberDegree_eq s.source H
   have square := planeLinePullback_square _ (w.pullback_pairing marking) s.target
   have canonical := planeLinePullback_canonical _ (w.pullback_pairing marking) (w.pullback_canonical marking) s.target
-  have total : z.totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * y.labelMultiplicity i :=
-    pivot.totalMultiplicity_eq s.source H square canonical
-  have selected : y.labelMultiplicity i = centerMultiplicity p s.source H (.inr i) :=
-    congrFun (hirzebruchPathCoefficients_centers p s.frame s.source H) (.inr i)
+  have total : z.totalMultiplicity = y.totalMultiplicity + y.sectionCoeff - 2 * y.labelMultiplicity i := by
+    simpa only [y, RuledPreparation.coefficients_def] using pivot.totalMultiplicity_eq s.source H square canonical
+  have selected : y.labelMultiplicity i = centerMultiplicity p s.source H (.inr i) := by
+    dsimp only [y]
+    rw [RuledPreparation.coefficients_def]
+    exact congrFun (hirzebruchPathCoefficients_centers p s.frame s.source H) (.inr i)
   refine ⟨next, (congrArg Prod.fst same).trans degree, ?_, ?_⟩
-  · have eq := (congrArg (fun v => v.2.1) same).trans (pivot.fiberCoefficient_eq s.source H)
-    change _ = y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.labelMultiplicity i at eq
-    rwa [selected] at eq
+  · have eq : (next.coefficients marking).fiberCoeff =
+        y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.labelMultiplicity i := by
+      simpa only [y, RuledPreparation.coefficients_def] using
+        (congrArg (fun v => v.2.1) same).trans (pivot.fiberCoefficient_eq s.source H)
+    exact eq.trans (congrArg (_ - ·) selected)
   · have eq := (congrArg (fun v => v.2.2) same).trans total
     rwa [selected] at eq
 

@@ -12,6 +12,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Frame
 public import Mathlib.Algebra.Module.Torsion.Basic
 public import Mathlib.Data.ZMod.Basic
 
+import ClusterFactorization.Algebra.Module.Primitive
 import ClusterFactorization.LinearAlgebra.Quotient.Torsion
 import Mathlib.RingTheory.PrincipalIdealDomain
 import TauCeti.Algebra.Module.Torsion.Basic
@@ -33,6 +34,13 @@ def chargeSuccessorRay (i : Fin p.labels.size) : ℤ × ℤ :=
 theorem det_chargeSuccessorRay (i : Fin p.labels.size) :
     rayDet (p.charge i) (p.chargeSuccessorRay i) = 1 :=
   p.fan.smoothCycle.det_succ p.labels[i]
+
+/-- A charge is primitive because it is part of an adjacent determinant-one basis. -/
+theorem charge_isPrimitive (i : Fin p.labels.size) :
+    TauCeti.IsPrimitive (p.charge i) := by
+  refine TauCeti.isPrimitive_def.mpr ⟨-Fan.rayDetLinear (p.chargeSuccessorRay i), ?_⟩
+  simp only [LinearMap.neg_apply, Fan.rayDetLinear_apply, ← rayDet_flip (p.charge i) (p.chargeSuccessorRay i),
+    p.det_chargeSuccessorRay]
 
 /-- Compute the gcd of the absolute values of all two-column charge minors. -/
 def chargeIndex : ℕ :=

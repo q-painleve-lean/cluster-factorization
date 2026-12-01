@@ -217,16 +217,18 @@ def singleTrackedFiberExit {k : ℕ} (s : RuledPreparation input k)
   let r := ruledOneToPlane next.frame next.source
   let out := normalizePlane next.synchronized r next.target
   have outDegree : planeDegree _ out.source (out.synchronized.goalClass marked out.target) =
-      (next.coefficients marked).fiberCoeff :=
-    (normalizePlane_degree next.synchronized marked r next.target).trans
+      (next.coefficients marked).fiberCoeff := by
+    rw [RuledPreparation.coefficients_def]
+    exact (normalizePlane_degree next.synchronized marked r next.target).trans
       (ruledOneToPlane_pairing _ next.frame next.source (next.synchronized.goalClass marked next.target))
   let weight := centerMultiplicity _ square.source (square.synchronized.goalClass marked square.target)
   have changeDegree : (next.coefficients marked).fiberCoeff =
       (swapped.coefficients marked).fiberCoeff + (swapped.coefficients marked).sectionCoeff - weight found.val :=
     pivot.property.2.1
   have swappedDegrees : (swapped.coefficients marked).sectionCoeff = (square.coefficients marked).fiberCoeff ∧
-      (swapped.coefficients marked).fiberCoeff = (square.coefficients marked).sectionCoeff :=
-    fiberToSection_coefficients _ square.frame square.source (square.synchronized.goalClass marked square.target) u
+      (swapped.coefficients marked).fiberCoeff = (square.coefficients marked).sectionCoeff := by
+    simpa only [RuledPreparation.coefficients_def] using
+      fiberToSection_coefficients _ square.frame square.source (square.synchronized.goalClass marked square.target) u
   have kept : (square.coefficients marked).sectionCoeff = (s.coefficients marked).sectionCoeff := reduced.property.1
   have lower := s.trackedSquareExitBound marked valid sections tracked
   dsimp only at lower
@@ -283,6 +285,7 @@ private def pivotAtWithOppositeCenter (s : RuledPreparation input 0)
     let retained := oppositeCenterAfterCorner p s.frame first neighbor.val neighbor.property d
     let out := s.pivotAtCorner side marked i proper hit
     let second := normalizeRuled_centerIndex w r s.target retained
+    rw [RuledPreparation.coefficients_def] at excess
     have a := oppositeCenterAfterCorner_data p s.frame H (w.centerMultiplicity_nonnegative marked valid s.target s.source)
       (w.goalClass_boundary_bounds marked s.target) first neighbor.val neighbor.property proper hit d otherProper otherHit excess
     have b := normalizeRuled_centerData w r s.target marked 2 retained a.1 a.2.1
@@ -323,8 +326,9 @@ def doubleTrackedFiberExit {k : ℕ} (s : RuledPreparation input k)
     rw [h]
     exact dSquare.property.2.1
   have swappedDegrees : (swapped.coefficients marked).sectionCoeff = (square.coefficients marked).fiberCoeff ∧
-      (swapped.coefficients marked).fiberCoeff = (square.coefficients marked).sectionCoeff :=
-    fiberToSection_coefficients _ square.frame square.source (square.synchronized.goalClass marked square.target) 1
+      (swapped.coefficients marked).fiberCoeff = (square.coefficients marked).sectionCoeff := by
+    simpa only [RuledPreparation.coefficients_def] using
+      fiberToSection_coefficients _ square.frame square.source (square.synchronized.goalClass marked square.target) 1
   let weight := centerMultiplicity _ square.source (square.synchronized.goalClass marked square.target)
   have excess : (square.coefficients marked).fiberCoeff < weight cSquare.val + weight dSquare.val := by
     have bound := s.trackedSquareExitBound marked valid sections cTracked
@@ -344,8 +348,9 @@ def doubleTrackedFiberExit {k : ℕ} (s : RuledPreparation input k)
   let pivot := first.next.pivotAt (.positive 0) marked first.second first.secondProper first.secondOnSection
   let second : RuledPreparation input 0 := pivot.val
   let out : RuledPreparation input 0 := {second with frame := (fiberToSection 1).trans second.frame}
-  have swappedBack : (out.coefficients marked).sectionCoeff = (second.coefficients marked).fiberCoeff :=
-    (fiberToSection_coefficients _ second.frame second.source (second.synchronized.goalClass marked second.target) 1).1
+  have swappedBack : (out.coefficients marked).sectionCoeff = (second.coefficients marked).fiberCoeff := by
+    simpa only [RuledPreparation.coefficients_def] using
+      (fiberToSection_coefficients _ second.frame second.source (second.synchronized.goalClass marked second.target) 1).1
   have a : (first.next.coefficients marked).fiberCoeff =
       (swapped.coefficients marked).fiberCoeff + (swapped.coefficients marked).sectionCoeff - weight cSquare.val :=
     first.fiberCoeff_eq

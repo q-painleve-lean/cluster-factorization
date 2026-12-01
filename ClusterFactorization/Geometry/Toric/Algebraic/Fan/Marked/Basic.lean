@@ -488,16 +488,20 @@ end RawPresentation
 
 /-- Shape validation recovers the exact numbering and history of a serialized presentation. -/
 theorem PresentationShape.validateShape_toRaw (p : PresentationShape) : p.toRaw.validateShape = .ok p := by
-  have hlabels (i : Fin (p.labels.map Fin.val).size) :
-      (p.labels.map Fin.val)[i] < p.fan.rays.size := by
-    rw [Fin.getElem_fin, Array.getElem_map]
-    exact p.labels[i.val].isLt
-  have hl : (Array.ofFn fun i : Fin (p.labels.map Fin.val).size =>
-      (⟨(p.labels.map Fin.val)[i], hlabels i⟩ : Fin p.fan.rays.size)) = p.labels := by
-    apply Array.ext (by simp)
+  have hlabels (i : Fin p.toRaw.labels.size) :
+      p.toRaw.labels[i] < p.fan.rays.size := by
+    have bound : i.val < p.labels.size := by
+      simpa only [PresentationShape.toRaw, Array.size_map] using i.isLt
+    -- The raw labels are the original labels with their range proofs erased.
+    change (p.labels.map Fin.val)[i.val]'(by simpa only [Array.size_map] using bound) < p.fan.rays.size
+    rw [Array.getElem_map]
+    exact (p.labels[i.val]'bound).isLt
+  have hl : (Array.ofFn fun i : Fin p.toRaw.labels.size =>
+      (⟨p.toRaw.labels[i], hlabels i⟩ : Fin p.fan.rays.size)) = p.labels := by
+    apply Array.ext (by simp [PresentationShape.toRaw])
     intro i h1 h2
     apply Fin.ext
-    simp only [Array.getElem_ofFn, Fin.getElem_fin, Array.getElem_map]
+    simp only [PresentationShape.toRaw, Array.getElem_ofFn, Fin.getElem_fin, Array.getElem_map]
   have hmap : p.toRaw.finalCycleMap.size = p.fan.rays.size := by
     simp only [PresentationShape.toRaw, Array.size_ofFn, p.cycle_length]
   have hoffset (h : 0 < p.toRaw.finalCycleMap.size) :
@@ -510,21 +514,15 @@ theorem PresentationShape.validateShape_toRaw (p : PresentationShape) : p.toRaw.
   unfold RawPresentation.validateShape
   have hfan : Fan.validate p.toRaw.rays = .ok p.fan := Fan.validate_complete p.fan.smoothCycle
   rw [hfan]
-  change (do
-    let labels ← if h : ∀ i : Fin (p.labels.map Fin.val).size,
-      (p.labels.map Fin.val)[i] < p.fan.rays.size then
-        pure (Array.ofFn fun i => (⟨(p.labels.map Fin.val)[i], h i⟩ : Fin p.fan.rays.size))
-      else (Except.error RawPresentation.ShapeError.labelOutOfRange)
-    _) = _
+  simp only [Except.mapError, bind, Except.bind]
   rw [dite_eq_left hlabels, hl]
+  simp only [pure, Except.pure]
   have hh : Boundary.History.validate p.toRaw.n p.toRaw.nodeHistory = .ok ⟨p.cycle, p.history⟩ :=
     p.history.validate_edgeIndices
   rw [hh]
-  simp only [Except.mapError, dite_eq_left hmap, hoffset, dite_eq_left p.offset.isLt, ite_eq_left hmapAt]
-  change (if h : p.cycle.vertices.length = p.fan.rays.size then
-      Except.ok ⟨p.fan, p.labels, p.n, p.cycle, p.history, h, p.offset⟩
-    else Except.error RawPresentation.ShapeError.cycleLengthMismatch) = .ok p
-  rw [dite_eq_left p.cycle_length]
+  simp only [dite_eq_left hmap, hoffset, dite_eq_left p.offset.isLt, ite_eq_left hmapAt,
+    dite_eq_left p.cycle_length]
+  rfl
 
 private theorem RawPresentation.eq_of_fields {a b : RawPresentation}
     (rays : a.rays = b.rays) (labels : a.labels = b.labels) (n : a.n = b.n)

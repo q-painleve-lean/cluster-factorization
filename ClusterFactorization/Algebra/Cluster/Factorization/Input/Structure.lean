@@ -708,21 +708,34 @@ def RawInput.validateStructure (raw : RawInput) : Except StructuralInput.Error S
   else
     throw .differentBoundarySizes
 
+private def certifyAuxiliaryMatrix (source target : Boundary.ValidatedPresentation) (q : PresentationShape)
+    (same : target.shape = q) (size : target.shape.n = source.shape.n) (rank : target.rank = source.rank)
+    (marking : BoundaryMarking source.shape.n) (A : Matrix (Fin source.rank) (Fin source.rank) ℤ) :
+    Except StructuralInput.Error {step : StructuralInput // step.source = source ∧ step.target.shape = q} := do
+  let t : Boundary.Coordinates target.shape source.rank := rank ▸ target.contracted
+  let checked ← (BoundaryPullback.validate source.contracted.gram t.gram
+    (fun j => source.contracted.boundaryAt (marking.vertices (finCongr size j)))
+    t.boundaryAt A).mapError .pullback
+  return ⟨⟨source, target, rank, size, marking, A, checked⟩, rfl, same⟩
+
+private def validateAuxiliaryMoveAtRank (source target : Boundary.ValidatedPresentation) (q : PresentationShape)
+    (same : target.shape = q) (size : target.shape.n = source.shape.n) (rank : target.rank = source.rank)
+    (marking : BoundaryMarking source.shape.n)
+    (L : target.shape.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates) :
+    Except StructuralInput.Error {step : StructuralInput // step.source = source ∧ step.target.shape = q} := do
+  let t : Boundary.Coordinates target.shape source.rank := rank ▸ target.contracted
+  let some A := source.contracted.restrictionMatrix t L | throw .auxiliaryDoesNotRestrict
+  certifyAuxiliaryMatrix source target q same size rank marking A
+
 /-- Check the independently computed restriction of an auxiliary move. -/
 def StructuralInput.validateAuxiliaryMove (source : Boundary.ValidatedPresentation)
     (q : PresentationShape) (size : q.n = source.shape.n) (marking : BoundaryMarking source.shape.n)
     (L : q.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates) :
     Except StructuralInput.Error {step : StructuralInput // step.source = source ∧ step.target.shape = q} := do
   let ⟨target, same⟩ ← q.validate.mapError .target
-  let lift : target.shape.LatticeCoordinates →ₗ[ℤ] source.shape.LatticeCoordinates := same.symm ▸ L
   let hn : target.shape.n = source.shape.n := (congrArg PresentationShape.n same).trans size
   if rank : target.rank = source.rank then
-    let t : Boundary.Coordinates target.shape source.rank := rank ▸ target.contracted
-    let some A := source.contracted.restrictionMatrix t lift | throw .auxiliaryDoesNotRestrict
-    let checked ← (BoundaryPullback.validate source.contracted.gram t.gram
-      (fun j => source.contracted.boundaryAt (marking.vertices (finCongr hn j)))
-      t.boundaryAt A).mapError .pullback
-    return ⟨⟨source, target, rank, hn, marking, A, checked⟩, rfl, same⟩
+    validateAuxiliaryMoveAtRank source target q same hn rank marking (same.symm ▸ L)
   else
     throw .differentRanks
 
@@ -749,21 +762,24 @@ theorem StructuralInput.validateAuxiliaryMove_sound {source : Boundary.Validated
     simp only [decoded, Except.mapError, bind, Except.bind] at checked
     split at checked
     · rename_i rank
+      unfold validateAuxiliaryMoveAtRank at checked
+      dsimp only at checked
       let t : Boundary.Coordinates target.shape source.rank := rank ▸ target.contracted
       cases rows : source.contracted.restrictionMatrix t L with
       | none => rw [rows] at checked; cases checked
       | some A =>
         rw [rows] at checked
+        unfold certifyAuxiliaryMatrix at checked
+        dsimp only at checked
         let boundary (j : Fin target.shape.n) :=
           source.contracted.boundaryAt (marking.vertices (finCongr size j))
-        change (show Except StructuralInput.Error
-          {a : StructuralInput // a.source = source ∧ a.target.shape = target.shape} from do
-          let certificate ← (BoundaryPullback.validate source.contracted.gram t.gram boundary
-            t.boundaryAt A).mapError .pullback
-          return ⟨⟨source, target, rank, size, marking, A, certificate⟩, rfl, rfl⟩) = _ at checked
         cases certificate : BoundaryPullback.validate source.contracted.gram t.gram boundary t.boundaryAt A with
-        | error err => simp only [certificate, Except.mapError, bind, Except.bind] at checked; cases checked
+        | error err =>
+          dsimp only [t, boundary] at certificate
+          simp only [certificate, Except.mapError, bind, Except.bind] at checked
+          cases checked
         | ok valid =>
+          dsimp only [t, boundary] at certificate
           simp only [certificate, Except.mapError, bind, Except.bind, pure, Except.pure] at checked
           cases Except.ok.inj checked
           refine ⟨rfl, rfl, HEq.rfl, fun x => ?_⟩
@@ -804,14 +820,13 @@ theorem StructuralInput.validateAuxiliaryMove_eq_ok (input : StructuralInput)
     source.contracted.boundaryAt (input.marking.vertices (finCongr input.sameBoundarySize j))
   have matrixChecked : BoundaryPullback.validate source.contracted.gram t.gram field t.boundaryAt input.matrix =
       .ok input.pullback := BoundaryPullback.validate_eq_ok input.pullback
-  change (show Except StructuralInput.Error
-      {a : StructuralInput // a.source = source ∧ a.target.shape = target.shape} from do
-    let some A := source.contracted.restrictionMatrix t L | throw .auxiliaryDoesNotRestrict
-    let certificate ← (BoundaryPullback.validate source.contracted.gram t.gram field t.boundaryAt A).mapError .pullback
-    return ⟨⟨source, target, input.sameRank, input.sameBoundarySize, input.marking, A, certificate⟩, rfl, rfl⟩) = _
-  simp only [contained, matrixChecked, Except.mapError, bind, Except.bind, pure, Except.pure]
-  cases input
-  rfl
+  unfold validateAuxiliaryMoveAtRank
+  dsimp only
+  rw [contained]
+  unfold certifyAuxiliaryMatrix
+  dsimp only
+  dsimp only [source, target, t, field] at matrixChecked
+  simp only [matrixChecked, Except.mapError, bind, Except.bind, pure, Except.pure]
 
 /-- The finite restriction checker recovers an exact isometry of the
 contracted lattices when its action is induced by the supplied auxiliary map. -/

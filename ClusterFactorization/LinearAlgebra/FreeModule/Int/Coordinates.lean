@@ -27,17 +27,6 @@ open scoped BigOperators Matrix
 
 namespace ClusterFactorization.Lattice
 
-/-- Separate the coordinate at zero from the coordinates at successor indices. -/
-def firstCoord (n : ℕ) : (Fin (n + 1) → ℤ) ≃ₗ[ℤ] ℤ × (Fin n → ℤ) :=
-  (LinearEquiv.piCongrLeft ℤ (fun _ : Option (Fin n) => ℤ) (finSuccEquiv n)).trans
-    (LinearEquiv.piOptionEquivProd ℤ)
-
-@[simp] theorem firstCoord_fst {n : ℕ} (x : Fin (n + 1) → ℤ) :
-    (firstCoord n x).1 = x 0 := by rfl
-
-@[simp] theorem firstCoord_snd {n : ℕ} (x : Fin (n + 1) → ℤ) (i : Fin n) :
-    (firstCoord n x).2 i = x i.succ := by rfl
-
 /-- Send the row `(a,b)` to `(gcd a b,0)`. For the zero row, both coordinates
 remain available and the identity is the change of basis. -/
 private def reducePair (a b : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
@@ -99,17 +88,19 @@ private theorem swapScalars_apply (n : ℕ) (x : ℤ × (ℤ × (Fin n → ℤ))
 new leading coordinate and all unprocessed coordinates. -/
 private def reduceFirst (n : ℕ) (a b : ℤ) :
     (Fin (n + 2) → ℤ) ≃ₗ[ℤ] ℤ × (Fin (n + 1) → ℤ) :=
-  firstCoord (n + 1) ≪≫ₗ (LinearEquiv.refl ℤ ℤ).prodCongr (firstCoord n) ≪≫ₗ
+  let splitHead := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 2) => ℤ)).symm
+  let splitTail := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm
+  splitHead ≪≫ₗ (LinearEquiv.refl ℤ ℤ).prodCongr splitTail ≪≫ₗ
     (LinearEquiv.prodAssoc ℤ ℤ ℤ (Fin n → ℤ)).symm ≪≫ₗ
     (reducePair a b).prodCongr (.refl ℤ _) ≪≫ₗ
     (LinearEquiv.prodComm ℤ ℤ ℤ).prodCongr (.refl ℤ _) ≪≫ₗ
     LinearEquiv.prodAssoc ℤ ℤ ℤ (Fin n → ℤ) ≪≫ₗ
-    (LinearEquiv.refl ℤ ℤ).prodCongr (firstCoord n).symm
+    (LinearEquiv.refl ℤ ℤ).prodCongr (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ))
 
 private theorem reduceFirst_split {n : ℕ} (a b : ℤ) (x : Fin (n + 2) → ℤ) :
-    firstCoord n (reduceFirst n a b x).2 =
+    (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm (reduceFirst n a b x).2 =
       ((reducePair a b (x 0, x (Fin.succ 0))).1, fun i => x i.succ.succ) := by
-  simp only [reduceFirst, LinearEquiv.trans_apply, LinearEquiv.prodCongr_apply, LinearEquiv.apply_symm_apply]
+  simp only [reduceFirst, LinearEquiv.trans_apply, LinearEquiv.prodCongr_apply]
   rfl
 
 private def reducedRow {n : ℕ} (a : Fin (n + 2) → ℤ) : Fin (n + 1) → ℤ :=
@@ -122,8 +113,7 @@ private theorem dotProduct_reduceFirst {n : ℕ} (a x : Fin (n + 2) → ℤ) :
   have h := reduceFirst_split (a 0) (a (Fin.succ 0)) x
   have h₁ := congrArg Prod.fst h
   have h₂ (i : Fin n) := congrFun (congrArg Prod.snd h) i
-  simp only [firstCoord_fst] at h₁
-  simp only [firstCoord_snd] at h₂
+  simp only [Fin.consLinearEquiv_symm_apply, Equiv.invFun_as_coe, Fin.consEquiv_symm_apply, Fin.tail] at h₁ h₂
   simp only [reducedRow, Fin.cons_zero, Fin.cons_succ, h₁, h₂, reducePair_fst, add_assoc]
 
 /-- A change of integer basis that puts a row in the first coordinate. -/
@@ -134,14 +124,14 @@ private structure RowReduction {n : ℕ} (a : Fin (n + 1) → ℤ) where
 
 private def reduceRow (n : ℕ) (a : Fin (n + 1) → ℤ) : RowReduction a :=
   match n with
-  | 0 => ⟨a 0, firstCoord 0, by simp [dotProduct]⟩
+  | 0 => ⟨a 0, (Fin.consLinearEquiv ℤ (fun _ : Fin 1 => ℤ)).symm, by simp [dotProduct]⟩
   | n + 1 =>
     let table := Vector.ofFn (reducedRow a)
     let rest := reduceRow n table.get
     let initial := reduceFirst n (a 0) (a (Fin.succ 0))
     ⟨rest.coefficient,
       initial ≪≫ₗ (LinearEquiv.refl ℤ ℤ).prodCongr rest.coordinates ≪≫ₗ swapScalars n ≪≫ₗ
-        (LinearEquiv.refl ℤ ℤ).prodCongr (firstCoord n).symm,
+        (LinearEquiv.refl ℤ ℤ).prodCongr (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)),
       fun x => by
         calc
           dotProduct a x = dotProduct table.get (initial x).2 := by
@@ -175,7 +165,7 @@ def kernelCoordinates {n : ℕ} (a : Fin (n + 1) → ℤ)
 
 private def rowReducedMap (n : ℕ) (transformed : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ) :
     (ℤ × (Fin n → ℤ)) →ₗ[ℤ] ℤ × (Fin n → ℤ) :=
-  let s := firstCoord n
+  let s := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm
   s.toLinearMap.comp (transformed.toLin'.comp s.symm.toLinearMap)
 
 private def rowReducedTail {n : ℕ} (transformed : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ) :
@@ -189,8 +179,8 @@ private def rowReducedOff {n : ℕ} (transformed : Matrix (Fin (n + 1)) (Fin (n 
 private theorem rowReducedMap_apply {n : ℕ} (A : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ)
     (e : (Fin (n + 1) → ℤ) ≃ₗ[ℤ] ℤ × (Fin n → ℤ)) (x : ℤ × (Fin n → ℤ)) :
     rowReducedMap n (Matrix.cache
-      (A * (LinearMap.cachedMatrix ((firstCoord n).trans e.symm).toLinearMap).toMatrix)).toMatrix x =
-      firstCoord n (A.toLin' (e.symm x)) := by
+      (A * (LinearMap.cachedMatrix (((Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm).trans e.symm).toLinearMap).toMatrix)).toMatrix x =
+      (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm (A.toLin' (e.symm x)) := by
   dsimp only [rowReducedMap]
   rw [Matrix.cache_eq, LinearMap.cachedMatrix_eq, Matrix.toLin'_mul, Matrix.toLin'_toMatrix']
   simp only [LinearMap.comp_apply, LinearEquiv.coe_coe, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply]
@@ -198,11 +188,13 @@ private theorem rowReducedMap_apply {n : ℕ} (A : Matrix (Fin (n + 1)) (Fin (n 
 private theorem rowReducedMap_snd {n : ℕ} (transformed : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ)
     (x : ℤ × (Fin n → ℤ)) :
     (rowReducedMap n transformed x).2 = (rowReducedTail transformed).toLin' x.2 + rowReducedOff transformed x.1 := by
-  let s := firstCoord n
-  have eq := s.apply_symm_apply x
-  have head : s.symm x 0 = x.1 := (firstCoord_fst _).symm.trans (congrArg Prod.fst eq)
-  have tail (j : Fin n) : s.symm x j.succ = x.2 j :=
-    (firstCoord_snd _ _).symm.trans (congrFun (congrArg Prod.snd eq) j)
+  let s := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm
+  have cons : ∀ j, s.symm x j = Fin.cons (α := fun _ => ℤ) x.1 x.2 j := by
+    intro j
+    simp only [s, LinearEquiv.symm_symm, Fin.consLinearEquiv_apply]
+    rfl
+  have head : s.symm x 0 = x.1 := (cons 0).trans (Fin.cons_zero (α := fun _ => ℤ) _ _)
+  have tail (j : Fin n) : s.symm x j.succ = x.2 j := (cons j.succ).trans (Fin.cons_succ (α := fun _ => ℤ) _ _ _)
   funext i
   -- The tail coordinate of the conjugated matrix is the successor entry of its output.
   change (transformed *ᵥ s.symm x) i.succ = _
@@ -214,8 +206,10 @@ private theorem rowReducedMap_snd {n : ℕ} (transformed : Matrix (Fin (n + 1)) 
 
 private theorem rowReduced_first {n : ℕ} (A : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ)
     (r : RowReduction (Vector.ofFn (A 0)).get) (x : ℤ × (Fin n → ℤ)) :
-    (firstCoord n (A.toLin' (r.coordinates.symm x))).1 = r.coefficient * x.1 := by
-  rw [firstCoord_fst, Matrix.toLin'_apply, Matrix.mulVec]
+    ((Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm (A.toLin' (r.coordinates.symm x))).1 = r.coefficient * x.1 := by
+  -- Read the first component as evaluation at zero before expanding the matrix product.
+  change A.toLin' (r.coordinates.symm x) 0 = r.coefficient * x.1
+  rw [Matrix.toLin'_apply, Matrix.mulVec]
   simpa only [Vector.get_ofFn_eq, LinearEquiv.apply_symm_apply] using r.row_eq (r.coordinates.symm x)
 
 /-- Compute an integer inverse by eliminating one row at a time. A successful result
@@ -230,7 +224,7 @@ def unimodularCoordinates (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
     let c := r.coefficient
     if hc : c = 1 ∨ c = -1 then
       let D := ℤ × (Fin n → ℤ)
-      let s := firstCoord n
+      let s := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm
       let pre := s.trans r.coordinates.symm
       let preColumns := LinearMap.cachedMatrix pre.toLinearMap
       let transformed := (Matrix.cache (A * preColumns.toMatrix)).toMatrix
@@ -252,12 +246,12 @@ def unimodularCoordinates (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
           change eTail.toLinearMap x.2 + off x.1 = (f x).2
           rw [heTail]
           exact (rowReducedMap_snd transformed x).symm
-      let full := r.coordinates.trans (e.trans (firstCoord n).symm)
+      let full := r.coordinates.trans (e.trans (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)))
       have hfull : full.toLinearMap = A.toLin' := by
         apply LinearMap.ext
         intro x
         simp only [full, LinearEquiv.coe_coe, LinearEquiv.trans_apply, he, hf, s,
-          LinearEquiv.symm_apply_apply]
+          LinearEquiv.apply_symm_apply, LinearEquiv.symm_apply_apply]
       let inverse := full.symm.toLinearMap.cache
       have hinverse : inverse = full.symm.toLinearMap := LinearMap.cache_eq _
       return ⟨LinearEquiv.ofLinearMap A.toLin' inverse
@@ -273,7 +267,7 @@ theorem unimodularCoordinates_complete {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ
   | zero => exact ⟨_, rfl⟩
   | succ n ih =>
     let r := reduceRow n (Vector.ofFn (A 0)).get
-    let s := firstCoord n
+    let s := (Fin.consLinearEquiv ℤ (fun _ : Fin (n + 1) => ℤ)).symm
     let transformed := (Matrix.cache
       (A * (LinearMap.cachedMatrix (s.trans r.coordinates.symm).toLinearMap).toMatrix)).toMatrix
     let f := rowReducedMap n transformed

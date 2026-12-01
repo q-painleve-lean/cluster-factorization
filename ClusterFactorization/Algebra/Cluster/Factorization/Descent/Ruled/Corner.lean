@@ -914,16 +914,20 @@ theorem ruledCorner_totalMultiplicity :
   have degrees := ruledCorner_degrees p side neighbor.val state.frame state.source H first neighbor.property
   have total := ruledCorner_totalMultiplicity p side neighbor.val state.frame state.source H first neighbor.property
   have actual := normalizeRuled_coefficients sync r marking state.target
-  have selected : y.cornerMultiplicity i = centerMultiplicity p state.source H (.inl i) :=
-    congrFun (hirzebruchPathCoefficients_centers p state.frame state.source H) (.inl i)
-  refine ⟨next, (congrArg Prod.fst actual).trans degrees.1, ?_, ?_⟩
+  have selected : y.cornerMultiplicity i = centerMultiplicity p state.source H (.inl i) := by
+    dsimp only [y]
+    rw [RuledPreparation.coefficients_def]
+    exact congrFun (hirzebruchPathCoefficients_centers p state.frame state.source H) (.inl i)
+  have sectionCoeff : (next.coefficients marking).sectionCoeff = y.sectionCoeff := by
+    simpa only [y, RuledPreparation.coefficients_def] using (congrArg Prod.fst actual).trans degrees.1
+  refine ⟨next, sectionCoeff, ?_, ?_⟩
   · have eq : (next.coefficients marking).fiberCoeff =
-        y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.cornerMultiplicity i :=
-      (congrArg (fun v => v.2.1) actual).trans degrees.2
+        y.fiberCoeff + (if k < side.nextIndex then y.sectionCoeff else 0) - y.cornerMultiplicity i := by
+      simpa only [y, RuledPreparation.coefficients_def] using (congrArg (fun v => v.2.1) actual).trans degrees.2
     exact eq.trans (congrArg (_ - ·) selected)
   · have eq : (next.coefficients marking).totalMultiplicity =
-        y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i :=
-      (congrArg (fun v => v.2.2) actual).trans total
+        y.totalMultiplicity + y.sectionCoeff - 2 * y.cornerMultiplicity i := by
+      simpa only [y, RuledPreparation.coefficients_def] using (congrArg (fun v => v.2.2) actual).trans total
     exact eq.trans (congrArg (fun m => y.totalMultiplicity + y.sectionCoeff - 2 * m) selected)
 
 section

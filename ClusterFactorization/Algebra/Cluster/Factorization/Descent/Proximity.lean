@@ -104,6 +104,14 @@ def centerMultiplicity (p : PresentationShape) {f : Fan} (path : Fan.StarPath f 
     (x : p.LatticeCoordinates) (u : Fin f.rays.size) : Multiset ℤ :=
   (Finset.univ.filter (OnBaseRay p path u)).val.map (centerMultiplicity p path x)
 
+/-- Membership is witnessed by an incident center of the specified multiplicity. -/
+theorem mem_centerMultiplicitiesOnRay (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (u : Fin f.rays.size) (m : ℤ) :
+    m ∈ centerMultiplicitiesOnRay p path x u ↔
+      ∃ c, OnBaseRay p path u c ∧ centerMultiplicity p path x c = m := by
+  simp only [centerMultiplicitiesOnRay, Multiset.mem_map, ← Finset.mem_def, Finset.mem_filter,
+    Finset.mem_univ, true_and]
+
 theorem centerMultiplicitiesOnRay_eq_zero_iff (p : PresentationShape) {f : Fan}
     (path : Fan.StarPath f p.fan) (x : p.LatticeCoordinates) (u : Fin f.rays.size) :
     centerMultiplicitiesOnRay p path x u = 0 ↔ ∀ c, ¬ OnBaseRay p path u c := by

@@ -27,14 +27,46 @@ namespace RuledPreparation
 variable {input : StructuralInput} {k : ℕ} (s : RuledPreparation input k)
 
 /-- The target plane line in the marked ruled basis of the source. -/
-@[expose] def coefficients (marked : input.HasIdentityMarking) :
+def coefficients (marked : input.HasIdentityMarking) :
     HirzebruchCoordinates s.source.edges.length s.synchronized.source.action.val.target.shape.labels.size :=
   hirzebruchPathCoefficients _ k s.frame s.source (s.synchronized.goalClass marked s.target)
 
 /-- The multiset of multiplicities directly incident to the marked positive section. -/
-@[expose] def positiveSectionMultiplicities (marked : input.HasIdentityMarking) : Multiset ℤ :=
+def positiveSectionMultiplicities (marked : input.HasIdentityMarking) : Multiset ℤ :=
   centerMultiplicitiesOnRay _ s.source (s.synchronized.goalClass marked s.target)
     (s.frame.rays (hirzebruchPositiveSectionRay k))
+
+theorem coefficients_def (marked : input.HasIdentityMarking) :
+    s.coefficients marked =
+      hirzebruchPathCoefficients _ k s.frame s.source (s.synchronized.goalClass marked s.target) := by rfl
+
+theorem coefficients_sectionCoeff (marked : input.HasIdentityMarking) :
+    let p := s.synchronized.source.action.val.target.shape
+    let x := s.synchronized.goalClass marked s.target
+    (s.coefficients marked).sectionCoeff = (p.fan.gram p.labels.size).toBilin' x
+      (s.source.pullback p.labels.size (s.base.toricBoundary p.labels.size (s.frame.rays (hirzebruchFiberRay k)))) :=
+  (hirzebruchPathCoefficients_pairings _ k s.frame s.source
+    (s.synchronized.goalClass marked s.target)).1.symm
+
+theorem coefficients_fiberCoeff (marked : input.HasIdentityMarking) :
+    let p := s.synchronized.source.action.val.target.shape
+    let x := s.synchronized.goalClass marked s.target
+    (s.coefficients marked).fiberCoeff = (p.fan.gram p.labels.size).toBilin' x
+      (s.source.pullback p.labels.size
+        (s.base.toricBoundary p.labels.size (s.frame.rays (hirzebruchPositiveSectionRay k)))) :=
+  (hirzebruchPathCoefficients_positive_pairing _ k s.frame s.source
+    (s.synchronized.goalClass marked s.target)).symm
+
+theorem positiveSectionMultiplicities_def (marked : input.HasIdentityMarking) :
+    s.positiveSectionMultiplicities marked =
+      centerMultiplicitiesOnRay _ s.source (s.synchronized.goalClass marked s.target)
+        (s.frame.rays (hirzebruchPositiveSectionRay k)) := by rfl
+
+theorem mem_positiveSectionMultiplicities (marked : input.HasIdentityMarking) (m : ℤ) :
+    m ∈ s.positiveSectionMultiplicities marked ↔
+      ∃ c, OnBaseRay _ s.source (s.frame.rays (hirzebruchPositiveSectionRay k)) c ∧
+        centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) c = m :=
+  mem_centerMultiplicitiesOnRay _ _ _ _ _
 
 theorem coefficients_bounds (marked : input.HasIdentityMarking) (valid : input.Admissible) :
     0 < (s.coefficients marked).sectionCoeff ∧ k * (s.coefficients marked).sectionCoeff ≤ (s.coefficients marked).fiberCoeff :=

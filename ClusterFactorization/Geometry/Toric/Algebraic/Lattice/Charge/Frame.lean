@@ -12,6 +12,7 @@ import ClusterFactorization.Data.ZMod.Two
 import ClusterFactorization.Data.ZMod.Three
 import ClusterFactorization.LinearAlgebra.Matrix.Minors
 import ClusterFactorization.Algebra.Module.Primitive
+import ClusterFactorization.LinearAlgebra.IntegralLattice.Plane.Shear
 
 /-! # Extending a signed identification of charge minors to the ray lattice -/
 
@@ -20,12 +21,6 @@ public section
 open scoped BigOperators
 
 namespace ClusterFactorization
-
-private theorem PresentationShape.charge_isPrimitive (p : PresentationShape) (i : Fin p.labels.size) :
-    TauCeti.IsPrimitive (p.charge i) := by
-  refine TauCeti.isPrimitive_def.mpr ⟨-Fan.rayDetLinear (p.chargeSuccessorRay i), ?_⟩
-  simp only [LinearMap.neg_apply, Fan.rayDetLinear_apply, ← rayDet_flip (p.charge i) (p.chargeSuccessorRay i),
-    p.det_chargeSuccessorRay]
 
 private theorem RankTenBoundaryCoordinates.exists_weight_not_dvd (data : RankTenBoundaryCoordinates) {d : ℕ}
     (positive : 0 < d) (nonunit : d ≠ 1) :
@@ -105,20 +100,6 @@ private theorem normalized_slope_dvd (data : RankTenBoundaryCoordinates)
     · obtain ⟨j, hj⟩ := data.exists_weight_not_dvd (d := 3) (by decide) (by decide)
       have hj' : ¬ (3 : ℤ) ∣ w.val j := hj
       exact ⟨e.symm j, by simpa only [Function.comp_apply, Equiv.apply_symm_apply] using hj'⟩
-
-private def signedShear (s : ℤˣ) (k : ℤ) : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ :=
-  (LinearEquiv.prodComm ℤ ℤ ℤ).trans
-    (((s.mulLeftLinearEquiv ℤ ℤ).skewProd (LinearEquiv.refl ℤ ℤ) (k • LinearMap.id)).trans
-      (LinearEquiv.prodComm ℤ ℤ ℤ))
-
-private theorem signedShear_apply (s : ℤˣ) (k : ℤ) (x : ℤ × ℤ) :
-    signedShear s k x = (x.1 + k * x.2, (s : ℤ) * x.2) := by
-  simp [signedShear, LinearEquiv.skewProd_apply]
-
-private theorem rayDet_signedShear (s : ℤˣ) (k : ℤ) (x y : ℤ × ℤ) :
-    rayDet (signedShear s k x) (signedShear s k y) = (s : ℤ) * rayDet x y := by
-  simp only [signedShear_apply, rayDet, Matrix.det_fin_two_of]
-  ring
 
 /-- A signed identification of the charge minors extends uniquely to an integral
 linear equivalence of the entire ray lattice. The sign is its action on determinants. -/

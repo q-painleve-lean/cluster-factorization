@@ -48,8 +48,9 @@ def pivotAt (side : HirzebruchSection k) (marking : input.HasIdentityMarking)
 theorem findHighCenterOnRay_none_iff (marking : input.HasIdentityMarking) (valid : input.Admissible) (u : Fin 4) :
     s.findHighCenterOnRay marking valid u = none ↔ ∀ c, IsProperCenter _ s.source c →
       OnBaseRay _ s.source (s.frame.rays u) c →
-        2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) c ≤ (s.coefficients marking).sectionCoeff :=
-  findRuledCenterOnRay_none_iff _ s.frame s.source (s.synchronized.goalClass marking s.target) _ _ u
+        2 * centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target) c ≤ (s.coefficients marking).sectionCoeff := by
+  rw [coefficients_def]
+  exact findRuledCenterOnRay_none_iff _ s.frame s.source (s.synchronized.goalClass marking s.target) _ _ u
 
 end RuledPreparation
 
@@ -108,6 +109,8 @@ private theorem normalizedCorner_erases {k : ℕ} (s : RuledPreparation input (k
   dsimp only at old
   rw [old] at updated
   simp only [Sum.elim_inl, ← centerMultiplicity_corner p s.source H i] at updated
+  dsimp only
+  rw [RuledPreparation.positiveSectionMultiplicities_def (s := s)]
   exact (normalizeRuled_sectionMultiplicities w next marked s.target).trans updated
 
 private theorem paddedSection_empty {k : ℕ} (s : RuledPreparation input (k + 1))
@@ -150,14 +153,12 @@ private theorem maximum_mem {k : ℕ} (s : RuledPreparation input (k + 1))
         centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) i) :
     let m := centerMultiplicity _ s.source (s.synchronized.goalClass marked s.target) i
     m ∈ s.positiveSectionMultiplicities marked ∧ ∀ x ∈ s.positiveSectionMultiplicities marked, x ≤ m := by
-  unfold positiveSectionMultiplicities centerMultiplicitiesOnRay
   dsimp only
   constructor
-  · exact Multiset.mem_map.mpr ⟨i, Finset.mem_def.mp
-      (Finset.mem_filter.mpr ⟨Finset.mem_univ i, hit⟩), rfl⟩
+  · exact (s.mem_positiveSectionMultiplicities marked _).mpr ⟨i, hit, rfl⟩
   · intro x hx
-    obtain ⟨j, hj, rfl⟩ := Multiset.mem_map.mp hx
-    exact maximum j (Finset.mem_filter.mp (Finset.mem_def.mpr hj)).2
+    obtain ⟨j, hj, rfl⟩ := (s.mem_positiveSectionMultiplicities marked x).mp hx
+    exact maximum j hj
 
 /-- Pivot at the maximum center on the positive section, padding with a zero corner when it is empty. -/
 def positivePivot {k : ℕ} (s : RuledPreparation input (k + 1)) (marked : input.HasIdentityMarking)
@@ -206,10 +207,15 @@ def positivePivot {k : ℕ} (s : RuledPreparation input (k + 1)) (marked : input
     have zero := (centerMultiplicitiesOnRay_eq_zero_iff p s.source H u).mpr empty
     dsimp only at degrees
     rw [ite_eq_right index, add_zero] at degrees
-    refine ⟨next, 0, (congrArg Prod.fst values).trans degrees.1,
-      (congrArg (fun y => y.2.1) values).trans (degrees.2.trans (sub_zero _).symm), ?_, .inl ⟨zero, rfl⟩⟩
-    change next.positiveSectionMultiplicities marked = (centerMultiplicitiesOnRay p s.source H u).erase 0
-    rw [zero, Multiset.erase_zero]
+    have sectionCoeff : (next.coefficients marked).sectionCoeff = (s.coefficients marked).sectionCoeff := by
+      simpa only [RuledPreparation.coefficients_def] using (congrArg Prod.fst values).trans degrees.1
+    have fiberCoeff : (next.coefficients marked).fiberCoeff = (s.coefficients marked).fiberCoeff - 0 := by
+      simpa only [RuledPreparation.coefficients_def] using
+        (congrArg (fun y => y.2.1) values).trans (degrees.2.trans (sub_zero _).symm)
+    have emptySection : s.positiveSectionMultiplicities marked = 0 :=
+      (s.positiveSectionMultiplicities_def marked).trans zero
+    refine ⟨next, 0, sectionCoeff, fiberCoeff, ?_, .inl ⟨emptySection, rfl⟩⟩
+    rw [emptySection, Multiset.erase_zero]
     exact paddedSection_empty s marked empty
 
 /-- Execute all positive-section pivots. The computed square has lost exactly the top section multiplicities. -/
@@ -251,11 +257,14 @@ theorem reduceToSquare_highFiberExitBound {k : ℕ} (s : RuledPreparation input 
   have degrees := (s.reduceToSquare marked valid).property
   dsimp only at ⊢
   rw [degrees.1, degrees.2]
+  simp only [RuledPreparation.coefficients_def, RuledPreparation.positiveSectionMultiplicities_def]
   exact ruledHighCenters_exit_bound _ s.frame s.source (w.goalClass marked s.target)
     (w.centerMultiplicity_nonnegative marked valid s.target s.source) (w.goalClass_boundary_bounds marked s.target)
     (w.goalClass_toric_nonneg marked valid s.target) (planeLinePullback_square _ pairing s.target)
     (planeLinePullback_canonical _ pairing (w.pullback_canonical marked) s.target)
-    (fun u hu => (s.findHighCenterOnRay_none_iff marked valid u).mp (sections u hu)) hasHigh
+    (fun u hu => by
+      simpa only [RuledPreparation.coefficients_def] using
+        (s.findHighCenterOnRay_none_iff marked valid u).mp (sections u hu)) hasHigh
 
 /-- A proved lower bound for a proper center on the specified marked ray. -/
 private def HasCenterOnRay {k : ℕ} (s : RuledPreparation input k) (marked : input.HasIdentityMarking) (u : Fin 4) (lower : ℤ) : Prop :=
@@ -508,6 +517,7 @@ private theorem positivePivot_hasCenterOnFiber {k : ℕ} (s : RuledPreparation i
       by_contra h
       exact empty (.inl i) h
     have positive : 0 < (s.coefficients marked).sectionCoeff := (s.coefficients_bounds marked valid).1
+    rw [RuledPreparation.coefficients_def] at positive high
     exact atZeroCorner_hasFiber side s.frame s.source s.target marked valid absent u fiber lower (by omega) tracked
 
 /-- The selected fiber still contains a proper center with at least the initial multiplicity in the square. -/
@@ -556,13 +566,12 @@ theorem reduceToSquare_findTrackedFiber {k : ℕ} (s : RuledPreparation input k)
   let nonnegative := w.centerMultiplicity_nonnegative marked valid s.target s.source
   let boundary := w.goalClass_boundary_bounds marked s.target
   have data := (mem_ruledHighFiberCenters p s.frame s.source H nonnegative boundary u c).mp tracked
-  have high : (s.coefficients marked).sectionCoeff < 2 * lower :=
-    (mem_ruledHighCenters p s.frame s.source H c).mp data.2.2.2
+  have high : (s.coefficients marked).sectionCoeff < 2 * lower := by
+    rw [RuledPreparation.coefficients_def]
+    exact (mem_ruledHighCenters p s.frame s.source H c).mp data.2.2.2
   have low : ∀ m ∈ s.positiveSectionMultiplicities marked, 2 * m ≤ (s.coefficients marked).sectionCoeff := by
     intro m hm
-    unfold positiveSectionMultiplicities centerMultiplicitiesOnRay at hm
-    obtain ⟨i, hi, rfl⟩ := Multiset.mem_map.mp hm
-    have hit := (Finset.mem_filter.mp (Finset.mem_def.mpr hi)).2
+    obtain ⟨i, hit, rfl⟩ := (s.mem_positiveSectionMultiplicities marked m).mp hm
     let ray := s.frame.rays (hirzebruchPositiveSectionRay k)
     cases found : findMaxCenterOnRay p s.source H nonnegative (fun u => (boundary u).1) ray with
     | none => exact ((findMaxCenterOnRay_none_iff p s.source H nonnegative _ ray).mp found i hit).elim
@@ -580,6 +589,7 @@ theorem reduceToSquare_findTrackedFiber {k : ℕ} (s : RuledPreparation input k)
     change lower ≤ centerMultiplicity _ next.source (next.synchronized.goalClass marked next.target) d at weight
     omega
   let sync := next.synchronized
+  rw [RuledPreparation.coefficients_def] at finalHigh
   exact ⟨d, findRuledCenterOnFiber_value _ next.frame next.source (sync.goalClass marked next.target)
     (sync.centerMultiplicity_nonnegative marked valid next.target next.source) (sync.goalClass_boundary_bounds marked next.target)
     u data.1 d proper onRay finalHigh, weight⟩

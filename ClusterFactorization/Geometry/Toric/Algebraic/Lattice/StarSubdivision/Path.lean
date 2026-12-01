@@ -25,7 +25,7 @@ def coordinates {f g : Fan} (path : StarPath f g) (r : ℕ) :
   | @cons f _ edge rest =>
     let tail := Fin rest.edges.length → ℤ
     let old := f.Coordinates r
-    (LinearEquiv.refl ℤ old).prodCongr (Lattice.firstCoord rest.edges.length) ≪≫ₗ
+    (LinearEquiv.refl ℤ old).prodCongr (Fin.consLinearEquiv ℤ (fun _ : Fin (rest.edges.length + 1) => ℤ)).symm ≪≫ₗ
       (LinearEquiv.prodAssoc ℤ old ℤ tail).symm ≪≫ₗ
       (f.starCoordinatesEquiv edge r).prodCongr (LinearEquiv.refl ℤ tail) ≪≫ₗ
       rest.coordinates r
@@ -39,11 +39,9 @@ theorem coordinates_cons {f g : Fan} (j : Fin f.rays.size)
     (c : Fin (tail.edges.length + 1) → ℤ) :
     (StarPath.cons j tail).coordinates r (x, c) =
       tail.coordinates r (f.starCoordinatesEquiv j r (x, c 0), fun i => c i.succ) := by
-  change tail.coordinates r (f.starCoordinatesEquiv j r (x, (Lattice.firstCoord _ c).1),
-    (Lattice.firstCoord _ c).2) = _
-  have ht : (Lattice.firstCoord tail.edges.length c).2 = fun i => c i.succ :=
-    funext (fun i => Lattice.firstCoord_snd c i)
-  rw [Lattice.firstCoord_fst, ht]
+  -- Separate the new corner at zero from the remaining coefficients in successor order.
+  change tail.coordinates r (f.starCoordinatesEquiv j r (x, c 0), fun i => c i.succ) = _
+  rfl
 
 /-- In the computed path basis the old form is an orthogonal summand and all
 total-transform corner directions have the negative identity pairing. -/

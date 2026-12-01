@@ -176,16 +176,17 @@ theorem reorderHistoryStructural_spec (S : ValidatedPresentation) (steps : Array
   cases decoded : p.decodeHistoryOrder steps with
   | error err => simp only [p, decoded, bind, Except.bind] at checked; cases checked
   | ok o =>
-    change (do let order ← p.decodeHistoryOrder steps
-               let result ← (StructuralInput.validateAuxiliaryMove S order.shape rfl
-                 ⟨.preserving, ⟨0, p.history.base_pos⟩⟩ LinearMap.id).mapError .invalidStructure
-               pure (⟨result.val, result.property.1⟩ : {a : StructuralInput // a.source = S})) = _ at checked
-    simp only [decoded, bind, Except.bind] at checked
+    simp only [p, decoded, bind, Except.bind] at checked
     cases checkedStep : StructuralInput.validateAuxiliaryMove S o.shape rfl
-        ⟨.preserving, ⟨0, p.history.base_pos⟩⟩ LinearMap.id with
-    | error err => simp only [checkedStep, Except.mapError] at checked; cases checked
+        ⟨.preserving, ⟨0, S.shape.history.base_pos⟩⟩ LinearMap.id with
+    | error err =>
+      -- Expose the endpoint alias so the successful history parse matches the validator call.
+      dsimp only [p] at checkedStep
+      erw [checkedStep] at checked
+      cases checked
     | ok res =>
-      simp only [checkedStep, Except.mapError, pure, Except.pure] at checked
+      dsimp only [p] at checkedStep
+      erw [checkedStep] at checked
       cases Except.ok.inj checked
       exact ⟨o, decodeHistoryOrder_serializes decoded, StructuralInput.validateAuxiliaryMove_sound checkedStep⟩
 

@@ -36,7 +36,8 @@ def PlanePreparation.descend {input : StructuralInput} (s : PlanePreparation inp
     have high : d < 3 * centerMultiplicity p s.source H (.inl i) := selected ▸ c.property.2
     let pivot := w.planeCornerPivot marked valid s.source s.target i proper high
     let next : RuledPreparation input 1 := ⟨w, _, planeCornerFrame pivot.val.edge, pivot.val.remaining, s.target⟩
-    exact ⟨⟨1, next⟩, pivot.property⟩
+    refine ⟨⟨1, next⟩, ?_⟩
+    simpa only [RuledPreparation.coefficients_def] using pivot.property
   | inr i =>
     have proper : IsProperCenter p s.source (.inr i) := selected ▸ c.property.1
     have high : d < 3 * centerMultiplicity p s.source H (.inr i) := selected ▸ c.property.2
@@ -44,8 +45,9 @@ def PlanePreparation.descend {input : StructuralInput} (s : PlanePreparation inp
     let pivot := w.planeInteriorPivot s.source s.target axis.val i axis.property.charge_eq
     let next : RuledPreparation input 0 :=
       ⟨pivot.synchronized, _, planePivotFrame axis.val, pivot.sourcePath, pivot.targetPath⟩
-    exact ⟨⟨0, next⟩, w.planeInteriorPivot_decreases marked s.source s.target axis.val i
-      axis.property.charge_eq large high⟩
+    refine ⟨⟨0, next⟩, ?_⟩
+    simpa only [RuledPreparation.coefficients_def] using
+      w.planeInteriorPivot_decreases marked s.source s.target axis.val i axis.property.charge_eq large high
 
 namespace RuledPreparation
 
@@ -91,11 +93,12 @@ private def oppositeSectionStep (marking : input.HasIdentityMarking)
           change hirzebruchRulingSwap.rays (hirzebruchRulingSwap.rays zero) = _
           rw [hirzebruchRulingSwap_rays, hirzebruchRulingSwap_rays]
           rfl)
-    have degree : (rotated.coefficients marking).sectionCoeff = (s.coefficients marking).sectionCoeff :=
-      (hirzebruchPathCoefficients_swap p (swap.trans s.frame) s.source H).1.trans
+    have degree : (rotated.coefficients marking).sectionCoeff = (s.coefficients marking).sectionCoeff := by
+      simp only [RuledPreparation.coefficients_def]
+      exact (hirzebruchPathCoefficients_swap p (swap.trans s.frame) s.source H).1.trans
         (hirzebruchPathCoefficients_swap p s.frame s.source H).2
     have total : (rotated.coefficients marking).totalMultiplicity = (s.coefficients marking).totalMultiplicity := by
-      unfold RuledPreparation.coefficients
+      rw [RuledPreparation.coefficients_def, RuledPreparation.coefficients_def]
       rw [HirzebruchCoordinates.totalMultiplicity_def, HirzebruchCoordinates.totalMultiplicity_def]
       rw [hirzebruchPathCoefficients_centers, hirzebruchPathCoefficients_centers]
     let next := rotated.sectionStep (.negative 0) marking c proper (ray.symm ▸ hit) (degree.symm ▸ high)
@@ -108,16 +111,20 @@ private def descendOnSection (marking : input.HasIdentityMarking) (valid : input
   let m := centerMultiplicity _ s.source (s.synchronized.goalClass marking s.target)
   cases negative : s.findHighCenterOnRay marking valid 0 with
   | some n =>
+    have high : (s.coefficients marking).sectionCoeff < 2 * m n.val := by
+      simpa only [coefficients_def] using n.property.1.2
     match s.findHighCenterOnRay marking valid 2 with
-    | none => exact .inl (s.sectionStep (.negative k) marking n.val n.property.1.1 n.property.2 n.property.1.2)
+    | none => exact .inl (s.sectionStep (.negative k) marking n.val n.property.1.1 n.property.2 high)
     | some p =>
       if centerPriority m n.val < centerPriority m p.val then
-        exact .inl (s.oppositeSectionStep marking p.val p.property.1.1 p.property.2 p.property.1.2)
+        exact .inl (s.oppositeSectionStep marking p.val p.property.1.1 p.property.2
+          (by simpa only [coefficients_def] using p.property.1.2))
       else
-        exact .inl (s.sectionStep (.negative k) marking n.val n.property.1.1 n.property.2 n.property.1.2)
+        exact .inl (s.sectionStep (.negative k) marking n.val n.property.1.1 n.property.2 high)
   | none =>
     cases positive : s.findHighCenterOnRay marking valid 2 with
-    | some p => exact .inl (s.oppositeSectionStep marking p.val p.property.1.1 p.property.2 p.property.1.2)
+    | some p => exact .inl (s.oppositeSectionStep marking p.val p.property.1.1 p.property.2
+          (by simpa only [coefficients_def] using p.property.1.2))
     | none =>
       refine .inr ⟨?_⟩
       rintro u (rfl | rfl)
@@ -158,7 +165,7 @@ theorem totalMultiplicity_nonnegative (marked : input.HasIdentityMarking) (valid
   | plane p => exact Finset.sum_nonneg fun c _ => p.synchronized.centerMultiplicity_nonnegative marked valid p.target p.source c
   | ruled r =>
     change 0 ≤ (r.coefficients marked).totalMultiplicity
-    unfold RuledPreparation.coefficients
+    rw [RuledPreparation.coefficients_def]
     rw [HirzebruchCoordinates.totalMultiplicity_def]
     rw [hirzebruchPathCoefficients_centers]
     exact Finset.sum_nonneg fun c _ => r.synchronized.centerMultiplicity_nonnegative marked valid r.target r.source c
@@ -203,6 +210,7 @@ private def descendWithoutSection {k : ℕ} (s : RuledPreparation input k)
     have empty : ruledHighCenters p s.frame s.source H = ∅ := Finset.card_eq_zero.mp length.symm
     have small (c) : 2 * centerMultiplicity p s.source H c ≤ (s.coefficients marked).sectionCoeff := by
       by_contra! high
+      rw [RuledPreparation.coefficients_def] at high
       have mem := (mem_ruledHighCenters p s.frame s.source H c).mpr high
       rw [empty] at mem
       exact Finset.notMem_empty c mem

@@ -2936,11 +2936,7 @@ private theorem relabel_step (S : ValidatedPresentation) (order : Array ℕ)
   rw [rawEq]
   have reduced : step P (.relabel raw) = some
       (transition P { P with labels := (encodeShape q).labels } Marking.identity P.toric label) := by
-    change (do
-      if !(decide (raw.Perm (List.range P.labels.length))) then none else
-        let names ← raw.mapM (fun i => P.labels[i]?)
-        pure (transition P { P with labels := names } Marking.identity P.toric label)) = _
-    simp [isPerm, decoded]
+    simp [step, isPerm, decoded, label]
   rw [reduced]
   have target : { P with labels := (encodeShape q).labels } = encodeShape q := by
     refine Presentation.equal_of_fields rfl rfl ?_ rfl
@@ -3244,8 +3240,10 @@ private theorem rotateBoundary_step (S : ValidatedPresentation) (shift : Fin S.s
   let p := S.shape
   let P := encodeShape p
   let q := p.rotatedPresentation r
-  change (do let origin ← P.boundaryRays[shift.val]?
-             pure (reindex P {P with origin := origin} ⟨.preserving, shift.val⟩)) = _
+  -- Keep the encoded endpoints named so the lookup laws match the evaluator call.
+  change step P (.rotateBoundary shift.val) = _
+  unfold step
+  dsimp only
   rw [encodedBoundary_get S shift, rayForId_at p r.origin shift.val r.origin_id]
   have target : { P with origin := p.fan.rays[p.rayOfVertex r.origin] } = encodeShape q := by
     exact Presentation.equal_of_fields rfl rfl (p.rotatedPresentation_contractionRays r).symm rfl
@@ -3395,12 +3393,10 @@ private theorem unstar_step (S : ValidatedPresentation) (u : Ray)
       exact congrArg List.ofFn (funext charges)
     · exact PresentationShape.unstarSubdivide_contractionRays removed
     · exact origin
-  change (do let j ← P.rays.idxOf? u
-             let a ← P.rays[(j + P.rays.length - 1) % P.rays.length]?
-             let b ← P.rays[(j + 1) % P.rays.length]?
-             if u ∉ P.contractions ∨ a + b ≠ u ∨ u ∈ P.labels then none
-             else pure (transition P { P with rays := P.rays.erase u, contractions := P.contractions.erase u }
-               .identity (fun v => P.toric v + if v = a ∨ v = b then P.toric u else 0) P.exceptional)) = _
+  -- The inverse evaluator looks up the old ray in the encoded presentation.
+  change step P (.unstar u) = _
+  unfold step
+  dsimp only
   rw [indexed]
   simp only [bind, Option.bind, prevRay, nextRay, contracted, sum, unlabeled, not_true_eq_false,
     ne_self_iff_false, false_or, or_false, ite_false, pure]
