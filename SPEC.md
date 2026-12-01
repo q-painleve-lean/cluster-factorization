@@ -48,3 +48,7 @@ $$
 - 提出用の [`BoundaryFactorization.lean`](challenges/boundary-factorization/BoundaryFactorization.lean) は Mathlib のみを import する単一ファイルである。`BoundaryFactorizationChallenge.exists_word_realizing` は独立再実行による全射性を述べる。[解答](challenges/boundary-factorization/Solution/BoundaryFactorization.lean)はライブラリの構成的な分解器を使い、Lean Comparator で出題と照合する。
 - 主分解の公開性、Lean のビルド、公理依存、import 閉包を確認する。未証明の公理や実装の穴によって全域性を済ませない。
 - 実装と証明は数学的な責務に応じて配置する。既存の供給 API と再利用の対応は [REUSE.md](ClusterFactorization/REUSE.md) に記録する。
+
+Linux で bubblewrap を利用できる環境から、リポジトリのルートで `./challenges/boundary-factorization/verify.sh` を実行する。出題と解答を別々にコンパイルしてエクスポートし、Lean Comparator で定理文と依存する定義の一致、許可公理、カーネル検証を確認する。
+
+[計算例](Demo/BoundaryFactorization.lean)の `#html` 行では、Lean InfoView に扇の図、分解語、引き戻し行列が表示される。
