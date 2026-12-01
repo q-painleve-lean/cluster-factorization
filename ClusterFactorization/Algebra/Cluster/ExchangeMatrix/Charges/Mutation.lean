@@ -41,7 +41,7 @@ private theorem chargeMatrix_mutateCharges_finite {I : Type*} [DecidableEq I] [F
     rw [TauCeti.mul_matrixMutationRight_apply]
     simp only [row, Function.Embedding.refl_apply, B, chargeMatrix_apply]
     fin_cases i <;> by_cases h : j = k <;>
-      simp [h, C, mutateCharges_apply, shearRay, mul_comm]
+      simp [h, C, mutateCharges_apply, shearRay_def, mul_comm]
   have dual : F.transpose = E := by
     ext i j
     simp only [Matrix.transpose_apply, F, E, TauCeti.matrixMutationRight_apply,

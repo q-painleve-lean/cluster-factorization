@@ -27,7 +27,7 @@ private theorem characterValue_neg (m u : ℤ × ℤ) : characterValue m (-u) = 
 
 private theorem characterValue_shear (m v u : ℤ × ℤ) :
     characterValue m (shearRay v u) = characterValue m u + (rayDet u v)⁺ * characterValue m v := by
-  simp only [characterValue, shearRay, Prod.fst_add, Prod.snd_add, Prod.smul_fst, Prod.smul_snd, smul_eq_mul]
+  simp only [characterValue, shearRay_def, Prod.fst_add, Prod.snd_add, Prod.smul_fst, Prod.smul_snd, smul_eq_mul]
   ring
 
 private theorem sum_character_toricBoundary (f : Fan) (n : ℕ) (m : ℤ × ℤ) :
@@ -179,7 +179,7 @@ private theorem MutationResult.piRing_generatorImage_character {p : Presentation
   obtain ⟨b, hb⟩ := r.exists_opposite
   have hpos : shearRay v v = v := by
     have hd : rayDet v v = 0 := by simp [rayDet, Matrix.det_fin_two_of]
-    simp only [shearRay, hd, posPart_zero, zero_smul, add_zero]
+    simp only [shearRay_def, hd, posPart_zero, zero_smul, add_zero]
   have haVal : value a = characterValue m v := congrArg (characterValue m) hpos
   have hbVal : value b = -characterValue m v := by
     dsimp only [value]

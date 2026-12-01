@@ -1775,6 +1775,16 @@ private theorem checkedProjection_of_trace (p : Presentation) (s : PresentationS
 private def encodedRayIndex (s : PresentationShape) : Fin (encodeShape s).rays.length ≃ Fin s.fan.rays.size :=
   finCongr Array.length_toList
 
+private theorem encodeShape_idxOf?_ray (p : PresentationShape) (i : Fin p.fan.rays.size) :
+    (encodeShape p).rays.idxOf? p.fan.rays[i] = some i.val := by
+  apply List.idxOf?_eq_some_iff.mpr
+  refine ⟨i.isLt, Array.getElem_toList _, ?_⟩
+  intro k before equal
+  let j : Fin p.fan.rays.size := ⟨k, before.trans i.isLt⟩
+  have same : p.fan.rays[j] = p.fan.rays[i] :=
+    (Array.getElem_toList (before.trans i.isLt)).symm.trans equal
+  exact before.ne (congrArg Fin.val (p.fan.ray_index_injective same))
+
 private def encodedLabelIndex (s : PresentationShape) : Fin (encodeShape s).labels.length ≃ Fin s.labels.size :=
   finCongr List.length_ofFn
 
@@ -2812,13 +2822,7 @@ private theorem starStep_replay (S : ValidatedPresentation) (edge : Fin S.shape.
   let w := f.rays[finRotate _ j]
   let new := u + w
   let result := PresentationShape.starStructuralStep S edge
-  have indexed : P.rays.idxOf? u = some j.val := by
-    apply List.idxOf?_eq_some_iff.mpr
-    refine ⟨j.isLt, Array.getElem_toList _, ?_⟩
-    intro k before equal
-    let i : Fin f.rays.size := ⟨k, before.trans j.isLt⟩
-    have same : f.rays[i] = f.rays[j] := (Array.getElem_toList (before.trans j.isLt)).symm.trans equal
-    exact before.ne (congrArg Fin.val (f.ray_index_injective same))
+  have indexed : P.rays.idxOf? u = some j.val := encodeShape_idxOf?_ray p j
   have succIdx : (finRotate f.rays.size j).val = (j.val + 1) % P.rays.length := by
     rw [finRotate_apply, Fin.val_add]
     change (j.val + (1 % f.rays.size)) % f.rays.size = (j.val + 1) % f.rays.size
@@ -3361,14 +3365,7 @@ private theorem unstar_step (S : ValidatedPresentation) (u : Ray)
   let u := p.fan.rays[i]
   let prev := (finRotate p.fan.rays.size).symm i
   let next := finRotate p.fan.rays.size i
-  have indexed : P.rays.idxOf? u = some i.val := by
-    apply List.idxOf?_eq_some_iff.mpr
-    refine ⟨i.isLt, Array.getElem_toList _, ?_⟩
-    intro k before equal
-    let j : Fin p.fan.rays.size := ⟨k, before.trans i.isLt⟩
-    have same : p.fan.rays[j] = p.fan.rays[i] :=
-      (Array.getElem_toList (before.trans i.isLt)).symm.trans equal
-    exact before.ne (congrArg Fin.val (p.fan.ray_index_injective same))
+  have indexed : P.rays.idxOf? u = some i.val := encodeShape_idxOf?_ray p i
   have size : P.rays.length = p.fan.rays.size := Array.length_toList
   have nextVal : next.val = (i.val + 1) % P.rays.length := by
     rw [show next = finRotate _ i from rfl, finRotate_apply, Fin.val_add]

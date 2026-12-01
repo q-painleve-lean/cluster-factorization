@@ -39,6 +39,7 @@ theorem planePivotBase_rays (axis : Fin planeFan.rays.size) :
   change planePivotRays axis = _
   apply Array.toList_inj.mp
   rw [Array.toList_map, Fan.starSubdivide_toList]
+  rw [funext (shearRay_def (planeFan.rays[axis]))]
   change Fin 3 at axis
   fin_cases axis <;> decide
 

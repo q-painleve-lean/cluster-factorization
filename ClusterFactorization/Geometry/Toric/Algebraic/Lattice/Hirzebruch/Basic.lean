@@ -132,9 +132,9 @@ theorem hirzebruch_negative_shear (k : ℕ) :
   change [shearRay (1, 0) (1, 0), shearRay (1, 0) (0, 1), shearRay (1, 0) (-1, 0),
       shearRay (1, 0) ((k : ℤ), -1)] = [(1, 0), (0, 1), (-1, 0), (↑(k + 1), -1)]
   have hl : shearRay (1, 0) ((k : ℤ), -1) = ((k : ℤ) + 1, -1) := by
-    simp [shearRay, rayDet, Matrix.det_fin_two_of, Prod.add_def]
+    simp [shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
   rw [hl, Nat.cast_add, Nat.cast_one]
-  rfl
+  simp [shearRay_def, rayDet, Matrix.det_fin_two_of]
 
 /-- Shearing along the positive section lowers a positive index. The change of
 frame `(x,y) ↦ (x+y,y)` puts the transformed fan back in the ordered reference frame. -/
@@ -147,9 +147,9 @@ theorem hirzebruch_positive_shear (k : ℕ) :
   change [g (1, 0), g (0, 1), g (-1, 0), g (↑(k + 1), -1)] =
     [(1, 0), (0, 1), (-1, 0), ((k : ℤ), -1)]
   have hl : g ((↑(k + 1) : ℤ), -1) = ((k : ℤ), -1) := by
-    simp [g, shearRay, rayDet, Matrix.det_fin_two_of, Prod.add_def]
+    simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
   rw [hl]
-  rfl
+  simp [g, shearRay_def, rayDet, Matrix.det_fin_two_of, Prod.add_def]
 
 private def ruledSectionIndex (k : ℕ) : (hirzebruchFan k).RemainingRay := ⟨(2 : Fin 4), by change 2 ≤ 2; exact le_rfl⟩
 

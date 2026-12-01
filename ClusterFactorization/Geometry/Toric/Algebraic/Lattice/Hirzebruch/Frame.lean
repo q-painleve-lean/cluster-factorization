@@ -101,14 +101,14 @@ theorem hirzebruchFanFromBasis_rays (u v : ℤ × ℤ) (k : ℕ) (h : rayDet u v
       (hirzebruchFan k).rays.map (frameRay !![u.1, v.1; u.2, v.2]) := by
   let A : Matrix (Fin 2) (Fin 2) ℤ := !![u.1, v.1; u.2, v.2]
   have h0 : frameRay A (1, 0) = u := by
-    simp [A, frameRay, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
+    simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
   have h1 : frameRay A (0, 1) = v := by
-    simp [A, frameRay, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
+    simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
   have h2 : frameRay A (-1, 0) = -u := by
-    simp [A, frameRay, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
+    simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two]
     rfl
   have h3 : frameRay A ((k : ℤ), -1) = (k : ℤ) • u - v := by
-    ext <;> simp [A, frameRay, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, sub_eq_add_neg, mul_comm]
+    ext <;> simp [A, frameRay_apply, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, sub_eq_add_neg, mul_comm]
   rw [← Array.toList_inj, Array.toList_map]
   change [u, v, -u, (k : ℤ) • u - v] =
     [frameRay A (1, 0), frameRay A (0, 1), frameRay A (-1, 0), frameRay A ((k : ℤ), -1)]

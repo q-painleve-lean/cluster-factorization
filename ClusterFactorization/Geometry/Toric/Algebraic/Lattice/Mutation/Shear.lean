@@ -46,9 +46,9 @@ private theorem shear_wall_relation (f g : Fan) (v : ℤ × ℤ)
   have hy₀ := congrArg Prod.snd (f.wall i)
   dsimp only
   apply Prod.ext
-  · simp only [shearRay, Prod.fst_add, Prod.smul_fst, smul_eq_mul] at hx hx₀ ⊢
+  · simp only [shearRay_def, Prod.fst_add, Prod.smul_fst, smul_eq_mul] at hx hx₀ ⊢
     linear_combination hx₀ - hx
-  · simp only [shearRay, Prod.snd_add, Prod.smul_snd, smul_eq_mul] at hy hy₀ ⊢
+  · simp only [shearRay_def, Prod.snd_add, Prod.smul_snd, smul_eq_mul] at hy hy₀ ⊢
     linear_combination hy₀ - hy
 
 /-- On the positive and negative axis rays the new wall coefficients change by

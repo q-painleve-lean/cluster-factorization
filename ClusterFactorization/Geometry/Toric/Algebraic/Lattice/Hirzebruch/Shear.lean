@@ -34,7 +34,7 @@ private theorem sheared_point (side : HirzebruchSection k) (frame : FrameChange 
     shearRay base.rays[frame.rays side.ray] base.rays[frame.rays i] =
       (![u, v, -u, (side.nextIndex : ℤ) • u - v] : Fin 4 → ℤ × ℤ) i := by
   dsimp only
-  rw [shearRay, frame.det_eq i side.ray, hirzebruchFrame_ray frame i, hirzebruchFrame_ray frame side.ray]
+  rw [shearRay_def, frame.det_eq i side.ray, hirzebruchFrame_ray frame i, hirzebruchFrame_ray frame side.ray]
   cases side <;> change Fin 4 at i <;> fin_cases i <;>
     apply Prod.ext <;>
     simp [ray, nextIndex, secondShift, hirzebruchFan, rayDet, Matrix.det_fin_two_of,

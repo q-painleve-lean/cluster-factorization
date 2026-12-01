@@ -59,6 +59,7 @@ private theorem planeCornerMatrix_ray (edge : Fin planeFan.rays.size)
   rw [getElem_congr hrays hi (e i).isLt]
   change Fin 4 at i
   change Fin 3 at edge
+  rw [Fan.frameRay_apply]
   fin_cases edge <;> fin_cases i <;> rfl
 
 /-- In the ordered Hirzebruch frame the inserted ray is the negative section. -/

@@ -510,12 +510,12 @@ def AlignedSynchronization.pullback {input : StructuralInput} (sync : AlignedSyn
 
 /-- On the embedded specified lattice the auxiliary map acts by the replayed residual. -/
 theorem AlignedSynchronization.pullback_embedding {input : StructuralInput} (sync : AlignedSynchronization input)
-    (marking : input.HasIdentityMarking) :
+    (marking : input.HasIdentityMarking) (x : Fin sync.target.action.val.target.rank → ℤ) :
     let residual := synchronizedResidual input sync.source.action sync.target.action
-    ∀ x, sync.pullback marking (residual.target.contracted.embedding x) =
-      residual.source.contracted.embedding (residual.pullbackEquiv x) :=
+    sync.pullback marking (sync.target.action.val.target.contracted.embedding x) =
+      sync.source.action.val.target.contracted.embedding (residual.pullbackEquiv x) :=
   let residual := synchronizedResidual input sync.source.action sync.target.action
-  residual.source.contracted.extendByExceptional_embedding _ _ (sync.extend marking).exceptionals
+  residual.source.contracted.extendByExceptional_embedding _ _ (sync.extend marking).exceptionals x
 
 theorem AlignedSynchronization.pullback_pairing {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) :
@@ -540,6 +540,21 @@ theorem AlignedSynchronization.pullback_boundary {input : StructuralInput} (sync
     ∀ i, sync.pullback marking (q.boundaryClass (q.rayOfVertex i)) =
       p.boundaryClass (p.rayOfVertex (finCongr sync.cycleSize i)) :=
   (sync.extend marking).boundary
+
+/-- The synchronized embedding after a source replay lands at that replay's terminal lattice. -/
+theorem AlignedSynchronization.applySource_pullback_embedding {input : StructuralInput}
+    (sync : AlignedSynchronization input) (marking : input.HasIdentityMarking) {q : PresentationShape}
+    {L : q.LatticeCoordinates ≃ₗ[ℤ] sync.source.action.val.target.shape.LatticeCoordinates} {word : List Move}
+    (replay : AuxiliaryReplay sync.source.action.val.target q L word)
+    (leaves : q.history.addressed.leaves = sync.source.action.val.target.shape.history.addressed.leaves)
+    (splits : ∀ a, a ∈ q.history.addressed.splits.map Prod.fst ↔
+      a ∈ sync.source.action.val.target.shape.history.addressed.splits.map Prod.fst)
+    (x : Fin sync.target.action.val.target.rank → ℤ) :
+    let out := sync.applySource replay leaves splits
+    let residual := synchronizedResidual input out.source.action out.target.action
+    out.pullback marking (sync.target.action.val.target.contracted.embedding x) =
+      replay.step.input.target.contracted.embedding (residual.pullbackEquiv x) :=
+  (sync.applySource replay leaves splits).pullback_embedding marking x
 
 /-- A source word transports the synchronized auxiliary map by its certified inverse action. -/
 theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (sync : AlignedSynchronization input)
@@ -576,14 +591,9 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
       (cast (out.pullback marking (target.contracted.embedding y))) =
       sync.pullback marking (target.contracted.embedding y)
     rw [transport]
-    have new := out.pullback_embedding marking y
-    have old := sync.pullback_embedding marking y
     let g := synchronizedResidual input sync.source.action sync.target.action
     let next := synchronizedResidual input out.source.action out.target.action
-    change out.pullback marking (target.contracted.embedding y) =
-      step.input.target.contracted.embedding (next.pullbackEquiv y) at new
-    change sync.pullback marking (target.contracted.embedding y) = endpoint.contracted.embedding (g.pullbackEquiv y) at old
-    rw [new, old]
+    rw [sync.applySource_pullback_embedding marking replay leaves splits y, sync.pullback_embedding marking y]
     have embed := step.restriction.embedding_apply (next.pullbackEquiv y)
     have castEmbedding := Coordinates.embedding_castShape step.restriction.target_shape
       step.input.target.contracted (next.pullbackEquiv y)

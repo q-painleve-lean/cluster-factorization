@@ -18,9 +18,12 @@ public section
 namespace ClusterFactorization.Fan
 
 /-- Apply an integer matrix to a ray expressed as a pair. -/
-@[expose] def frameRay (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) : ℤ × ℤ :=
+def frameRay (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) : ℤ × ℤ :=
   let w := A.mulVec ![v.1, v.2]
   (w 0, w 1)
+
+theorem frameRay_apply (A : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) :
+    frameRay A v = (A.mulVec ![v.1, v.2] 0, A.mulVec ![v.1, v.2] 1) := by rfl
 
 theorem frameRay_det (A : Matrix (Fin 2) (Fin 2) ℤ) (v w : ℤ × ℤ) :
     rayDet (frameRay A v) (frameRay A w) = A.det * rayDet v w := by
@@ -28,7 +31,7 @@ theorem frameRay_det (A : Matrix (Fin 2) (Fin 2) ℤ) (v w : ℤ × ℤ) :
       A * !![v.1, w.1; v.2, w.2] := by
     ext i j
     fin_cases i <;> fin_cases j <;>
-      simp [frameRay, Matrix.mulVec_apply_eq_sum, Matrix.mul_apply, Fin.sum_univ_two]
+      simp [frameRay_apply, Matrix.mulVec_apply_eq_sum, Matrix.mul_apply, Fin.sum_univ_two]
   rw [rayDet, h, Matrix.det_mul]
 
 /-- An oriented identification of the ray cycles. Pairwise determinants record
@@ -224,7 +227,7 @@ theorem frameRay_matrix (v : ℤ × ℤ) :
     ext <;> simp
   calc
     _ = v.1 • e.rayEquiv (1, 0) + v.2 • e.rayEquiv (0, 1) := by
-      ext <;> simp [frameRay, matrix, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
+      ext <;> simp [frameRay_apply, matrix, Matrix.mulVec_apply_eq_sum, Fin.sum_univ_two, mul_comm]
     _ = e.rayEquiv v := by rw [← map_smul, ← map_smul, ← map_add, split]
 
 theorem matrix_det : e.matrix.det = 1 := by

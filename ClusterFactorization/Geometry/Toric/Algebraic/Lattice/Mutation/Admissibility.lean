@@ -23,7 +23,7 @@ private theorem MutationResult.axis_rays (r : MutationResult p k) :
       r.shape.fan.rays[r.rayIndex.symm neg] = -p.charge k := by
   obtain ⟨neg, opposite⟩ := r.exists_opposite
   refine ⟨neg, opposite, ?_, ?_⟩
-  · rw [r.shear_at, ← show p.charge k = p.fan.rays[p.labels[k]] from rfl, shearRay,
+  · rw [r.shear_at, ← show p.charge k = p.fan.rays[p.labels[k]] from rfl, shearRay_def,
       rayDet_self, posPart_zero, zero_smul, add_zero]
   · rw [r.shear_at, opposite, shearRay_opposite]
 
