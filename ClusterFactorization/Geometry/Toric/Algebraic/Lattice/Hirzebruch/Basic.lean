@@ -219,6 +219,27 @@ theorem hirzebruchPathClass_coefficients (p : PresentationShape) (k : ℕ)
   simp only [hirzebruchPathCoefficients, hirzebruchPathClass, hirzebruchClass_coordinates,
     neg_neg, Prod.eta, LinearEquiv.apply_symm_apply]
 
+/-- Reading the coordinates of a constructed ruled class returns its supplied coefficients. -/
+@[simp] theorem hirzebruchPathCoefficients_class (p : PresentationShape) (k : ℕ)
+    {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
+    (path : Fan.StarPath base p.fan)
+    (a b : ℤ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ) :
+    hirzebruchPathCoefficients p k frame path (hirzebruchPathClass p k frame path a b corners labels) =
+      ⟨a, b, corners, labels⟩ := by
+  have sectionCoeff : hirzebruchClass k p.labels.size a b labels (.inl (ruledSectionIndex k)) = b := by
+    rw [hirzebruchClass, Fan.reduce_ray_apply]
+    simp [hirzebruchCoefficients, ruledSectionIndex, Fan.first, Fan.second, hirzebruchFan, rayDet, Matrix.det_fin_two_of]
+  have fiberCoeff : hirzebruchClass k p.labels.size a b labels (.inl (ruledFiberIndex k)) =
+      a - b * (k : ℤ) := by
+    rw [hirzebruchClass, Fan.reduce_ray_apply]
+    simp [hirzebruchCoefficients, ruledFiberIndex, Fan.first, Fan.second, hirzebruchFan, rayDet, Matrix.det_fin_two_of]
+  have labelCoeff (i : Fin p.labels.size) :
+      hirzebruchClass k p.labels.size a b labels (.inr i) = -labels i := by
+    rw [hirzebruchClass, Fan.reduce_label_apply, Sum.elim_inr]
+  simp only [hirzebruchPathCoefficients, hirzebruchPathClass, LinearEquiv.symm_apply_apply, sectionCoeff, fiberCoeff,
+    labelCoeff, neg_neg]
+  rw [mul_comm b (k : ℤ), sub_add_cancel]
+
 theorem hirzebruchPathClass_pairing (p : PresentationShape) (k : ℕ)
     {base : Fan} (frame : Fan.FrameChange (hirzebruchFan k) base)
     (path : Fan.StarPath base p.fan)

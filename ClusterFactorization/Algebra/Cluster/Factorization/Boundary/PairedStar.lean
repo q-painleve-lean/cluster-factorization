@@ -77,17 +77,6 @@ theorem AlignedSynchronization.pairedStar_target_shape {input : StructuralInput}
       sync.target.action.val.target.shape.starSubdivide (sync.correspondingEdge edge) :=
   (sync.pairedStar edge).target.shape
 
-private theorem AlignedSynchronization.pairedStar_pullback_onEmbedding
-    {input : StructuralInput} (sync : AlignedSynchronization input)
-    (marking : input.HasIdentityMarking) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
-    let next := sync.pairedStar edge
-    let left := PresentationShape.starStructuralStep sync.source.action.val.target edge
-    let residual := synchronizedResidual input next.source.action next.target.action
-    ∀ x : Fin next.target.action.val.target.rank → ℤ,
-      next.pullback marking (next.target.action.val.target.contracted.embedding x) =
-        left.input.target.contracted.embedding (residual.pullbackEquiv x) :=
-  (sync.pairedStar edge).pullback_embedding marking
-
 private theorem AlignedSynchronization.pairedStar_pullback_embedding
     {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) (edge : Fin sync.source.action.val.target.shape.cycle.vertices.length) :
@@ -112,7 +101,10 @@ private theorem AlignedSynchronization.pairedStar_pullback_embedding
   let g := synchronizedResidual input sync.source.action sync.target.action
   let new := synchronizedResidual input next.source.action next.target.action
   let z : Fin last.rank → ℤ := right.source_eq ▸ right.input.pullbackEquiv y
-  rw [sync.pairedStar_pullback_onEmbedding marking edge y]
+  -- The left replay endpoint is the target of its certified star step.
+  have newEmbedding : next.pullback marking (next.target.action.val.target.contracted.embedding y) =
+      left.input.target.contracted.embedding (new.pullbackEquiv y) := next.pullback_embedding marking y
+  rw [newEmbedding]
   have embedLeft := (Coordinates.embedding_castShape left.target_shape
     left.input.target.contracted (new.pullbackEquiv y)).symm.trans (left.embedding_apply (new.pullbackEquiv y))
   have embedRight := (Coordinates.embedding_castShape right.target_shape right.input.target.contracted y).symm.trans

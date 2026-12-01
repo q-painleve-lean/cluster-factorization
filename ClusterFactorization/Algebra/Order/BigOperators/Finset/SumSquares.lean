@@ -34,7 +34,7 @@ theorem mul_sum_sq_le_mul_sum {I R : Type*} [Fintype I] [CommSemiring R] [Partia
 
 /-- Bound a square sum with upper and lower threshold terms on two disjoint index sets. -/
 theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [DecidableEq I]
-    [CommRing R] [LinearOrder R] [IsStrictOrderedRing R] (J A : Finset I) (m : I → R) (b : R) (apart : Disjoint J A)
+    [CommRing R] [PartialOrder R] [IsOrderedRing R] (J A : Finset I) (m : I → R) (b : R) (apart : Disjoint J A)
     (nonneg : ∀ i, 0 ≤ m i) (low : ∀ i ∉ A, 2 * m i ≤ b)
     (high : ∀ i ∈ A, b ≤ 2 * m i ∧ m i ≤ b) :
     2 * (∑ i, m i ^ 2) ≤ b * (∑ i, m i) + 2 * b * (∑ i ∈ A, m i) -
@@ -46,15 +46,18 @@ theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [Decidab
     · have hj : i ∉ J := fun h => Finset.disjoint_left.mp apart h hi
       rw [ite_eq_left hi, ite_eq_right hj, sub_zero]
       have h := ClusterFactorization.mul_sub_le_of_le_of_le_two_mul b (m i) (high i hi).1 (high i hi).2
-      nlinarith only [h]
+      calc
+        2 * m i ^ 2 = b * m i + m i * (2 * m i - b) := by ring
+        _ ≤ _ := add_le_add_right h _
     · rw [ite_eq_right hi, add_zero]
       by_cases hj : i ∈ J
       · rw [ite_eq_left hj]
         ring_nf
         exact le_rfl
       · rw [ite_eq_right hj, sub_zero]
-        have h := mul_le_mul_of_nonneg_right (low i hi) (nonneg i)
-        nlinarith only [h]
+        calc
+          2 * m i ^ 2 = (2 * m i) * m i := by ring
+          _ ≤ b * m i := mul_le_mul_of_nonneg_right (low i hi) (nonneg i)
   have total := Finset.sum_le_sum each
   simp only [Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_filter,
     Finset.filter_mem_eq_inter, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul] at total
@@ -75,7 +78,7 @@ theorem exists_single_of_sum_eq_one_of_sum_sq_le_one {I : Type*} [Fintype I] (x 
   · simp [basis, Pi.single_apply] at hs
 
 /-- Sum the product bounds over a finite set with a cut separating selected values. -/
-theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRing R] [PartialOrder R] [IsOrderedRing R]
     (J U : Finset I) (m : I → R) (b t : R)
     (subset : U ⊆ J) (nonneg : ∀ i ∈ J, 0 ≤ m i)
     (low : ∀ i ∈ U, m i ≤ b)

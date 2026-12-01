@@ -114,6 +114,11 @@ theorem reduce_cast {p q : Fan} (h : p = q) (r : ℕ)
   cases h
   rfl
 
+theorem reduce_ray_apply (f : Fan) (r : ℕ) (x : f.Generators r) (i : f.RemainingRay) :
+    f.reduce r x (.inl i) = x (.inl i.val) -
+      x (.inl f.first) * rayDet f.rays[i.val] f.rays[f.second] -
+      x (.inl f.second) * rayDet f.rays[f.first] f.rays[i.val] := by rfl
+
 @[simp] theorem reduce_label_apply (f : Fan) (r : ℕ) (x : f.Generators r) (i : Fin r) :
     f.reduce r x (.inr i) = x (.inr i) := by
   rfl

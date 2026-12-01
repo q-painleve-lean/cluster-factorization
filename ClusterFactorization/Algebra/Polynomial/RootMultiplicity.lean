@@ -7,7 +7,6 @@ Authors: The ClusterFactorization contributors
 module
 
 public import Mathlib.Algebra.Polynomial.Roots
-public import Mathlib.Algebra.Polynomial.Taylor
 
 /-! # Root multiplicities away from zero -/
 

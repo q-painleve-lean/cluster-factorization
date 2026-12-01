@@ -347,6 +347,25 @@ private theorem rayIndexBeforeErase_lift (f : Fan) (edge i : Fin f.rays.size) :
     finCongr_apply, Fin.val_cast, Fin.val_succ, Fin.succAbove_succ_val]
   split_ifs <;> omega
 
+/-- Restoring the directed cycle and history restores the marking when all other fields are fixed. -/
+theorem eq_of_restored_history (p : PresentationShape) {cycle : Boundary.Cycle p.n}
+    (history : Boundary.History p.n cycle) (length : cycle.vertices.length = p.fan.rays.size)
+    (same : (⟨cycle, history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩) :
+    (⟨p.fan, p.labels, p.n, cycle, history, length, p.offset⟩ : PresentationShape) = p := by
+  obtain ⟨sameCycle, sameHistory⟩ := Sigma.mk.inj_iff.mp same
+  subst cycle
+  have exactHistory := eq_of_heq sameHistory
+  subst history
+  cases p
+  rfl
+
+private theorem rayOfVertex_val_cast {a b : PresentationShape} (same : a = b)
+    (i : Fin a.cycle.vertices.length) :
+    (a.rayOfVertex i).val =
+      (b.rayOfVertex (finCongr (congrArg (fun s => s.cycle.vertices.length) same) i)).val := by
+  subst b
+  rfl
+
 /-- An inverse step at the newest star succeeds and restores the exact decorated presentation. -/
 theorem unstarSubdivide_starSubdivide (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     ∃ result, (p.starSubdivide edge).unstarSubdivide (p.fan.starSubdivideInserted (p.rayOfVertex edge)) =
@@ -370,6 +389,7 @@ theorem unstarSubdivide_starSubdivide (p : PresentationShape) (edge : Fin p.cycl
       subst v
       exact p.history.erase_inserted lower edge
     exact general _ hz
+  -- Recover the original labels and rotation from the inverse fan subdivision.
   let out := x.unstarShape q avoid erasure fan
   have labels : out.labels = p.labels := by
     let labelLift := finCongr (p.starSubdivide_labelCount edge).symm
@@ -385,54 +405,35 @@ theorem unstarSubdivide_starSubdivide (p : PresentationShape) (edge : Fin p.cycl
     have application : out.labels[i] = unlift ⟨x.labels[lifted], avoid lifted⟩ := Array.getElem_ofFn _
     exact application.trans ((congrArg unlift images).trans (f.unstarSubdivideIndex_lift j p.labels[idx]))
   have origin : out.offset = p.offset := by
+    -- The old origin survived, so evaluate the offset field in the nonerased branch.
     change (if h : x.offset = q then
       Fan.unstarSubdivideIndex q fan (finRotate _ x.offset) (h ▸ x.fan.finRotate_ne_self x.offset)
       else Fan.unstarSubdivideIndex q fan x.offset h) = _
     have h : x.offset ≠ q := f.starSubdivideLift_ne_inserted j p.offset
     rw [dite_eq_right h]
     exact f.unstarSubdivideIndex_lift j p.offset
-  have historyAfterCast {u v : Fin x.cycle.vertices.length} (h : u = v)
-      (r : Boundary.History.Erasure x.cycle u) :
-      let moved : Boundary.History.Erasure x.cycle v := h ▸ r
-      (⟨moved.cycle, moved.history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) =
-        ⟨r.cycle, r.history⟩ := by
-    subst v
-    rfl
   have history : (⟨erasure.cycle, erasure.history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) =
-      ⟨p.cycle, p.history⟩ := historyAfterCast hz.symm erased
-  have rebuilt (cycle : Boundary.Cycle p.n) (past : Boundary.History p.n cycle)
-      (h : (⟨cycle, past⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩)
-      (size : cycle.vertices.length = f.rays.size) :
-      (⟨f, out.labels, p.n, cycle, past, size, out.offset⟩ : PresentationShape) = p := by
-    obtain ⟨hc, hh⟩ := Sigma.mk.inj_iff.mp h
-    subst cycle
-    cases eq_of_heq hh
-    change {p with labels := out.labels, offset := out.offset} = p
-    rw [labels, origin]
-  have restores : out = p := rebuilt erasure.cycle erasure.history history out.cycle_length
-  have erasureLift {v : Fin x.cycle.vertices.length} (h : z = v)
-      (i : Fin (h ▸ erased : Boundary.History.Erasure x.cycle v).cycle.vertices.length) :
-      let moved : Boundary.History.Erasure x.cycle v := h ▸ erased
-      moved.oldPosition i = c.subdivideLift lower edge
-        (finCongr (by subst v; rfl) i) := by
-    subst v
-    exact p.history.eraseNewest_oldPosition lower edge i
-  have raySame (y : PresentationShape) (h : y = p) (i : Fin y.cycle.vertices.length) :
-      (y.rayOfVertex i).val = (p.rayOfVertex (finCongr (congrArg (fun s => s.cycle.vertices.length) h) i)).val := by
-    subst y
-    rfl
+      ⟨p.cycle, p.history⟩ := erased.history_cast hz.symm
+  have restores : out = p := by
+    let restored := fun labels offset =>
+      (⟨p.fan, labels, p.n, erasure.cycle, erasure.history, out.cycle_length, offset⟩ : PresentationShape)
+    have fields : out = restored p.labels p.offset := congrArg₂ restored labels origin
+    exact fields.trans (p.eq_of_restored_history erasure.history out.cycle_length history)
+  -- Compare the restored marking with the survivor embedding in the subdivided cycle.
   have alignment : ∀ i : Fin erasure.cycle.vertices.length,
       (x.rayOfVertex (erasure.oldPosition i)).val =
         rayIndexBeforeErase q.val (out.rayOfVertex (finCongr rfl i)).val := by
     intro i
     let i₀ : Fin c.vertices.length := finCongr (congrArg (fun z => z.1.vertices.length) history) i
-    have lift : erasure.oldPosition i = c.subdivideLift lower edge i₀ := erasureLift hz.symm i
+    have lift : erasure.oldPosition i = c.subdivideLift lower edge i₀ :=
+      (erased.oldPosition_cast hz.symm i).trans (p.history.eraseNewest_oldPosition lower edge i₀)
     have same : (out.rayOfVertex (finCongr rfl i)).val = (p.rayOfVertex i₀).val :=
-      raySame out restores (finCongr rfl i)
+      rayOfVertex_val_cast restores (finCongr rfl i)
     calc
       _ = (x.rayOfVertex (c.subdivideLift lower edge i₀)).val := congrArg (fun j => (x.rayOfVertex j).val) lift
       _ = (f.starSubdivideLift j (p.rayOfVertex i₀)).val := congrArg Fin.val (p.starSubdivide_rayOfVertex edge i₀)
       _ = _ := (rayIndexBeforeErase_lift f j (p.rayOfVertex i₀)).symm.trans (congrArg (rayIndexBeforeErase q.val) same.symm)
+  -- Use the named subdivided presentation to match the successful evaluator branches.
   change ∃ result : UnstarResult x q, x.unstarSubdivide q = .ok result ∧ result.shape = p
   unfold unstarSubdivide
   rw [dite_eq_left avoid, undo]
@@ -449,17 +450,6 @@ theorem unstarSubdivide_starSubdivide (p : PresentationShape) (edge : Fin p.cycl
     · rename_i rejected
       exact (rejected alignment).elim
 
-/-- Restoring the directed cycle and history restores the marking when all other fields are fixed. -/
-theorem eq_of_restored_history (p : PresentationShape) {cycle : Boundary.Cycle p.n}
-    (history : Boundary.History p.n cycle) (length : cycle.vertices.length = p.fan.rays.size)
-    (same : (⟨cycle, history⟩ : Σ c : Boundary.Cycle p.n, Boundary.History p.n c) = ⟨p.cycle, p.history⟩) :
-    (⟨p.fan, p.labels, p.n, cycle, history, length, p.offset⟩ : PresentationShape) = p := by
-  obtain ⟨sameCycle, sameHistory⟩ := Sigma.mk.inj_iff.mp same
-  subst cycle
-  have exactHistory := eq_of_heq sameHistory
-  subst history
-  cases p
-  rfl
 
 end PresentationShape
 

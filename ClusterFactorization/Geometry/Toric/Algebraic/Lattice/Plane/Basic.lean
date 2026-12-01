@@ -45,6 +45,18 @@ def planeDegreeIndex : planeFan.RemainingRay := ⟨(2 : Fin 3), by decide⟩
 @[simp] theorem planeDegreeIndex_val : planeDegreeIndex.val.val = 2 :=
   (rfl)
 
+@[simp] theorem planeClass_degree (r : ℕ) (d : ℤ) (m : Fin r → ℤ) :
+    planeClass r d m (.inl planeDegreeIndex) = d := by
+  have first : planeCoefficients d planeFan.first = 0 := by rfl
+  have second : planeCoefficients d planeFan.second = 0 := by rfl
+  have third : planeCoefficients d planeDegreeIndex.val = d := by rfl
+  rw [planeClass, Fan.reduce_ray_apply]
+  simp only [Sum.elim_inl, first, second, third, zero_mul, sub_zero]
+
+@[simp] theorem planeClass_label (r : ℕ) (d : ℤ) (m : Fin r → ℤ) (i : Fin r) :
+    planeClass r d m (.inr i) = -m i := by
+  rw [planeClass, Fan.reduce_label_apply, Sum.elim_inr]
+
 theorem planeClass_coordinates (r : ℕ) (x : planeFan.Coordinates r) :
     planeClass r (x (.inl planeDegreeIndex)) (fun i => -x (.inr i)) = x := by
   unfold planeClass

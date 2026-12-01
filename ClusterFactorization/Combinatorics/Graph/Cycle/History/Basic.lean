@@ -699,6 +699,24 @@ def Erasure.oldPosition {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
     have hq := q.isLt
     omega)
   lift.symm ((lift q).succAbove i)
+/-- Transporting the removed position preserves the surviving cycle and its history. -/
+theorem Erasure.history_cast {n : ℕ} {c : Cycle n} {u v : Fin c.vertices.length}
+    (e : Erasure c u) (h : u = v) :
+    let moved : Erasure c v := h ▸ e
+    (⟨moved.cycle, moved.history⟩ : Σ cycle : Cycle n, History n cycle) = ⟨e.cycle, e.history⟩ := by
+  subst v
+  rfl
+
+/-- The survivor's original position is invariant under transport of the removed position. -/
+theorem Erasure.oldPosition_cast {n : ℕ} {c : Cycle n} {u v : Fin c.vertices.length}
+    (e : Erasure c u) (h : u = v)
+    (i : Fin (h ▸ e : Erasure c v).cycle.vertices.length) :
+    (h ▸ e : Erasure c v).oldPosition i =
+      e.oldPosition (finCongr (congrArg (fun p : Σ cycle : Cycle n, History n cycle => p.1.vertices.length)
+        (e.history_cast h)) i) := by
+  subst v
+  rfl
+
 /-- Skipping the removed position gives the original cyclic index. -/
 theorem Erasure.oldPosition_val {n : ℕ} {c : Cycle n} {q : Fin c.vertices.length}
     (e : Erasure c q) (i : Fin e.cycle.vertices.length) :

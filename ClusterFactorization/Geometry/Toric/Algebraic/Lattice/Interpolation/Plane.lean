@@ -76,6 +76,13 @@ theorem planePathClass_coefficients (p : PresentationShape) (path : Fan.StarPath
   simp only [planePathCoefficients, planePathClass_eq_coordinates, planeClass_coordinates, neg_neg, Prod.eta,
     LinearEquiv.apply_symm_apply]
 
+/-- Reading the coordinates of a constructed plane class returns its supplied coefficients. -/
+@[simp] theorem planePathCoefficients_class (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
+    (d : ℤ) (corners : Fin path.edges.length → ℤ) (labels : Fin p.labels.size → ℤ) :
+    planePathCoefficients p path (planePathClass p path d corners labels) = (d, corners, labels) := by
+  simp only [planePathClass_eq_coordinates, planePathCoefficients, LinearEquiv.symm_apply_apply,
+    planeClass_degree, planeClass_label, neg_neg]
+
 /-- Every class on a marked plane refinement has degree, corner and label coefficients. -/
 theorem exists_planePathClass (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (x : p.LatticeCoordinates) :
