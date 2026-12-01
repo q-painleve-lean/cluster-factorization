@@ -71,10 +71,6 @@ theorem spanPairTorsionGenerator_surjective (hn : n ≠ 0) (u v : M)
   obtain ⟨a, repr⟩ := exists_zsmul_mkQ_of_torsion_span_pair_smul pivot hu hv primitive z.val z.property
   exact ⟨a, Subtype.ext ((spanPairTorsionGenerator_apply hn u v a).trans repr)⟩
 
-private theorem intCastLinearMap_surjective (n : ℕ) :
-    Function.Surjective (Int.castAddHom (ZMod n)).toIntLinearMap :=
-  ZMod.intCast_surjective
-
 /-- If a linear functional takes value one on `u` and zero on a primitive `v`, the torsion
 of the quotient by `u` and `n • v` is exactly the cyclic group of order `n`. -/
 noncomputable def torsionQuotientSpanPairEquivZMod (hn : n ≠ 0) (u v : M)
@@ -95,7 +91,7 @@ noncomputable def torsionQuotientSpanPairEquivZMod (hn : n ≠ 0) (u v : M)
     exact (zsmul_mem_span_pair_smul_iff_dvd pivot hu hv primitive a).trans
       (ZMod.intCast_zmod_eq_zero_iff_dvd a n).symm
   exact (f.quotKerEquivOfSurjective (spanPairTorsionGenerator_surjective hn u v pivot hu hv primitive)).symm.trans
-    ((quotEquivOfEq _ _ kernels).trans (cast.quotKerEquivOfSurjective (intCastLinearMap_surjective n)))
+    ((quotEquivOfEq _ _ kernels).trans (cast.quotKerEquivOfSurjective ZMod.intCast_surjective))
 
 /-- The torsion equivalence sends the multiples of the chosen generator to their residue classes. -/
 @[simp] theorem torsionQuotientSpanPairEquivZMod_apply_generator
@@ -105,7 +101,8 @@ noncomputable def torsionQuotientSpanPairEquivZMod (hn : n ≠ 0) (u v : M)
       (spanPairTorsionGenerator hn u v a) = (a : ZMod n) := by
   unfold torsionQuotientSpanPairEquivZMod
   dsimp only [LinearEquiv.trans_apply]
-  rw [LinearMap.quotKerEquivOfSurjective_symm_apply (spanPairTorsionGenerator hn u v)
+  -- The surjectivity proof for the linearized cast is stated for the underlying integer cast.
+  erw [LinearMap.quotKerEquivOfSurjective_symm_apply (spanPairTorsionGenerator hn u v)
       (spanPairTorsionGenerator_surjective hn u v pivot hu hv primitive) a,
     quotEquivOfEq_mk,
     LinearMap.quotKerEquivOfSurjective_apply_mk]

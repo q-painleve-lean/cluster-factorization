@@ -10,6 +10,8 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivis
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Pairing
 public import Mathlib.Algebra.Group.Submonoid.Operations
 
+import Mathlib.Tactic.Ring
+
 /-! # Incidence along a marked fan refinement -/
 
 public section
@@ -328,6 +330,20 @@ theorem rayIncidence_ne_zero_of_corner {f g : Fan} (path : StarPath f g) (u : Fi
         rw [cornerIncidence_cons_succ_succ] at hi
         exact ih (f.starSubdivideLift edge u) p q hu hi
 
+/-- A corner without earlier exceptional incidences stays so when prepending a subdivision off
+the base ray containing that corner. -/
+theorem cornerIncidence_cons_eq_zero_of_rayIncidence {f g : Fan} (edge : Fin f.rays.size)
+    (tail : StarPath (f.starSubdivide edge) g) (u : Fin f.rays.size) (j : Fin tail.edges.length)
+    (onRay : (StarPath.cons edge tail).rayIncidence u j.succ ≠ 0)
+    (off : (StarPath.cons edge tail).rayIncidence u 0 = 0)
+    (proper : ∀ i, tail.cornerIncidence i j = 0) :
+    ∀ a, (StarPath.cons edge tail).cornerIncidence a j.succ = 0 := by
+  intro a
+  refine Fin.cases ?_ (fun i => ?_) a
+  · by_contra inc
+    exact ((StarPath.cons edge tail).rayIncidence_ne_zero_of_corner u 0 j.succ onRay inc) off
+  · simpa only [cornerIncidence_cons_succ_succ] using proper i
+
 theorem cornerIncidence_zero_or_one {f g : Fan} (path : StarPath f g)
     (i j : Fin path.edges.length) : path.cornerIncidence i j = 0 ∨ path.cornerIncidence i j = 1 := by
   induction path with
@@ -582,3 +598,60 @@ theorem positive_cornerExceptional {f g : Fan} (path : StarPath f g) (r : ℕ)
   exact (h _).trans_le (path.toricBoundary_le_cornerExceptional r L (fun u => (h u).le) i)
 
 end ClusterFactorization.Fan.StarPath
+
+namespace ClusterFactorization.PresentationShape
+
+/-- Intersection with a strict boundary ray created by a corner is its original
+multiplicity minus the multiplicities of corners and labels incident to it. -/
+theorem pairing_boundary_at_corner (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
+    (x : p.LatticeCoordinates) (i : Fin path.edges.length) :
+    let B := (p.fan.gram p.labels.size).toBilin'
+    let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
+    B x (p.boundaryClass (path.cornerPosition i)) =
+      m i - (∑ j, m j * path.cornerIncidence i j) -
+        ∑ k with p.labels[k] = path.cornerPosition i, B x (p.exceptional k) := by
+  let B := (p.fan.gram p.labels.size).toBilin'
+  let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
+  let y := (path.coordinates p.labels.size).symm x
+  have hx : path.coordinates p.labels.size y = x := (path.coordinates p.labels.size).apply_symm_apply x
+  have hm (j : Fin path.edges.length) : m j = -y.2 j :=
+    path.pairing_cornerExceptional p.labels.size x j
+  have ht : B x (p.fan.toricBoundary p.labels.size (path.cornerPosition i)) =
+      m i - ∑ j, m j * path.cornerIncidence i j := by
+    simp only [hm]
+    rw [← path.coordinates_toric_corner p.labels.size i, ← hx, Fan.StarPath.coordinates_pairing]
+    simp only [map_zero, zero_sub, mul_sub, Finset.sum_sub_distrib, mul_ite, mul_one, mul_zero,
+      Finset.sum_ite_eq', Finset.mem_univ, ite_true, neg_mul, Finset.sum_neg_distrib]
+    ring
+  dsimp only
+  rw [boundaryClass, map_sub, map_sum]
+  exact congrArg (· - _) ht
+
+/-- The strict transform of a base ray subtracts the multiplicities of all incident
+corners and labels from its base intersection. -/
+theorem pairing_boundary_at_base_ray (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
+    (x : p.LatticeCoordinates) (u : Fin f.rays.size) :
+    let B := (p.fan.gram p.labels.size).toBilin'
+    let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
+    let base := ((path.coordinates p.labels.size).symm x).1
+    B x (p.boundaryClass (path.rayPosition u)) =
+      (f.gram p.labels.size).toBilin' base (f.toricBoundary p.labels.size u) -
+        (∑ j, m j * path.rayIncidence u j) -
+        ∑ i with p.labels[i] = path.rayPosition u, B x (p.exceptional i) := by
+  let B := (p.fan.gram p.labels.size).toBilin'
+  let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
+  let y := (path.coordinates p.labels.size).symm x
+  have hx : path.coordinates p.labels.size y = x := (path.coordinates p.labels.size).apply_symm_apply x
+  have hm (j : Fin path.edges.length) : m j = -y.2 j :=
+    path.pairing_cornerExceptional p.labels.size x j
+  have ht : B x (p.fan.toricBoundary p.labels.size (path.rayPosition u)) =
+      (f.gram p.labels.size).toBilin' y.1 (f.toricBoundary p.labels.size u) -
+        ∑ j, m j * path.rayIncidence u j := by
+    simp only [hm]
+    rw [← path.coordinates_toric_ray p.labels.size u, ← hx, Fan.StarPath.coordinates_pairing]
+    simp only [mul_neg, neg_mul]
+  dsimp only
+  rw [boundaryClass, map_sub, map_sum]
+  exact congrArg (· - _) ht
+
+end ClusterFactorization.PresentationShape

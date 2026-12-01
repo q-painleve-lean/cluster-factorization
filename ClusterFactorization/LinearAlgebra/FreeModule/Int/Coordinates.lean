@@ -32,10 +32,10 @@ def firstCoord (n : ℕ) : (Fin (n + 1) → ℤ) ≃ₗ[ℤ] ℤ × (Fin n → �
   (LinearEquiv.piCongrLeft ℤ (fun _ : Option (Fin n) => ℤ) (finSuccEquiv n)).trans
     (LinearEquiv.piOptionEquivProd ℤ)
 
-theorem firstCoord_fst {n : ℕ} (x : Fin (n + 1) → ℤ) :
+@[simp] theorem firstCoord_fst {n : ℕ} (x : Fin (n + 1) → ℤ) :
     (firstCoord n x).1 = x 0 := by rfl
 
-theorem firstCoord_snd {n : ℕ} (x : Fin (n + 1) → ℤ) (i : Fin n) :
+@[simp] theorem firstCoord_snd {n : ℕ} (x : Fin (n + 1) → ℤ) (i : Fin n) :
     (firstCoord n x).2 i = x i.succ := by rfl
 
 /-- Send the row `(a,b)` to `(gcd a b,0)`. For the zero row, both coordinates
@@ -134,7 +134,7 @@ private structure RowReduction {n : ℕ} (a : Fin (n + 1) → ℤ) where
 
 private def reduceRow (n : ℕ) (a : Fin (n + 1) → ℤ) : RowReduction a :=
   match n with
-  | 0 => ⟨a 0, firstCoord 0, by simp [dotProduct, firstCoord_fst]⟩
+  | 0 => ⟨a 0, firstCoord 0, by simp [dotProduct]⟩
   | n + 1 =>
     let table := Vector.ofFn (reducedRow a)
     let rest := reduceRow n table.get

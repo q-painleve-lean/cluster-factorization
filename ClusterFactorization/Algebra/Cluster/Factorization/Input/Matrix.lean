@@ -55,7 +55,7 @@ theorem readMatrix_serializes {d : ℕ} {rows : Array (Array ℤ)} {A : Matrix (
   · cases checked
 
 /-- Reading a serialized square matrix recovers its entries. -/
-theorem readMatrix_rows {d : ℕ} (A : Matrix (Fin d) (Fin d) ℤ) :
+@[simp] theorem readMatrix_rows {d : ℕ} (A : Matrix (Fin d) (Fin d) ℤ) :
     readMatrix (matrixRows A) = some A := by
   unfold readMatrix matrixRows
   rw [dite_eq_left Array.size_ofFn]

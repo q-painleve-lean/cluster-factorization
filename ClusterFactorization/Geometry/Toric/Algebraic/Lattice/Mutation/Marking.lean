@@ -18,7 +18,8 @@ theorem MutationPullback.markedBoundary_eq {p : PresentationShape} {k : Fin p.la
     {r : MutationResult p k} (I : MutationPullback r) (i : Fin p.cycle.vertices.length) :
     I.equivalence (r.shape.boundaryClass (r.shape.rayOfVertex (finCongr r.cycleSize_eq.symm i))) =
       p.boundaryClass (p.rayOfVertex i) := by
-  rw [r.rayOfVertex_eq, I.boundaryClass_eq]
+  rw [r.rayOfVertex_eq]
+  exact I.boundaryClass_eq (p.rayOfVertex i)
 
 /-- The auxiliary canonical class is preserved by mutation. -/
 theorem MutationPullback.canonicalClass_eq {p : PresentationShape} {k : Fin p.labels.size}

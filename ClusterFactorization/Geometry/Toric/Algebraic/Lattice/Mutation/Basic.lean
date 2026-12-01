@@ -9,6 +9,7 @@ module
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Fiber
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Mutation
 
+import ClusterFactorization.Algebra.Module.Torsion.Free
 import ClusterFactorization.LinearAlgebra.FreeModule.Int.Coordinates
 import Mathlib.Tactic.Ring
 
@@ -52,19 +53,27 @@ theorem MutationResult.shear_at {p : PresentationShape} {k : Fin p.labels.size}
   have hi : r.rayIndex.symm i = finCongr (by rw [r.rays_eq, Array.size_map]) i := Fin.ext rfl
   exact (congrArg (fun j : Fin r.shape.fan.rays.size => r.shape.fan.rays[j.val]'j.isLt) hi).trans h
 
+/-- The inverse label lies over precisely the original ray opposite the mutation charge. -/
+theorem MutationResult.inverseLabel_eq_ray_iff {p : PresentationShape} {k : Fin p.labels.size}
+    (r : MutationResult p k) (j : Fin p.fan.rays.size) :
+    r.shape.labels[finCongr r.labels_size.symm k] = r.rayIndex.symm j ↔ p.fan.rays[j] = -p.charge k := by
+  let e := finCongr r.labels_size.symm
+  let v := p.charge k
+  have onRay : r.shape.labels[e k] = r.rayIndex.symm j ↔
+      r.shape.charge (e k) = r.shape.fan.rays[r.rayIndex.symm j] :=
+    r.shape.fan.ray_index_injective.eq_iff.symm
+  rw [onRay, r.charges_eq, r.shear_at, mutateCharges_apply, ite_eq_left rfl]
+  calc
+    -v = shearRay v p.fan.rays[j] ↔ shearRay v (-v) = shearRay v p.fan.rays[j] := by
+      rw [shearRay_opposite]
+    _ ↔ -v = p.fan.rays[j] := (shearRay_injective v).eq_iff
+    _ ↔ _ := eq_comm
+
 /-- The inverse label certifies that the original fan contained the opposite axis ray. -/
 theorem MutationResult.exists_opposite {p : PresentationShape} {k : Fin p.labels.size}
     (r : MutationResult p k) : ∃ i : Fin p.fan.rays.size, p.fan.rays[i] = -p.charge k := by
   let j := r.shape.labels[finCongr r.labels_size.symm k]
-  let i := r.rayIndex j
-  have h := r.charges_eq k
-  rw [mutateCharges_apply, ite_eq_left rfl] at h
-  change r.shape.fan.rays[j] = -p.charge k at h
-  have hj := r.shear_at i
-  have hj' : r.shape.fan.rays[r.rayIndex.symm (r.rayIndex j)] = r.shape.fan.rays[j] :=
-    congrArg (fun u : Fin r.shape.fan.rays.size => r.shape.fan.rays[u.val]'u.isLt)
-      (r.rayIndex.symm_apply_apply j)
-  exact ⟨i, (shearRay_injective _) (hj.symm.trans (hj'.trans (h.trans (shearRay_opposite _).symm)))⟩
+  exact ⟨r.rayIndex j, (r.inverseLabel_eq_ray_iff _).mp (r.rayIndex.symm_apply_apply j).symm⟩
 
 /-- Pullback of an individual toric or exceptional generator under the mutation. -/
 def MutationResult.generatorImage {p : PresentationShape} {k : Fin p.labels.size}
@@ -111,15 +120,7 @@ theorem MutationResult.generatorImage_toric_additive {p : PresentationShape} {k 
   have opposite : p.fan.rays[i] = -v ↔ i = b := hb ▸ p.fan.ray_index_injective.eq_iff
   have distinct : a ≠ b := by
     rintro rfl
-    have same := ha.symm.trans hb
-    apply p.charge_ne_zero k
-    apply Prod.ext
-    · have h : v.1 = -v.1 := congrArg Prod.fst same
-      change v.1 = 0
-      omega
-    · have h : v.2 = -v.2 := congrArg Prod.snd same
-      change v.2 = 0
-      omega
+    exact Module.ne_neg_self_of_ne_zero (p.charge_ne_zero k) (ha.symm.trans hb)
   dsimp only
   rw [r.generatorImage_toric i]
   by_cases hi : i = a
@@ -434,82 +435,63 @@ theorem MutationPullback.fiber_eq {p : PresentationShape} {k : Fin p.labels.size
       p.fan.fiber p.labels.size (p.charge k) :=
   r.map_fiber I.equivalence.toLinearMap I.onGenerators
 
+private theorem MutationPullback.exceptional_ray_sum_sub {p : PresentationShape} {k : Fin p.labels.size}
+    {r : MutationResult p k} (I : MutationPullback r) (j : Fin p.fan.rays.size) :
+    let e := finCongr r.labels_size.symm
+    let j' := r.rayIndex.symm j
+    let old (i : Fin p.labels.size) := if p.labels[i] = j then p.exceptional i else 0
+    let moved (i : Fin p.labels.size) :=
+      if r.shape.labels[e i] = j' then I.equivalence (r.shape.exceptional (e i)) else 0
+    (∑ i, moved i) - ∑ i, old i = moved k - old k := by
+  intro e j' old moved
+  rw [← Finset.sum_sub_distrib]
+  apply Finset.sum_eq_single k
+  · intro i _ hi
+    have sameRay : r.shape.labels[e i] = j' ↔ p.labels[i] = j := by
+      rw [r.otherLabel_eq i hi]
+      exact r.rayIndex.symm.apply_eq_iff_eq
+    have sameClass : I.equivalence (r.shape.exceptional (e i)) = p.exceptional i := I.otherExceptional_eq i hi
+    simp only [moved, old, sameRay, sameClass, sub_self]
+  · simp
+
 /-- The boundary cycle retains all of its strict classes under an auxiliary mutation. -/
 theorem MutationPullback.boundaryClass_eq {p : PresentationShape} {k : Fin p.labels.size}
     {r : MutationResult p k} (I : MutationPullback r) (j : Fin p.fan.rays.size) :
-    let j' : Fin r.shape.fan.rays.size := finCongr (by rw [r.rays_eq, Array.size_map]) j
+    let j' := r.rayIndex.symm j
     I.equivalence (r.shape.boundaryClass j') = p.boundaryClass j := by
-  let j' : Fin r.shape.fan.rays.size := finCongr (by rw [r.rays_eq, Array.size_map]) j
+  let j' := r.rayIndex.symm j
   let e := finCongr r.labels_size.symm
   let v := p.charge k
   let E := p.exceptional k
   let F := p.fan.fiber p.labels.size v
   let D := p.fan.toricBoundary p.labels.size j
-  have hlabel (i : Fin p.labels.size) : (r.shape.labels[e i] = j') ↔
-      mutateCharges p.charge k i = shearRay v p.fan.rays[j] := by
-    have he : r.shape.labels[e i] = j' ↔ r.shape.charge (e i) = r.shape.fan.rays[j'] :=
-      r.shape.fan.ray_index_injective.eq_iff.symm
-    rw [he, r.charges_eq, p.fan.shear_ray_at r.shape.fan v r.rays_eq j]
   let oldTerm (i : Fin p.labels.size) := if p.labels[i] = j then p.exceptional i else 0
   let newTerm (i : Fin p.labels.size) :=
     if r.shape.labels[e i] = j' then I.equivalence (r.shape.exceptional (e i)) else 0
-  have hsumOld : (∑ i ∈ Finset.univ.erase k, oldTerm i) = (∑ i, oldTerm i) - oldTerm k := by
-    apply eq_sub_iff_add_eq.mpr
-    exact Finset.sum_erase_add _ _ (Finset.mem_univ k)
-  have hsumNew : ∑ i, newTerm i = (∑ i ∈ Finset.univ.erase k, newTerm i) + newTerm k :=
-    (Finset.sum_erase_add _ _ (Finset.mem_univ k)).symm
-  have hcommon : ∑ i ∈ Finset.univ.erase k, newTerm i = ∑ i ∈ Finset.univ.erase k, oldTerm i := by
-    apply Finset.sum_congr rfl
-    intro i hi
-    have hik := (Finset.mem_erase.mp hi).1
-    have hl : (r.shape.labels[e i] = j') ↔ p.labels[i] = j := by
-      rw [r.otherLabel_eq i hik]
-      exact (finCongr (by rw [r.rays_eq, Array.size_map])).apply_eq_iff_eq
-    have he : I.equivalence (r.shape.exceptional (e i)) = p.exceptional i := I.otherExceptional_eq i hik
-    simp only [newTerm, oldTerm, hl, he]
-  have hchosen : (r.shape.labels[e k] = j') ↔ p.fan.rays[j] = -v := by
-    rw [hlabel, mutateCharges_apply, ite_eq_left rfl]
-    calc
-      -v = shearRay v p.fan.rays[j] ↔ shearRay v (-v) = shearRay v p.fan.rays[j] := by
-        rw [shearRay_opposite]
-      _ ↔ -v = p.fan.rays[j] := (shearRay_injective v).eq_iff
-      _ ↔ _ := eq_comm
+  -- All unchanged label contributions cancel after transporting the label index.
+  have correction : (∑ i, newTerm i) = (newTerm k - oldTerm k) + ∑ i, oldTerm i :=
+    sub_eq_iff_eq_add.mp (I.exceptional_ray_sum_sub j)
+  have hchosen : r.shape.labels[e k] = j' ↔ p.fan.rays[j] = -v := r.inverseLabel_eq_ray_iff j
   have htoric : I.equivalence (r.shape.fan.toricBoundary r.shape.labels.size j') =
       if j = p.labels[k] then D - E else if p.fan.rays[j] = -v then D + F - E else D := by
-    have hj : r.rayIndex j' = j := Fin.ext rfl
-    change I.equivalence (generator r.shape (.inl j')) = _
-    rw [I.onGenerators]
-    simp only [MutationResult.generatorImage, hj]
-    rfl
+    simpa only [generator] using (I.onGenerators (.inl j')).trans (r.generatorImage_toric j)
   have hsum : (∑ i : Fin r.shape.labels.size,
       if r.shape.labels[i] = j' then I.equivalence (r.shape.exceptional i) else 0) = ∑ i, newTerm i := by
     rw [← e.sum_comp (fun i : Fin r.shape.labels.size =>
       if r.shape.labels[i] = j' then I.equivalence (r.shape.exceptional i) else 0)]
-  change I.equivalence (r.shape.boundaryClass j') = p.boundaryClass j
+  dsimp only
   simp only [boundaryClass, Finset.sum_filter, map_sub, map_sum, apply_ite, map_zero]
-  rw [htoric, hsum, hsumNew, hcommon, hsumOld]
-  have hv := p.charge_ne_zero k
+  rw [htoric, hsum, correction]
   have haxis : p.fan.rays[j] = -v → j ≠ p.labels[k] := by
-    intro h hj
+    intro opposite same
     subst j
-    change v = -v at h
-    apply hv
-    apply Prod.ext
-    · have h₁ := congrArg Prod.fst h
-      change v.1 = -v.1 at h₁
-      change v.1 = 0
-      omega
-    · have h₂ := congrArg Prod.snd h
-      change v.2 = -v.2 at h₂
-      change v.2 = 0
-      omega
+    exact Module.ne_neg_self_of_ne_zero (p.charge_ne_zero k) opposite
   have hnew : newTerm k = if p.fan.rays[j] = -v then F - E else 0 := by
     have he : I.equivalence (r.shape.exceptional (e k)) = F - E := I.inverseExceptional_eq
     simp only [newTerm, hchosen, he]
   have hold : oldTerm k = if j = p.labels[k] then E else 0 := by
     simp only [oldTerm, E, eq_comm (a := p.labels[k]) (b := j)]
-  change (if j = p.labels[k] then D - E else if p.fan.rays[j] = -v then D + F - E else D) -
-      ((∑ i, oldTerm i) - oldTerm k + newTerm k) = D - ∑ i, oldTerm i
+  -- The sole changed term cancels the correction on the corresponding axis ray.
   rw [hnew, hold]
   by_cases hj : j = p.labels[k]
   · have hn : p.fan.rays[j] ≠ -v := fun h => haxis h hj

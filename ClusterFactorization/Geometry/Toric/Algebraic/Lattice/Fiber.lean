@@ -11,6 +11,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Frame
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 
+import ClusterFactorization.Algebra.Module.Torsion.Free
 import Mathlib.Tactic.Ring
 
 /-! # Fiber classes and total transforms -/
@@ -144,16 +145,7 @@ theorem toricBoundary_pairing_fiber_eq (f : Fan) (r : ℕ) (v : ℤ × ℤ)
   have distinct : pos ≠ neg := by
     intro same
     have eq := hp.symm.trans ((congrArg (fun u : Fin f.rays.size => f.rays[u.val]'u.isLt) same).trans hn)
-    apply vne
-    apply Prod.ext
-    · have h := congrArg Prod.fst eq
-      change v.1 = -v.1 at h
-      change v.1 = 0
-      omega
-    · have h := congrArg Prod.snd eq
-      change v.2 = -v.2 at h
-      change v.2 = 0
-      omega
+    exact Module.ne_neg_self_of_ne_zero vne eq
   by_cases left_axis : i = pos
   · subst i
     rw [ite_eq_left rfl, ite_eq_right distinct, add_zero, ← hp, f.toricBoundary_pairing_fiber_axis]

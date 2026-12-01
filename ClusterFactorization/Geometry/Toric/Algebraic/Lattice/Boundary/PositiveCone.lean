@@ -8,38 +8,15 @@ module
 
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalMonoid
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Signature
+public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
+public import ClusterFactorization.LinearAlgebra.IntegralLattice.PositiveCone
 
+import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Canonical
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Plane.Refinement
 
 /-! # The positive component of the numerical cone -/
 
 public section
-
-namespace ClusterFactorization.Lattice
-
-variable {M : Type*} [AddCommGroup M] [Module ℤ M]
-
-/-- A lattice vector has positive orientation if it meets an numerically nonnegative
-positive-square class positively. -/
-@[expose] def positiveOrientation (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) : Prop :=
-  ∃ A ∈ E, 0 < B A A ∧ 0 < B A x
-
-/-- The integral points of the positive cone component selected by the numerical monoid. -/
-@[expose] def positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) : Set M :=
-  {x | 0 < B x x ∧ positiveOrientation B E x}
-
-theorem mem_positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) :
-    x ∈ positiveCone B E ↔ 0 < B x x ∧ positiveOrientation B E x := Iff.rfl
-
-/-- The numerical exceptional classes lying in the numerical monoid. -/
-@[expose] def positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M) : Set M :=
-  {x | B x x = -1 ∧ B K x = -1 ∧ x ∈ E}
-
-theorem mem_positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M)
-    (x : M) : x ∈ positiveNumericalExceptionals B K E ↔ B x x = -1 ∧ B K x = -1 ∧ x ∈ E :=
-  Iff.rfl
-
-end ClusterFactorization.Lattice
 
 namespace ClusterFactorization.PresentationShape
 
@@ -122,6 +99,20 @@ theorem positiveOrientation_iff_pairing (a x : p.LatticeCoordinates)
       exact (lt_irrefl 0) b_square
     exact (p.fan.gram_pair_pos_iff_of_pair_pos _ a b x a_square b_square x_square aligned).mpr b_pair
   · exact fun h => ⟨a, a_mem, a_square, h⟩
+
+/-- A total-transform corner is a positive numerical exceptional class in any base fan. -/
+theorem corner_mem_positiveNumericalExceptionals (p : PresentationShape) {f : Fan}
+    (path : Fan.StarPath f p.fan) (i : Fin path.edges.length) :
+    path.cornerExceptional p.labels.size i ∈ Lattice.positiveNumericalExceptionals
+      (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid :=
+  ⟨path.cornerExceptional_square p.labels.size i, p.canonicalClass_pair_corner path i,
+    path.cornerExceptional_mem p.labels.size p.numericalMonoid p.toricBoundary_mem_numericalMonoid i⟩
+
+/-- An interior label is a positive numerical exceptional class. -/
+theorem label_mem_positiveNumericalExceptionals (p : PresentationShape) (i : Fin p.labels.size) :
+    p.exceptional i ∈ Lattice.positiveNumericalExceptionals
+      (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid :=
+  ⟨p.exceptional_square i, p.canonicalClass_pair_exceptional i, p.exceptional_mem_numericalMonoid i⟩
 
 end ClusterFactorization.PresentationShape
 

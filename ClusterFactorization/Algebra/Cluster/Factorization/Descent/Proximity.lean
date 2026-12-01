@@ -11,68 +11,10 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Descent.Positiv
 
 import Mathlib.Data.List.MinMax
 import Mathlib.Order.Prod.Lex.Basic
-import Mathlib.Tactic.Ring
 
 /-! # Boundary incidences and the proximity inequalities -/
 
 public section
-
-namespace ClusterFactorization.PresentationShape
-
-/-- Intersection with a strict boundary ray created by a corner is its original
-multiplicity minus the multiplicities of corners and labels incident to it. -/
-theorem pairing_boundary_at_corner (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
-    (x : p.LatticeCoordinates) (i : Fin path.edges.length) :
-    let B := (p.fan.gram p.labels.size).toBilin'
-    let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
-    B x (p.boundaryClass (path.cornerPosition i)) =
-      m i - (∑ j, m j * path.cornerIncidence i j) -
-        ∑ k with p.labels[k] = path.cornerPosition i, B x (p.exceptional k) := by
-  let B := (p.fan.gram p.labels.size).toBilin'
-  let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
-  let y := (path.coordinates p.labels.size).symm x
-  have hx : path.coordinates p.labels.size y = x := (path.coordinates p.labels.size).apply_symm_apply x
-  have hm (j : Fin path.edges.length) : m j = -y.2 j :=
-    path.pairing_cornerExceptional p.labels.size x j
-  have ht : B x (p.fan.toricBoundary p.labels.size (path.cornerPosition i)) =
-      m i - ∑ j, m j * path.cornerIncidence i j := by
-    simp only [hm]
-    rw [← path.coordinates_toric_corner p.labels.size i, ← hx, Fan.StarPath.coordinates_pairing]
-    simp only [map_zero, zero_sub, mul_sub, Finset.sum_sub_distrib, mul_ite, mul_one, mul_zero,
-      Finset.sum_ite_eq', Finset.mem_univ, ite_true, neg_mul, Finset.sum_neg_distrib]
-    ring
-  dsimp only
-  rw [boundaryClass, map_sub, map_sum]
-  exact congrArg (· - _) ht
-
-/-- The strict transform of a base ray subtracts the multiplicities of all incident
-corners and labels from its base intersection. -/
-theorem pairing_boundary_at_base_ray (p : PresentationShape) {f : Fan} (path : Fan.StarPath f p.fan)
-    (x : p.LatticeCoordinates) (u : Fin f.rays.size) :
-    let B := (p.fan.gram p.labels.size).toBilin'
-    let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
-    let base := ((path.coordinates p.labels.size).symm x).1
-    B x (p.boundaryClass (path.rayPosition u)) =
-      (f.gram p.labels.size).toBilin' base (f.toricBoundary p.labels.size u) -
-        (∑ j, m j * path.rayIncidence u j) -
-        ∑ i with p.labels[i] = path.rayPosition u, B x (p.exceptional i) := by
-  let B := (p.fan.gram p.labels.size).toBilin'
-  let m (j : Fin path.edges.length) := B x (path.cornerExceptional p.labels.size j)
-  let y := (path.coordinates p.labels.size).symm x
-  have hx : path.coordinates p.labels.size y = x := (path.coordinates p.labels.size).apply_symm_apply x
-  have hm (j : Fin path.edges.length) : m j = -y.2 j :=
-    path.pairing_cornerExceptional p.labels.size x j
-  have ht : B x (p.fan.toricBoundary p.labels.size (path.rayPosition u)) =
-      (f.gram p.labels.size).toBilin' y.1 (f.toricBoundary p.labels.size u) -
-        ∑ j, m j * path.rayIncidence u j := by
-    simp only [hm]
-    rw [← path.coordinates_toric_ray p.labels.size u, ← hx, Fan.StarPath.coordinates_pairing]
-    simp only [mul_neg, neg_mul]
-  dsimp only
-  rw [boundaryClass, map_sub, map_sum]
-  exact congrArg (· - _) ht
-
-end ClusterFactorization.PresentationShape
 
 namespace ClusterFactorization.Descent
 
@@ -598,8 +540,8 @@ theorem centerMultiplicity_nonnegative {input : StructuralInput} (sync : Aligned
   cases c with
   | inl i =>
     exact sync.goalClass_pairing_nonneg marking valid target _
-      (corner_mem_positiveNumericalExceptionals _ source i)
-  | inr i => exact sync.goalClass_pairing_nonneg marking valid target _ (label_mem_positiveNumericalExceptionals _ i)
+      (PresentationShape.corner_mem_positiveNumericalExceptionals _ source i)
+  | inr i => exact sync.goalClass_pairing_nonneg marking valid target _ (PresentationShape.label_mem_positiveNumericalExceptionals _ i)
 
 /-- Select the first proper plane center whose multiplicity exceeds a third of the degree. -/
 def firstPlaneCenter {input : StructuralInput} (sync : AlignedSynchronization input)

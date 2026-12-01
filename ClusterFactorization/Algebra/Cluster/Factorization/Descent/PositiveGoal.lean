@@ -113,20 +113,6 @@ theorem planeLine_pairing_nonneg_of_auxiliary_preserves_exceptionals
   rw [planeLinePullback_pairing L pairing]
   exact planeDegree_nonnegative_on_numericalMonoid q target member
 
-/-- A total-transform corner is a positive numerical exceptional class in any base fan. -/
-theorem corner_mem_positiveNumericalExceptionals (p : PresentationShape) {f : Fan}
-    (path : Fan.StarPath f p.fan) (i : Fin path.edges.length) :
-    path.cornerExceptional p.labels.size i ∈ Lattice.positiveNumericalExceptionals
-      (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid :=
-  ⟨path.cornerExceptional_square p.labels.size i, p.canonicalClass_pair_corner path i,
-    path.cornerExceptional_mem p.labels.size p.numericalMonoid p.toricBoundary_mem_numericalMonoid i⟩
-
-/-- An interior label is a positive numerical exceptional class. -/
-theorem label_mem_positiveNumericalExceptionals (p : PresentationShape) (i : Fin p.labels.size) :
-    p.exceptional i ∈ Lattice.positiveNumericalExceptionals
-      (p.fan.gram p.labels.size).toBilin' p.canonicalClass p.numericalMonoid :=
-  ⟨p.exceptional_square i, p.canonicalClass_pair_exceptional i, p.exceptional_mem_numericalMonoid i⟩
-
 /-- At degree one, a square-one class has no component in the negative summand. -/
 theorem eq_planeLine_of_degree_one (p : PresentationShape) (path : Fan.StarPath planeFan p.fan)
     (x : p.LatticeCoordinates) (h : planeDegree p path x = 1)
@@ -260,7 +246,7 @@ theorem goalClass_toric_nonneg (valid : input.Admissible)
     · rw [h]
       decide
   · exact Finset.sum_nonneg fun i _ =>
-      sync.goalClass_pairing_nonneg marking valid target _ (label_mem_positiveNumericalExceptionals _ i)
+      sync.goalClass_pairing_nonneg marking valid target _ (PresentationShape.label_mem_positiveNumericalExceptionals _ i)
 
 /-- The pullback of the target line pairs with a strict boundary by an integer between zero and one. -/
 theorem goalClass_boundary_bounds {input : StructuralInput} (sync : AlignedSynchronization input)

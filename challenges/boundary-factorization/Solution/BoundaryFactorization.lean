@@ -949,6 +949,45 @@ private theorem classesByName_removeBoundary (p : Presentation) (shape : Present
     (v.1, A (p.removeBoundary P ray (p.strict v.2)))
   rw [pairing, Presentation.removeBoundary, map_add, map_smul]
 
+private theorem named_contraction_incidence (p : Presentation) (shape : PresentationShape)
+    (A : p.Free →ₗ[ℤ] shape.LatticeCoordinates)
+    (pairing : ∀ x y, (shape.fan.gram shape.labels.size).toBilin' (A x) (A y) = p.pairing x y)
+    (cycle : Cycle m) (lower : m ≤ cycle.vertices.length) (edge : Fin cycle.vertices.length)
+    (name : Fin (cycle.subdivide lower edge).vertices.length ↪ Ray) (P : p.Free → p.Free)
+    (first : Ray) (firstName : name (cycle.subdivideInserted lower edge) = first)
+    (incidence : ∀ i j, i ≠ j → p.pairing (P (p.strict (name i))) (P (p.strict (name j))) =
+      cyclePairing _ i j) :
+    let ins := Insertion.mk cycle.vertices[edge].id cycle.vertices[finRotate _ edge].id cycle.vertices.length
+    ∀ v ∈ classesByName p shape A P (namedVertices (cycle.subdivide lower edge) name),
+      v.1 ≠ ins.insertedId →
+      (shape.fan.gram shape.labels.size).toBilin' v.2 (A (P (p.strict first))) = ins.expectedIntersection v.1 := by
+  intro ins v mem distinct
+  let new := cycle.subdivide lower edge
+  let inserted := cycle.subdivideInserted lower edge
+  let lift := cycle.subdivideLift lower edge
+  obtain ⟨entry, he, rfl⟩ := List.mem_map.mp mem
+  obtain ⟨i, _, rfl⟩ := List.mem_map.mp he
+  rcases subdivide_cases cycle lower edge i with hit | ⟨j, pos⟩
+  · exact (distinct (by simpa only [hit] using inserted_vertex_id cycle lower edge)).elim
+  · -- Unpack the labeled strict class before comparing it with the projected inserted ray.
+    change (shape.fan.gram shape.labels.size).toBilin' (A (P (p.strict (name i)))) (A (P (p.strict first))) =
+      ins.expectedIntersection ((new.vertices.get i).id)
+    have separates : i ≠ inserted := fun eq => subdivideLift_ne cycle lower edge j (pos.trans eq)
+    rw [pairing, ← firstName, incidence i inserted separates, ← pos]
+    -- On old vertices, the two names denote the lift index and the inserted index.
+    change cyclePairing _ (lift j) inserted = _
+    rw [lift_cyclic_intersection, show (new.vertices.get (lift j)).id = (cycle.vertices.get j).id from
+      congrArg Vertex.id (cycle.subdivide_get_lift lower edge j)]
+    -- Convert the two endpoint tests from indices to vertex IDs.
+    change (if j = edge then (1 : ℤ) else 0) + (if j = finRotate _ edge then 1 else 0) =
+      (if (cycle.vertices.get j).id = (cycle.vertices.get edge).id then 1 else 0) +
+        (if (cycle.vertices.get j).id = (cycle.vertices.get (finRotate _ edge)).id then 1 else 0)
+    have id_eq (k : Fin cycle.vertices.length) :
+        (cycle.vertices.get j).id = (cycle.vertices.get k).id ↔ j = k :=
+      cycle.vertexId_injective.eq_iff
+    simp only [id_eq]
+
+
 private theorem trace_of_named_history (p : Presentation) (shape : PresentationShape)
     (A : p.Free →ₗ[ℤ] shape.LatticeCoordinates)
     (pairing : ∀ x y, (shape.fan.gram shape.labels.size).toBilin' (A x) (A y) = p.pairing x y)
@@ -977,8 +1016,8 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
     let new := cycle.subdivide lower edge
     let inserted := cycle.subdivideInserted lower edge
     let before := nameBeforeInsert cycle lower edge name
-    let lift := cycle.subdivideLift lower edge
     obtain ⟨first, rest, rfl, firstName, later⟩ := namesMatch_insert history lower edge name labels ordered
+    -- The surviving vertices can be identified either by their IDs or by their ray names.
     have erasedIds :
         (namedVertices new name).filter (fun v => v.1 != ins.insertedId) = namedVertices cycle before := by
       apply namedVertices_insert_filter
@@ -1004,6 +1043,7 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
     cases projected with
     | cons ray square tail =>
       let next := p.removeBoundary P first
+      -- The projected pairing is the old cycle pairing after deleting the inserted ray.
       have next_pairing (i j : Fin cycle.vertices.length) (different : i ≠ j) :
           p.pairing (next (p.strict (before i))) (next (p.strict (before j))) = cyclePairing _ i j := by
         have squared := square
@@ -1031,32 +1071,12 @@ private theorem trace_of_named_history (p : Presentation) (shape : PresentationS
         apply List.mem_map.mpr
         refine ⟨inserted, List.mem_finRange _, ?_⟩
         exact Prod.ext (inserted_vertex_id cycle lower edge) firstName
-      have step_incidence (v) (mem : v ∈ classesByName p shape A P (namedVertices new name))
-          (distinct : v.1 ≠ ins.insertedId) :
-          (shape.fan.gram shape.labels.size).toBilin' v.2 (A (P (p.strict first))) = ins.expectedIntersection v.1 := by
-        obtain ⟨entry, he, rfl⟩ := List.mem_map.mp mem
-        obtain ⟨i, _, rfl⟩ := List.mem_map.mp he
-        rcases subdivide_cases cycle lower edge i with hit | ⟨j, pos⟩
-        · exact (distinct (by simpa only [hit] using inserted_vertex_id cycle lower edge)).elim
-        · change (shape.fan.gram shape.labels.size).toBilin' (A (P (p.strict (name i)))) (A (P (p.strict first))) =
-            ins.expectedIntersection ((new.vertices.get i).id)
-          have separates : i ≠ inserted := fun eq => subdivideLift_ne cycle lower edge j (pos.trans eq)
-          rw [pairing, ← firstName, incidence i inserted separates, ← pos]
-          change cyclePairing _ (lift j) inserted = _
-          rw [lift_cyclic_intersection, show (new.vertices.get (lift j)).id = (cycle.vertices.get j).id from
-            congrArg Vertex.id (cycle.subdivide_get_lift lower edge j)]
-          change (if j = edge then (1 : ℤ) else 0) + (if j = finRotate _ edge then 1 else 0) =
-            (if (cycle.vertices.get j).id = (cycle.vertices.get edge).id then 1 else 0) +
-              (if (cycle.vertices.get j).id = (cycle.vertices.get (finRotate _ edge)).id then 1 else 0)
-          have id_eq (k : Fin cycle.vertices.length) :
-              (cycle.vertices.get j).id = (cycle.vertices.get k).id ↔ j = k :=
-            cycle.vertexId_injective.eq_iff
-          simp only [id_eq]
 
       rw [← updated, survivors] at trace
       refine ⟨(ins.insertedId, A (P (p.strict first))) :: removed, ?_, ?_⟩
       · rw [history.reverseInsertions_insert]
-        exact .cons _ head_mem ((pairing _ _).trans square) step_incidence trace
+        exact .cons _ head_mem ((pairing _ _).trans square)
+          (named_contraction_incidence p shape A pairing cycle lower edge name P first firstName incidence) trace
       · simp only [List.map_cons, comparison]
 
 private theorem Presentation.pairing_symm (p : Presentation) (valid : p.Valid) :

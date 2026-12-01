@@ -341,6 +341,74 @@ private theorem atExistingCorner_hasFiber {s : Boundary.AlignedSynchronization i
       rw [keepWeight]
       simpa only [centerMultiplicity_corner] using weight
 
+private theorem prepareRoot_retains_center_on_otherFiber {s : Boundary.AlignedSynchronization input} {k : ℕ} {base : Fan}
+    (side : HirzebruchSection k) (marking : Fan.FrameChange (hirzebruchFan k) base)
+    (source : Fan.StarPath base s.source.action.val.target.shape.fan)
+    (target : Fan.StarPath planeFan s.target.action.val.target.shape.fan)
+    (marked : input.HasIdentityMarking)
+    (absent : ∀ i, source.rayIncidence (marking.rays side.ray) i = 0)
+    (u : Fin 4) (fiber : u = 1 ∨ u = 3) (lower : ℤ)
+    (different : u ≠ (side.cornerFiberRay .after : Fin 4))
+    (tracked : (⟨s, base, marking, source, target⟩ : RuledPreparation input k).HasCenterOnRay marked u lower) :
+    let root := marking.rays side.ray
+    let out := s.prepareRoot source target root
+    (⟨out.synchronized, base, marking, Fan.StarPath.cons root out.sourcePath, out.targetPath⟩ :
+      RuledPreparation input k).HasCenterOnRay marked u lower := by
+  let p := s.source.action.val.target.shape
+  let root := marking.rays side.ray
+  let out := s.prepareRoot source target root
+  let full := Fan.StarPath.cons root out.sourcePath
+  obtain ⟨c, proper, hit, weight⟩ := tracked
+  cases c with
+  | inr j =>
+    let j' := out.labelIndex j
+    have charged : out.source.charge j' = base.rays[marking.rays u] :=
+      (out.preservesCharges j).trans hit.charge_eq
+    have onRay : OnBaseRay out.source full (marking.rays u) (.inr j') :=
+      out.source.fan.ray_index_injective (charged.trans (full.rayPosition_ray (marking.rays u)).symm)
+    exact ⟨.inr j', onRay.label_proper, onRay,
+      weight.trans_eq (s.prepareRoot_labelMultiplicity marked source target root j).symm⟩
+  | inl j =>
+    obtain ⟨e, corners, rays, classes⟩ := s.prepareRoot_retainedCorners marked source target root absent
+    let j' := (e j).succ
+    -- Transport the incidence and properness of the old corner through the retained-index equivalence.
+    have onRay : full.rayIncidence (marking.rays u) j' ≠ 0 := by
+      rw [Fan.StarPath.rayIncidence_cons_succ, rays]
+      exact hit
+    -- The newly inserted corner has endpoints on the chosen section and its following fiber.
+    let zero : Fin (out.sourcePath.edges.length + 1) := 0
+    have off : full.rayIncidence (marking.rays u) zero = 0 := by
+      rw [Fan.StarPath.rayIncidence_cons_zero]
+      by_contra h
+      rcases (base.starEndpointCoefficient_ne_zero_iff root (marking.rays u)).mp h with left | right
+      · have mark : u = (side.ray : Fin 4) := marking.rays.injective left
+        have hs := side.ray_isSection
+        rcases fiber with rfl | rfl <;> rcases hs with hs | hs <;> rw [hs] at mark <;> contradiction
+      · apply different
+        rw [HirzebruchSection.cornerFiberRay_after]
+        apply marking.rays.injective
+        exact right.trans (marking.succ_eq side.ray).symm
+    have tailProper (i : Fin out.sourcePath.edges.length) :
+        out.sourcePath.cornerIncidence i (e j) = 0 := by
+      obtain ⟨earlier, rfl⟩ := e.surjective i
+      rw [corners]
+      exact proper earlier
+    have proper' := Fan.StarPath.cornerIncidence_cons_eq_zero_of_rayIncidence root
+      out.sourcePath (marking.rays u) (e j) onRay off tailProper
+    -- The pairing with the transported exceptional class gives the retained multiplicity.
+    let y (r : ℕ) := planeClass r 1 (fun _ => 0)
+    have eq := classes j y
+    dsimp only at eq
+    rw [← planePathClass_line_eq_pullback, ← planePathClass_line_eq_pullback] at eq
+    refine ⟨.inl j', proper', onRay, ?_⟩
+    have old := centerMultiplicity_corner p source (s.goalClass marked target) j
+    have new := centerMultiplicity_corner out.source full (out.synchronized.goalClass marked out.targetPath) j'
+    have changeClass : full.cornerExceptional out.source.labels.size j' =
+        out.sourcePath.cornerExceptional out.source.labels.size (e j) :=
+      Fan.StarPath.cornerExceptional_cons_succ root out.sourcePath out.source.labels.size (e j)
+    rw [changeClass] at new
+    exact weight.trans_eq (old.trans (eq.symm.trans new.symm))
+
 private theorem atZeroCorner_hasFiber {s : Boundary.AlignedSynchronization input} {k : ℕ} {base : Fan}
     (side : HirzebruchSection k) (marking : Fan.FrameChange (hirzebruchFan k) base)
     (source : Fan.StarPath base s.source.action.val.target.shape.fan)
@@ -359,9 +427,9 @@ private theorem atZeroCorner_hasFiber {s : Boundary.AlignedSynchronization input
   let first := Fan.StarPath.CornerFirst.head root out.sourcePath
   let edge := Fan.StarPath.CornerFirst.head_edge root out.sourcePath
   let next := out.rebaseRuledCorner side marking
-  obtain ⟨c, proper, hit, weight⟩ := tracked
   by_cases same : u = (side.cornerFiberRay .after : Fin 4)
   · subst u
+    obtain ⟨c, _, hit, weight⟩ := tracked
     let inv := side.rebaseCorner_inverseIndex .after marking first edge
     have hinc := side.rebaseCorner_inverseFiberIncidence .after marking first edge
     change next.view.path.rayIncidence (next.marking.rays (side.cornerFiberRay .after : Fin 4)) inv = 1 at hinc
@@ -372,57 +440,8 @@ private theorem atZeroCorner_hasFiber {s : Boundary.AlignedSynchronization input
     refine atCorner_hasCorner next out.targetPath marked _ inv lower
       (side.rebaseCorner_inverse_proper .after marking first edge) (by rw [hinc]; decide) ?_
     exact (weight.trans bound).trans_eq inverse.symm
-  · have tracked' : (⟨out.synchronized, base, marking, full, out.targetPath⟩ : RuledPreparation input k).HasCenterOnRay marked u lower := by
-      cases c with
-      | inr j =>
-        let j' := out.labelIndex j
-        have charged : out.source.charge j' = base.rays[marking.rays u] :=
-          (out.preservesCharges j).trans hit.charge_eq
-        have onRay : OnBaseRay out.source full (marking.rays u) (.inr j') :=
-          out.source.fan.ray_index_injective (charged.trans (full.rayPosition_ray (marking.rays u)).symm)
-        exact ⟨.inr j', onRay.label_proper, onRay,
-          weight.trans_eq (s.prepareRoot_labelMultiplicity marked source target root j).symm⟩
-      | inl j =>
-        obtain ⟨e, corners, rays, classes⟩ := s.prepareRoot_retainedCorners marked source target root absent
-        let j' := (e j).succ
-        have onRay : full.rayIncidence (marking.rays u) j' ≠ 0 := by
-          change full.rayIncidence (marking.rays u) (e j).succ ≠ 0
-          rw [Fan.StarPath.rayIncidence_cons_succ, rays]
-          exact hit
-        let zero : Fin (out.sourcePath.edges.length + 1) := 0
-        have off : full.rayIncidence (marking.rays u) zero = 0 := by
-          change (Fan.StarPath.cons root out.sourcePath).rayIncidence (marking.rays u) 0 = 0
-          rw [Fan.StarPath.rayIncidence_cons_zero]
-          by_contra h
-          rcases (base.starEndpointCoefficient_ne_zero_iff root (marking.rays u)).mp h with left | right
-          · have mark : u = (side.ray : Fin 4) := marking.rays.injective left
-            have hs := side.ray_isSection
-            rcases fiber with rfl | rfl <;> rcases hs with hs | hs <;> rw [hs] at mark <;> contradiction
-          · apply same
-            rw [HirzebruchSection.cornerFiberRay_after]
-            apply marking.rays.injective
-            exact right.trans (marking.succ_eq side.ray).symm
-        have proper' : IsProperCenter out.source full (.inl j') := by
-          intro a
-          refine Fin.cases ?_ (fun t => ?_) a
-          · by_contra inc
-            exact (full.rayIncidence_ne_zero_of_corner (marking.rays u) zero j' onRay inc) off
-          · obtain ⟨i, rfl⟩ := e.surjective t
-            change full.cornerIncidence (e i).succ (e j).succ = 0
-            rw [Fan.StarPath.cornerIncidence_cons_succ_succ, corners]
-            exact proper i
-        let y (r : ℕ) := planeClass r 1 (fun _ => 0)
-        have eq := classes j y
-        dsimp only at eq
-        rw [← planePathClass_line_eq_pullback, ← planePathClass_line_eq_pullback] at eq
-        refine ⟨.inl j', proper', onRay, ?_⟩
-        have old := centerMultiplicity_corner p source (s.goalClass marked target) j
-        have new := centerMultiplicity_corner out.source full (out.synchronized.goalClass marked out.targetPath) j'
-        have changeClass : full.cornerExceptional out.source.labels.size j' =
-            out.sourcePath.cornerExceptional out.source.labels.size (e j) :=
-          Fan.StarPath.cornerExceptional_cons_succ root out.sourcePath out.source.labels.size (e j)
-        rw [changeClass] at new
-        exact weight.trans_eq (old.trans (eq.symm.trans new.symm))
+  · have tracked' := prepareRoot_retains_center_on_otherFiber
+      side marking source target marked absent u fiber lower same tracked
     have different (c) (_ : OnBaseRay out.source full (marking.rays u) c)
         (weight : lower ≤ centerMultiplicity out.source full (out.synchronized.goalClass marked out.targetPath) c) :
         c ≠ .inl (0 : Fin (out.sourcePath.edges.length + 1)) := by
