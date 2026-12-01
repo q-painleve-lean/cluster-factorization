@@ -490,20 +490,20 @@ private def reflectedReindex (p : PresentationShape) (f : Fan)
     change L.toLinearMap (q.boundaryClass (q.rayOfVertex i)) = _
     rw [boundary, ray]
     exact congrArg p.boundaryClass (forward.symm_apply_apply _)
-  let rename := Boundary.History.reflectId p.history.base_pos
+  let rename := Boundary.History.reflectId p.n
   have marked := markedBoundary_of_reindex L rename r.indices p.history.reflect_vertices_at markedAt
   let marker : BoundaryMarking p.n := ⟨.reversing, ⟨0, p.history.base_pos⟩⟩
   have minimal (i : Fin p.n) : rename i.val = (marker.vertices.symm i).val := by
     rw [← BoundaryMarking.symm_vertices, show marker.symm = marker from BoundaryMarking.symm_reversing _]
     rw [show marker.vertices i = _ from BoundaryMarking.vertices_reversing_zero p.history.base_pos i]
-    exact Boundary.History.reflectId_lt _ i.isLt
+    exact Boundary.History.reflectId_lt i.isLt
   have history : List.Forall₂ (fun a b => rename a.insertedId = b.insertedId ∧
       ∀ i, a.expectedIntersection i = b.expectedIntersection (rename i))
       p.history.reverseInsertions q.history.reverseInsertions := by
     change List.Forall₂ _ p.history.reverseInsertions r.history.reverseInsertions
     rw [p.history.reflect_reverseInsertions, List.forall₂_map_right_iff, List.forall₂_same]
     intro a ha
-    refine ⟨Boundary.History.reflectId_ge _ (p.history.reverseInsertions_id_ge ha), ?_⟩
+    refine ⟨Boundary.History.reflectId_ge (p.history.reverseInsertions_id_ge ha), ?_⟩
     intro i
     change (if i = a.tailId then (1 : ℤ) else 0) + (if i = a.headId then 1 else 0) =
       (if rename i = rename a.headId then 1 else 0) + (if rename i = rename a.tailId then 1 else 0)

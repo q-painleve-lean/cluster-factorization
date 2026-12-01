@@ -8,6 +8,7 @@ module
 
 public import ClusterFactorization.Logic.Equiv.Fin.Rotate
 
+import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Data.List.InsertIdx
 import Mathlib.Data.List.Nodup
 import Mathlib.Data.List.Perm.Basic
@@ -76,6 +77,41 @@ theorem vertexId_injective {n : ℕ} (c : Cycle n) :
   exact c.distinct_ids.eq_of_getElem_eq hi hj (by
     rw [List.getElem_map, List.getElem_map]
     exact same)
+
+private def vertexId {n : ℕ} (c : Cycle n) (i : Fin c.vertices.length) : Fin c.vertices.length :=
+  ⟨c.vertices[i].id, c.ids_lt _ (List.getElem_mem i.isLt)⟩
+
+private theorem vertexId_position {n : ℕ} (c : Cycle n) (id : Fin c.vertices.length) :
+    id.val ∈ c.vertices.map Vertex.id := by
+  have injective : Function.Injective c.vertexId :=
+    fun _ _ same => c.vertexId_injective (congrArg Fin.val same)
+  obtain ⟨i, hi⟩ := Finite.surjective_of_injective injective id
+  exact List.mem_map.mpr ⟨c.vertices[i], List.getElem_mem i.isLt, congrArg Fin.val hi⟩
+
+/-- The bijection from cycle positions to persistent IDs, with a finite lookup as its inverse. -/
+def vertexIdEquiv {n : ℕ} (c : Cycle n) : Fin c.vertices.length ≃ Fin c.vertices.length :=
+  let ids := c.vertices.map Vertex.id
+  let position (id : Fin c.vertices.length) : Fin c.vertices.length :=
+    ⟨ids.idxOf id.val, by
+      simpa only [List.length_map] using List.idxOf_lt_length_iff.mpr (c.vertexId_position id)⟩
+  have get (id : Fin c.vertices.length) : c.vertexId (position id) = id := by
+    apply Fin.ext
+    have bound : (c.vertices.map Vertex.id).idxOf id.val < (c.vertices.map Vertex.id).length :=
+      List.idxOf_lt_length_iff.mpr (c.vertexId_position id)
+    have found := List.getElem_idxOf bound
+    rw [List.getElem_map] at found
+    exact found
+  ⟨c.vertexId, position, fun i => c.vertexId_injective (congrArg Fin.val (get (c.vertexId i))), get⟩
+
+@[simp] theorem vertexIdEquiv_apply_val {n : ℕ} (c : Cycle n) (i : Fin c.vertices.length) :
+    (c.vertexIdEquiv i).val = c.vertices[i].id :=
+  (rfl)
+
+/-- The position recovered by a persistent ID has that ID in the cycle. -/
+@[simp] theorem vertexIdEquiv_symm_get {n : ℕ} (c : Cycle n) (id : Fin c.vertices.length) :
+    c.vertices[(c.vertexIdEquiv.symm id).val].id = id.val := by
+  change (c.vertexIdEquiv (c.vertexIdEquiv.symm id)).val = id.val
+  rw [Equiv.apply_symm_apply]
 
 /-- The ordered endpoint vertices of an edge. -/
 def endpoints {n : ℕ} (c : Cycle n) (edge : Fin c.vertices.length) : Vertex × Vertex :=
@@ -398,18 +434,17 @@ theorem base_pos {n : ℕ} {c : Cycle n} (h : History n c) : 0 < n := by
   | insert _ _ _ ih => exact ih
 
 /-- On minimal IDs, reflection is negation modulo the length of the minimal cycle. -/
-def reflectId {n : ℕ} (hn : 0 < n) : Equiv.Perm ℕ :=
-  letI : NeZero n := ⟨hn.ne'⟩
+def reflectId (n : ℕ) : Equiv.Perm ℕ :=
   (Equiv.neg (Fin n)).extendDomain Fin.equivSubtype
 
-theorem reflectId_lt {n : ℕ} (hn : 0 < n) {id : ℕ} (h : id < n) :
-    reflectId hn id = (letI : NeZero n := ⟨hn.ne'⟩; (-(⟨id, h⟩ : Fin n)).val) := by
+theorem reflectId_lt {n id : ℕ} (h : id < n) :
+    reflectId n id = (-(⟨id, h⟩ : Fin n)).val := by
   unfold reflectId
   rw [Equiv.Perm.extendDomain_apply_subtype (p := fun i : ℕ => i < n) (b := id) _ _ h]
   rfl
 
-theorem reflectId_ge {n : ℕ} (hn : 0 < n) {id : ℕ} (h : n ≤ id) :
-    reflectId hn id = id := by
+theorem reflectId_ge {n id : ℕ} (h : n ≤ id) :
+    reflectId n id = id := by
   apply Equiv.Perm.extendDomain_apply_not_subtype
   omega
 
@@ -419,21 +454,21 @@ theorem reflectId_ge {n : ℕ} (hn : 0 < n) {id : ℕ} (h : n ≤ id) :
   letI : NeZero r.cycle.vertices.length := ⟨r.cycle.positive_length.ne'⟩
   Fin.reflectIndices r.length_eq
 
-private theorem reflect_vertex_data {n : ℕ} (hn : 0 < n) {c : Cycle n} (h : History n c) :
+private theorem reflect_vertex_data {n : ℕ} {c : Cycle n} (h : History n c) :
     let r := h.reflect
     (∀ i : Fin r.cycle.vertices.length,
-      r.cycle.vertices[i] = { c.vertices[r.indices i] with id := reflectId hn c.vertices[r.indices i].id }) ∧
+      r.cycle.vertices[i] = { c.vertices[r.indices i] with id := reflectId n c.vertices[r.indices i].id }) ∧
     r.history.reverseInsertions = h.reverseInsertions.map (fun ins =>
-      ⟨reflectId hn ins.headId, reflectId hn ins.tailId, ins.insertedId⟩) := by
+      ⟨reflectId n ins.headId, reflectId n ins.tailId, ins.insertedId⟩) := by
   induction h with
   | initial pos =>
     let c := Cycle.initial n pos
     let r : Reflection c := ⟨c, .initial pos, rfl⟩
     change (∀ i : Fin c.vertices.length, c.vertices[i] =
-        { c.vertices[r.indices i] with id := reflectId hn c.vertices[r.indices i].id }) ∧ [] = []
+        { c.vertices[r.indices i] with id := reflectId n c.vertices[r.indices i].id }) ∧ [] = []
     refine ⟨?_, rfl⟩
     intro i
-    let _ : NeZero n := ⟨hn.ne'⟩
+    let _ : NeZero n := ⟨pos.ne'⟩
     let _ : NeZero c.vertices.length := ⟨c.positive_length.ne'⟩
     have vertex (j : Fin c.vertices.length) : c.vertices[j] = ⟨j.val, 1⟩ := by
       simp [c, Cycle.vertices_initial]
@@ -445,7 +480,7 @@ private theorem reflect_vertex_data {n : ℕ} (hn : 0 < n) {c : Cycle n} (h : Hi
       (finCongr (Cycle.length_initial n pos) (r.indices i)).isLt
     apply congrArg (fun id : ℕ => (⟨id, 1⟩ : Vertex))
     symm
-    rw [reflectId_lt hn upper]
+    rw [reflectId_lt upper]
     change (-(finCongr (Cycle.length_initial n pos) (r.indices i))).val = i.val
     rw [index, neg_neg]
     rfl
@@ -468,7 +503,7 @@ private theorem reflect_vertex_data {n : ℕ} (hn : 0 < n) {c : Cycle n} (h : Hi
       change (finRotate _).symm (r.indices j) = edge
       rw [tail, Equiv.symm_apply_apply]
     let vertex (i : Fin old.vertices.length) : Vertex :=
-      { old.vertices[i] with id := reflectId hn old.vertices[i].id }
+      { old.vertices[i] with id := reflectId n old.vertices[i].id }
     have atTail : r.cycle.vertices[j] = vertex (finRotate _ edge) :=
       (ih.1 j).trans (congrArg vertex tail)
     have atHead : r.cycle.vertices[finRotate _ j] = vertex edge :=
@@ -487,7 +522,7 @@ private theorem reflect_vertex_data {n : ℕ} (hn : 0 < n) {c : Cycle n} (h : Hi
       rw [Fin.reflectIndices_cast s.length_eq (r.cycle.length_subdivide lo j) (old.length_subdivide lower edge)]
       exact Fin.reflectIndices_inserted r.length_eq edge
     change (∀ i : Fin q.vertices.length, q.vertices[i] =
-        { p.vertices[s.indices i] with id := reflectId hn p.vertices[s.indices i].id }) ∧
+        { p.vertices[s.indices i] with id := reflectId n p.vertices[s.indices i].id }) ∧
       (s.history.reverseInsertions = (prior.insert lower edge).reverseInsertions.map _)
     constructor
     · intro i
@@ -497,7 +532,7 @@ private theorem reflect_vertex_data {n : ℕ} (hn : 0 < n) {c : Cycle n} (h : Hi
         have atInserted := congrArg (fun k : Fin p.vertices.length => p.vertices[k]) eInserted
         rw [idx, atInserted, r.cycle.subdivide_get_inserted, old.subdivide_get_inserted,
           r.cycle.insertedVertex_eq, old.insertedVertex_eq, atTail, atHead]
-        simp only [vertex, r.length_eq, reflectId_ge hn lower]
+        simp only [vertex, r.length_eq, reflectId_ge lower]
         exact congrArg (Vertex.mk _) (Nat.add_comm _ _)
       · obtain ⟨k, same⟩ := Fin.exists_succAbove_eq new
         have idx : i = r.cycle.subdivideLift lo j k := (finCongr size).eq_symm_apply.mpr same.symm
@@ -513,14 +548,14 @@ private theorem reflect_vertex_data {n : ℕ} (hn : 0 < n) {c : Cycle n} (h : Hi
 theorem reflect_vertices_at {n : ℕ} {c : Cycle n} (h : History n c)
     (i : Fin h.reflect.cycle.vertices.length) :
     h.reflect.cycle.vertices[i] = { c.vertices[h.reflect.indices i] with
-      id := reflectId h.base_pos c.vertices[h.reflect.indices i].id } :=
-  (reflect_vertex_data h.base_pos h).1 i
+      id := reflectId n c.vertices[h.reflect.indices i].id } :=
+  (reflect_vertex_data h).1 i
 
 /-- Each contraction keeps its inserted ID and exchanges its two reindexed endpoints. -/
 theorem reflect_reverseInsertions {n : ℕ} {c : Cycle n} (h : History n c) :
     h.reflect.history.reverseInsertions = h.reverseInsertions.map (fun ins =>
-      ⟨reflectId h.base_pos ins.headId, reflectId h.base_pos ins.tailId, ins.insertedId⟩) :=
-  (reflect_vertex_data h.base_pos h).2
+      ⟨reflectId n ins.headId, reflectId n ins.tailId, ins.insertedId⟩) :=
+  (reflect_vertex_data h).2
 
 /-- The insertion edges in chronological order, using the indexing at each step. -/
 def edgeIndices {n : ℕ} {c : Cycle n} : History n c → List ℕ
@@ -877,16 +912,6 @@ private theorem first_id {n : ℕ} {c : Cycle n} (h : History n c) :
     exact (congrArg Vertex.id (List.getElem_insertIdx_of_lt
       (l := old.vertices) (x := old.insertedVertex edge) (Nat.zero_lt_succ edge.val) bound)).trans ih
 
-private theorem findVertexId_at {n : ℕ} (c : Cycle n) (i : Fin c.vertices.length) (id : ℕ)
-    (identified : c.vertices[i].id = id) :
-    (List.finRange c.vertices.length).find? (fun j => c.vertices[j].id == id) = some i := by
-  let test (j : Fin c.vertices.length) := c.vertices[j].id == id
-  have existsId : ((List.finRange c.vertices.length).find? test).isSome :=
-    List.find?_isSome.mpr ⟨i, List.mem_finRange i, beq_iff_eq.mpr identified⟩
-  obtain ⟨found, hf⟩ := Option.isSome_iff_exists.mp existsId
-  have atFound : test found = true := List.find?_some hf
-  exact hf.trans (congrArg some (c.vertexId_injective ((eq_of_beq atFound).trans identified.symm)))
-
 /-- A rotation carries the indexed history and the cyclic list of weighted vertices. -/
 structure Rotation {n : ℕ} {c : Cycle n} (h : History n c) (shift : Fin n) where
   cycle : Cycle n
@@ -897,23 +922,24 @@ structure Rotation {n : ℕ} {c : Cycle n} (h : History n c) (shift : Fin n) whe
   vertices_eq : cycle.vertices = (c.vertices.rotate origin.val).map (fun v => { v with id := rotateId shift v.id })
   endpoints_eq : history.insertionEndpoints = h.insertionEndpoints.map (Prod.map (rotateId shift) (rotateId shift))
 
+private def rotateAt {n : ℕ} {c : Cycle n} (h : History n c) (shift : Fin n)
+    (origin : Fin c.vertices.length) (originId : c.vertices[origin].id = shift.val) : Option (Rotation h shift) :=
+  let records := h.insertionEndpoints.map (Prod.map (rotateId shift) (rotateId shift))
+  match hr : replayEndpoints n h.base_pos records with
+  | none => none
+  | some ⟨cycle, history⟩ =>
+    let expected := (c.vertices.rotate origin.val).map (fun v => { v with id := rotateId shift v.id })
+    if heq : cycle.vertices = expected then
+      some ⟨cycle, history, origin, by rw [heq, List.length_map, List.length_rotate],
+        originId, heq, replayEndpoints_records h.base_pos hr⟩
+    else
+      none
+
 /-- Move the marked origin to the specified old minimal vertex, retaining the directed edges. -/
 def rotate {n : ℕ} {c : Cycle n} (h : History n c) (shift : Fin n) :
     Option (Rotation h shift) :=
-  match ho : (List.finRange c.vertices.length).find? (fun i => c.vertices[i].id == shift.val) with
-  | none => none
-  | some origin =>
-    let records := h.insertionEndpoints.map (Prod.map (rotateId shift) (rotateId shift))
-    match hr : replayEndpoints n h.base_pos records with
-    | none => none
-    | some ⟨cycle, history⟩ =>
-      let expected := (c.vertices.rotate origin.val).map (fun v => { v with id := rotateId shift v.id })
-      if heq : cycle.vertices = expected then
-        some ⟨cycle, history, origin, by rw [heq, List.length_map, List.length_rotate],
-          eq_of_beq (List.find?_some (p := fun i : Fin c.vertices.length => c.vertices[i].id == shift.val) ho),
-          heq, replayEndpoints_records h.base_pos hr⟩
-      else
-        none
+  let id := Fin.castLE h.minimal_le shift
+  rotateAt h shift (c.vertexIdEquiv.symm id) (c.vertexIdEquiv_symm_get id)
 
 /-- Read new positions in the original cyclic order. -/
 @[expose] def Rotation.indices {n : ℕ} {c : Cycle n} {h : History n c} {shift : Fin n}
@@ -1074,17 +1100,13 @@ private theorem rotation_exists {n : ℕ} {c : Cycle n} (h : History n c) (shift
 
 private theorem Rotation.rotate_eq_some {n : ℕ} {c : Cycle n} {h : History n c} {shift : Fin n}
     (r : Rotation h shift) : h.rotate shift = some r := by
-  have origin := findVertexId_at c r.origin shift.val r.origin_id
   have endpoints := replayEndpoints_reverseInsertions r.history
   rw [r.endpoints_eq] at endpoints
-  unfold rotate
-  split
-  · rename_i absent
-    rw [absent] at origin
-    contradiction
-  · rename_i actual located
-    have same := Option.some.inj (located.symm.trans origin)
-    subst actual
+  have atOrigin (i : Fin c.vertices.length) (id : c.vertices[i].id = shift.val) :
+      rotateAt h shift i id = some r := by
+    have same := c.vertexId_injective (id.trans r.origin_id.symm)
+    subst i
+    unfold rotateAt
     dsimp only
     split
     · rename_i absent
@@ -1097,6 +1119,7 @@ private theorem Rotation.rotate_eq_some {n : ℕ} {c : Cycle n} {h : History n c
       have same := eq_of_heq sameHistory
       subst history
       rw [dite_eq_left r.vertices_eq]
+  exact atOrigin _ _
 
 /-- Rotating a checked history is defined for every marked minimal vertex. -/
 theorem rotate_isSome {n : ℕ} {c : Cycle n} (history : History n c) (shift : Fin n) :

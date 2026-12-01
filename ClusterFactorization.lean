@@ -17,6 +17,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Complete
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Mutation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Refinement
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.StarSubdivision.Comparison
+public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Generators
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Isometry
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Null.Validation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Independence
@@ -30,6 +31,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Mutation.Adm
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Incidence
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Intersection
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.StarSubdivision.Path
+public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Contraction
 public import ClusterFactorization.Geometry.Toric.Algebraic.Fan.Marked.Mutation
 public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Replay
 

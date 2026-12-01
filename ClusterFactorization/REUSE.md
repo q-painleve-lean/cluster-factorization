@@ -5,6 +5,8 @@
 | 利用先 | 供給元と比較 |
 | --- | --- |
 | `RawPresentation.validate` | 組合せ検査は `RawPresentation.validateShape`、指定縮約の整数基底と交点は既存の `Boundary.coordinates` に委ねる。電荷階数二は同じ `rayDet` の非零小行列式で判定する。 |
+| `RawPresentation.validateContractionShape`、`PresentationShape.ofContractions` | `Fan.validate` で扇を検査し、`List.idxOf` と `List.pmap` で射線名を位置に直す。`History.ofTailErasures` で起点を保った細分履歴を復元し、`History.ofTailErasures_labels` で指定縮約順と照合する。 |
+| `Coordinates.projectGenerators`、`Coordinates.embedGenerators`、`StructuralInput.generatorPullback` | `Fan.reduce`・`Fan.expand` と既存の縮約射影・埋め込みを `LinearMap.comp` で合成する。往復は `Fan.reduce_expand` と `Coordinates.project_embed`、作用の合成は `StructuralInput.comp_pullbackEquiv` を使う。 |
 | `RawInput.validateStructure`、`BoundaryPullback.validate` | `Lattice.unimodularCoordinates` で整数逆行列を計算し、Gram 行列と境界像を照合する。`BoundaryMarking` で向きと起点を保持する。数学的 admissibility は別に与える。 |
 | `PresentationShape.boundaryClass_linearIndependent`、`Coordinates.boundaryAt_linearIndependent` | `Fan.ker_reduce` で厳密境界間の関係を文字関係へ戻す。Mathlib の `LinearIndependent.disjoint_span_image` と `LinearIndependent.map` で、縮約する添字を除いた族を射影する。 |
 | `Coordinates.boundaryQuotientEquiv`、`Coordinates.boundarySaturationQuotientEquivTorsion` | `Submodule.mapQ` と既存の縮約射影を使う。飽和の商は Tau Ceti の `LinearMap.comapSubquotientEquivOfSurjective` を商写像に適用して torsion 部分と照合する。 |
