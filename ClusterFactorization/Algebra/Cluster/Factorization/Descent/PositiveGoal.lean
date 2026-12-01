@@ -63,6 +63,7 @@ theorem planeLine_mem_positiveCone (p : PresentationShape) (path : Fan.StarPath 
       (planePathClass p path 1 (fun _ => 0) (fun _ => 0))
     rw [planePathClass_pairing]
     simp
+  rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.positiveOrientation_def]
   exact ⟨square, A, planeLine_mem_numericalMonoid p path, square, square⟩
 
 /-- A class in the chosen positive component has strictly positive degree in any plane basis. -/
@@ -72,8 +73,9 @@ theorem planeDegree_pos_of_mem_positiveCone (p : PresentationShape) (path : Fan.
     0 < planeDegree p path x := by
   let A := planePathClass p path 1 (fun _ => 0) (fun _ => 0)
   let B := (p.fan.gram p.labels.size).toBilin'
-  obtain ⟨square, orientation⟩ := hx
-  obtain ⟨A_square, _⟩ := planeLine_mem_positiveCone p path
+  have ⟨square, orientation⟩ := (LinearMap.BilinForm.mem_positiveCone _ _ _).mp hx
+  have ⟨A_square, _⟩ :=
+    (LinearMap.BilinForm.mem_positiveCone _ _ _).mp (planeLine_mem_positiveCone p path)
   have nonnegative (y : p.LatticeCoordinates) (hy : y ∈ p.numericalMonoid) : 0 ≤ B A y := by
     rw [← planeDegree_apply p path y]
     exact planeDegree_nonnegative_on_numericalMonoid p path hy
@@ -109,7 +111,8 @@ theorem planeLine_pairing_nonneg_of_auxiliary_preserves_exceptionals
       (q.fan.gram q.labels.size).toBilin' q.canonicalClass q.numericalMonoid := by
     apply (exceptional _).mpr
     rwa [L.apply_symm_apply]
-  have member : L.symm P ∈ q.numericalMonoid := before.2.2
+  have member : L.symm P ∈ q.numericalMonoid :=
+    ((LinearMap.BilinForm.mem_positiveNumericalExceptionals _ _ _ _).mp before).2.2
   rw [planeLinePullback_pairing L pairing]
   exact planeDegree_nonnegative_on_numericalMonoid q target member
 

@@ -112,6 +112,7 @@ theorem mem_positiveCone_iff_fiber_pos (v : ℤ × ℤ)
     x ∈ LinearMap.BilinForm.positiveCone (Matrix.toBilin' (p.fan.gram p.labels.size)) p.numericalMonoid ↔ 0 < (Matrix.toBilin' (p.fan.gram p.labels.size)) x x ∧ 0 < (Matrix.toBilin' (p.fan.gram p.labels.size)) (p.fan.fiber p.labels.size v) x := by
   let B := (p.fan.gram p.labels.size).toBilin'
   let F := p.fan.fiber p.labels.size v
+  rw [LinearMap.BilinForm.mem_positiveCone]
   change (0 < B x x ∧ LinearMap.BilinForm.positiveOrientation B p.numericalMonoid x) ↔ _
   refine and_congr_right (fun hs => ?_)
   obtain ⟨A, A_mem, A_square, nonnegative, _⟩ := p.exists_numericalClass_positiveSquare

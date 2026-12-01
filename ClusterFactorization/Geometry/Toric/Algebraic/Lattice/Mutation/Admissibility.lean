@@ -48,6 +48,7 @@ theorem MutationPullback.positiveNumericalExceptionals_iff (I : MutationPullback
   let Q := (q.fan.gram q.labels.size).toBilin'
   let L := I.equivalence
   obtain ⟨neg, hn, hpos', hneg'⟩ := r.axis_rays
+  rw [LinearMap.BilinForm.mem_positiveNumericalExceptionals, LinearMap.BilinForm.mem_positiveNumericalExceptionals]
   change (Q x x = -1 ∧ Q q.canonicalClass x = -1 ∧ x ∈ q.numericalMonoid) ↔
     (B (L x) (L x) = -1 ∧ B p.canonicalClass (L x) = -1 ∧ L x ∈ p.numericalMonoid)
   rw [I.pairing, ← I.canonicalClass_eq, I.pairing]

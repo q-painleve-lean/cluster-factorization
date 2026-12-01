@@ -12,6 +12,8 @@ public import Mathlib.Algebra.Group.Basic
 
 public section
 
+namespace ClusterFactorization
+
 /-- Put the right summand into the second scaled generator. -/
 theorem sub_nsmul_add_nsmul_add {M : Type*} [AddCommMonoid M]
     (a b : ℕ) (h : b ≤ a) (u v : M) :
@@ -23,3 +25,5 @@ theorem nsmul_add_sub_nsmul_add {M : Type*} [AddCommMonoid M]
     (a b : ℕ) (h : a ≤ b) (u v : M) :
     a • (u + v) + (b - a) • v = a • u + b • v := by
   rw [nsmul_add, add_assoc, ← add_nsmul, Nat.add_sub_of_le h]
+
+end ClusterFactorization

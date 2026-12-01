@@ -73,7 +73,8 @@ theorem contractionCoordinates_orthogonal {m : ℕ}
   rw [LinearEquiv.symm_apply_apply] at h
   exact neg_eq_zero.mp h.symm
 
-private theorem contractionCoordinates_vertical {m : ℕ}
+/-- The removed summand maps to the multiples of the exceptional vector. -/
+@[simp] theorem contractionCoordinates_vertical {m : ℕ}
     (G : Matrix (Fin (m + 1)) (Fin (m + 1)) ℤ) (q : Fin (m + 1) → ℤ)
     (hq : G.toBilin' q q = -1) (t : ℤ) :
     contractionCoordinates G q hq (0, t) = t • q := by

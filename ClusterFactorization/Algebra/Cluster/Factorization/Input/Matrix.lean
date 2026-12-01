@@ -17,56 +17,6 @@ namespace ClusterFactorization
 
 open Matrix
 
-/-- Serialize a square integer matrix in row order. -/
-def matrixRows {d : ℕ} (A : Matrix (Fin d) (Fin d) ℤ) : Array (Array ℤ) :=
-  Array.ofFn fun i : Fin d => Array.ofFn fun j : Fin d => A i j
-
-/-- Read a square integer matrix, checking each supplied row length. -/
-def readMatrix {d : ℕ} (rows : Array (Array ℤ)) :
-    Option (Matrix (Fin d) (Fin d) ℤ) :=
-  if hrows : rows.size = d then
-    let row := fun i : Fin d => rows[i.val]'(hrows.symm ▸ i.isLt)
-    if hcols : ∀ i, (row i).size = d then
-      some fun i j => (row i)[j.val]'((hcols i).symm ▸ j.isLt)
-    else
-      none
-  else
-    none
-
-/-- A successful read preserves every supplied row and entry. -/
-theorem readMatrix_serializes {d : ℕ} {rows : Array (Array ℤ)} {A : Matrix (Fin d) (Fin d) ℤ}
-    (checked : readMatrix rows = some A) : matrixRows A = rows := by
-  unfold readMatrix at checked
-  split at checked
-  · rename_i hrows
-    dsimp only at checked
-    split at checked
-    · rename_i hcols
-      cases checked
-      apply Array.ext (Array.size_ofFn.trans hrows.symm)
-      intro i hi hr
-      let row : Fin d := ⟨i, hrows ▸ hr⟩
-      have count : rows[i].size = d := hcols row
-      simp only [Array.getElem_ofFn]
-      apply Array.ext (by rw [Array.size_ofFn, count])
-      intro j hj hw
-      simp only [Array.getElem_ofFn]
-    · cases checked
-  · cases checked
-
-/-- Reading a serialized square matrix recovers its entries. -/
-@[simp] theorem readMatrix_rows {d : ℕ} (A : Matrix (Fin d) (Fin d) ℤ) :
-    readMatrix (matrixRows A) = some A := by
-  unfold readMatrix matrixRows
-  rw [dite_eq_left Array.size_ofFn]
-  dsimp only
-  split
-  · apply congrArg some
-    ext i j
-    simp only [Array.getElem_ofFn]
-  · rename_i absent
-    exact (absent (fun _ => by simp only [Array.getElem_ofFn, Array.size_ofFn])).elim
-
 /-- A matrix carries the target bilinear form and ordered boundary family to the source. -/
 structure BoundaryPullback {d n : ℕ}
     (sourceGram targetGram : Matrix (Fin d) (Fin d) ℤ)

@@ -316,6 +316,7 @@ theorem positiveNumericalExceptionals_eq (p : ValidatedPresentation)
     LinearMap.BilinForm.positiveNumericalExceptionals B (-p.boundarySum) (p.contracted.numericalMonoid) =
       {x | B x x = -1 ∧ B (-p.boundarySum) x = -1 ∧ 0 ≤ p.commonPlaneDegree x} := by
   ext x
+  rw [LinearMap.BilinForm.mem_positiveNumericalExceptionals]
   change (_ ∧ _ ∧ x ∈ p.contracted.numericalMonoid) ↔ (_ ∧ _ ∧ 0 ≤ p.commonPlaneDegree x)
   constructor
   · rintro ⟨square, canonical, mem⟩

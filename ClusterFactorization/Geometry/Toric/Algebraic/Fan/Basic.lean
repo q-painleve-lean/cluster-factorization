@@ -64,6 +64,19 @@ theorem ray_index_injective (f : Fan) : Function.Injective (fun i : Fin f.rays.s
   rw [Array.getElem_toList, Array.getElem_toList]
   exact h
 
+/-- A ray in a smooth fan determines its integer scalar uniquely. -/
+theorem rayScalar_injective (f : Fan) (i : Fin f.rays.size) :
+    Function.Injective (fun a : ℤ => a • f.rays[i]) := by
+  intro a b h
+  have h' := congrArg (fun u => rayDet u f.rays[finRotate _ i]) h
+  simpa only [rayDet_smul_left, f.smoothCycle.det_succ i, mul_one] using h'
+
+/-- Transporting a ray index along equality preserves its ray vector. -/
+theorem rays_cast {p q : Fan} (h : p = q) (i : Fin p.rays.size) :
+    q.rays[finCongr (congrArg (fun f : Fan => f.rays.size) h) i] = p.rays[i] := by
+  cases h
+  rfl
+
 /-- The regularity determinant prevents a ray from succeeding itself. -/
 theorem finRotate_ne_self (f : Fan) (j : Fin f.rays.size) : finRotate _ j ≠ j := by
   intro hj

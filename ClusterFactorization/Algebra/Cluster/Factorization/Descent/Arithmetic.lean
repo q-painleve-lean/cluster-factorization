@@ -112,7 +112,12 @@ theorem hirzebruch_exit_topSection {I : Type*} [Fintype I] [DecidableEq I]
   by_cases hb2 : 2 ≤ b
   · obtain ⟨U, hU, t, ht, htcut, hsumU, hcard, hselected, hremainder⟩ :=
       Finset.exists_topSelection_cut J m k b hb.le (fun i _ => nonneg i) lowJ
-    have deficit := Finset.mul_sum_sub_cut_excess_le_sum_mul J U m b t hU (fun i _ => nonneg i) lowJ hselected hremainder
+    have upper (i : I) (hi : i ∈ U) : m i ≤ b := by
+      have h := lowJ i (hU hi)
+      have hn := nonneg i
+      omega
+    have deficit := Finset.mul_sum_sub_cut_excess_le_sum_mul J U m b t hU
+      (fun i _ => nonneg i) upper hselected hremainder
     rw [hsumU, hcard] at deficit
     have hmon := mul_le_mul_of_nonneg_left (show (k : ℤ) * b - 1 ≤ ∑ i ∈ J, m i by omega)
       (sub_nonneg.mpr htcut)

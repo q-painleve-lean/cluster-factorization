@@ -14,6 +14,8 @@ import Mathlib.Tactic.Linarith
 
 public section
 
+namespace ClusterFactorization
+
 /-- An upper bound for the product of a multiplicity and its excess over a threshold. -/
 theorem mul_sub_le_of_le_of_le_two_mul {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
     (b m : R) (hhigh : b ≤ 2 * m) (hfiber : m ≤ b) :
@@ -30,8 +32,9 @@ theorem mul_cut_le_mul_self_of_le_cut {R : Type*} [CommRing R] [LinearOrder R] [
 
 /-- Above the cut, subtract the excess correction before comparing the two products. -/
 theorem mul_cut_sub_excess_le_mul_self {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
-    (b t m : R) (hm : 0 ≤ m) (hcut : t ≤ m) (hlow : 2 * m ≤ b) :
+    (b t m : R) (hcut : t ≤ m) (hm : m ≤ b) :
     (b - 2 * t) * m - 2 * b * (m - t) ≤ m * (b - 2 * m) := by
-  have hm_le_b : m ≤ b := (le_add_of_nonneg_right hm).trans (by simpa only [two_mul] using hlow)
-  have h := mul_nonneg (sub_nonneg.mpr hcut) (sub_nonneg.mpr hm_le_b)
+  have h := mul_nonneg (sub_nonneg.mpr hcut) (sub_nonneg.mpr hm)
   nlinarith
+
+end ClusterFactorization

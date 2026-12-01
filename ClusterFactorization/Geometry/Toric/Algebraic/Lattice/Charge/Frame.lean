@@ -115,6 +115,11 @@ private theorem signedShear_apply (s : ℤˣ) (k : ℤ) (x : ℤ × ℤ) :
     signedShear s k x = (x.1 + k * x.2, (s : ℤ) * x.2) := by
   simp [signedShear, LinearEquiv.skewProd_apply]
 
+private theorem rayDet_signedShear (s : ℤˣ) (k : ℤ) (x y : ℤ × ℤ) :
+    rayDet (signedShear s k x) (signedShear s k y) = (s : ℤ) * rayDet x y := by
+  simp only [signedShear_apply, rayDet, Matrix.det_fin_two_of]
+  ring
+
 /-- A signed identification of the charge minors extends uniquely to an integral
 linear equivalence of the entire ray lattice. The sign is its action on determinants. -/
 theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : RankTenBoundaryCoordinates)
@@ -124,6 +129,7 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
     ∃! F : (ℤ × ℤ) ≃ₗ[ℤ] ℤ × ℤ,
       (∀ i, F (source.shape.charge i) = target.shape.charge (labels i)) ∧
       ∀ x y, rayDet (F x) (F y) = (s : ℤ) * rayDet x y := by
+  -- Normalize both coordinate systems using the corresponding charge as first basis vector.
   obtain ⟨i, j, indep⟩ := source.exists_independent_charges
   let p := source.shape
   let q := target.shape
@@ -163,13 +169,13 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
     change (p.chargeIndex : ℤ) ∣ b' l
     rw [bt]
     exact (show (p.chargeIndex : ℤ) ∣ b l from ⟨c l, scaled l⟩).mul_left _
+  -- The slope difference is integral, so a signed shear aligns the two coordinate systems.
   obtain ⟨k, shift⟩ := normalized_slope_dvd source E a a' b c u t i
     (fun _ => rfl) (fun _ => rfl) bzero scaled slope bezout before after
   let F := E.trans ((signedShear s k).trans E'.symm)
   have charges (l : Fin p.labels.size) : F (p.charge l) = q.charge (labels l) := by
     apply E'.injective
-    change E' (E'.symm (signedShear s k (E (p.charge l)))) = _
-    rw [LinearEquiv.apply_symm_apply, signedShear_apply]
+    simp only [F, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply, signedShear_apply]
     change (a l + k * b l, (s : ℤ) * b l) = (a' l, b' l)
     rw [bt, slope, shift, scaled]
     congr 1
@@ -179,13 +185,11 @@ theorem RankTenBoundaryCoordinates.existsUnique_chargeFrame (source target : Ran
       _ = rayDet (E' (F x)) (E' (F y)) :=
         (Fan.rayBasisCoordinates_preserves_det _ _ (q.det_chargeSuccessorRay (labels i)) _ _).symm
       _ = (s : ℤ) * rayDet (E x) (E y) := by
-        change rayDet (E' (E'.symm (signedShear s k (E x))))
-          (E' (E'.symm (signedShear s k (E y)))) = _
-        rw [LinearEquiv.apply_symm_apply, LinearEquiv.apply_symm_apply, signedShear_apply, signedShear_apply]
-        simp only [rayDet, Matrix.det_fin_two_of]
-        ring
+        simpa only [F, LinearEquiv.trans_apply, LinearEquiv.apply_symm_apply] using
+          rayDet_signedShear s k (E x) (E y)
       _ = _ := congrArg ((s : ℤ) * ·)
         (Fan.rayBasisCoordinates_preserves_det _ _ (p.det_chargeSuccessorRay i) _ _)
+  -- Agreement on the independent charges determines both basis images.
   refine ⟨F, ⟨charges, det⟩, fun F' h => ?_⟩
   have first_equal : F' (p.charge i) = F (p.charge i) := (h.1 i).trans (charges i).symm
   have second_equal : F' (p.chargeSuccessorRay i) = F (p.chargeSuccessorRay i) := by

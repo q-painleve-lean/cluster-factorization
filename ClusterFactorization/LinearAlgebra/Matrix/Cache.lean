@@ -62,6 +62,7 @@ def LinearMap.cache {R : Type*} [CommSemiring R] {m n : ℕ} (f : (Fin n → R) 
     f.cache = f := by
   apply LinearMap.ext
   intro x
+  -- On application the thunk yields the linear map reconstructed from the stored matrix.
   change f.cachedMatrix.toMatrix.toLin' x = f x
   rw [LinearMap.cachedMatrix_eq, Matrix.toLin'_toMatrix']
 
@@ -91,6 +92,6 @@ def LinearEquiv.cacheReindexed {R : Type*} [CommSemiring R] {ι κ : Type*} {m n
 @[simp] theorem LinearEquiv.cacheReindexed_eq {R : Type*} [CommSemiring R] {ι κ : Type*} {m n : ℕ}
     (e : (ι → R) ≃ₗ[R] (κ → R)) (source : ι ≃ Fin n) (target : κ ≃ Fin m) :
     e.cacheReindexed source target = e := by
-  apply LinearEquiv.toLinearMap_injective
-  change e.toLinearMap.cacheReindexed source target = e.toLinearMap
-  exact LinearMap.cacheReindexed_eq source target _
+  ext x i
+  simp only [LinearEquiv.cacheReindexed, LinearEquiv.coe_ofLinearMap, LinearMap.cacheReindexed_eq,
+    LinearEquiv.coe_coe]

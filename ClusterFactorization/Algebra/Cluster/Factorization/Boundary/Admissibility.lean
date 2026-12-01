@@ -10,7 +10,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Admissibi
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Synchronization
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.ExceptionalSign
-import ClusterFactorization.Logic.Equiv.Set
+import Mathlib.Logic.Equiv.Set
 
 /-! # Admissibility of the orthogonal extension used for boundary synchronization -/
 
@@ -225,7 +225,9 @@ theorem StructuralInput.Admissible.extendByExceptional {input : StructuralInput}
       L '' LinearMap.BilinForm.positiveNumericalExceptionals T q.canonicalClass targetNumerical =
         LinearMap.BilinForm.positiveNumericalExceptionals S p.canonicalClass sourceNumerical := by
   let L := input.source.contracted.extendByExceptional input.target.contracted input.pullbackEquiv exceptionals
-  exact ⟨L.toEquiv.image_eq_of_mem_iff (fun z => (valid.extendByExceptional_mem_cone exceptionals z).symm),
-    L.toEquiv.image_eq_of_mem_iff (fun z => (valid.extendByExceptional_mem_exceptionals exceptionals z).symm)⟩
+  refine ⟨(L.toEquiv.eq_preimage_iff_image_eq _ _).mp (Set.ext ?_),
+    (L.toEquiv.eq_preimage_iff_image_eq _ _).mp (Set.ext ?_)⟩
+  · exact fun z => (valid.extendByExceptional_mem_cone exceptionals z).symm
+  · exact fun z => (valid.extendByExceptional_mem_exceptionals exceptionals z).symm
 
 end ClusterFactorization

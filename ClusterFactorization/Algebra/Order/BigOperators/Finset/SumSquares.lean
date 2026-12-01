@@ -45,7 +45,7 @@ theorem two_mul_sum_sq_le_of_partition_bounds {I R : Type*} [Fintype I] [Decidab
     by_cases hi : i ∈ A
     · have hj : i ∉ J := fun h => Finset.disjoint_left.mp apart h hi
       rw [ite_eq_left hi, ite_eq_right hj, sub_zero]
-      have h := mul_sub_le_of_le_of_le_two_mul b (m i) (high i hi).1 (high i hi).2
+      have h := ClusterFactorization.mul_sub_le_of_le_of_le_two_mul b (m i) (high i hi).1 (high i hi).2
       nlinarith only [h]
     · rw [ite_eq_right hi, add_zero]
       by_cases hj : i ∈ J
@@ -78,7 +78,7 @@ theorem exists_single_of_sum_eq_one_of_sum_sq_le_one {I : Type*} [Fintype I] (x 
 theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
     (J U : Finset I) (m : I → R) (b t : R)
     (subset : U ⊆ J) (nonneg : ∀ i ∈ J, 0 ≤ m i)
-    (low : ∀ i ∈ J, 2 * m i ≤ b)
+    (low : ∀ i ∈ U, m i ≤ b)
     (selected : ∀ i ∈ U, t ≤ m i) (unselected : ∀ i ∈ J, i ∉ U → m i ≤ t) :
     (b - 2 * t) * (∑ i ∈ J, m i) -
       2 * b * ((∑ i ∈ U, m i) - U.card * t) ≤ ∑ i ∈ J, m i * (b - 2 * m i) := by
@@ -86,8 +86,10 @@ theorem mul_sum_sub_cut_excess_le_sum_mul {I R : Type*} [DecidableEq I] [CommRin
   have hpoint : ∀ i ∈ J, (b - 2 * t) * m i - discount i ≤ m i * (b - 2 * m i) := by
     intro i hi
     by_cases h : i ∈ U
-    · simpa [discount, h] using mul_cut_sub_excess_le_mul_self b t (m i) (nonneg i hi) (selected i h) (low i hi)
-    · simpa [discount, h] using mul_cut_le_mul_self_of_le_cut b t (m i) (nonneg i hi) (unselected i hi h)
+    · simpa [discount, h] using
+        ClusterFactorization.mul_cut_sub_excess_le_mul_self b t (m i) (selected i h) (low i h)
+    · simpa [discount, h] using
+        ClusterFactorization.mul_cut_le_mul_self_of_le_cut b t (m i) (nonneg i hi) (unselected i hi h)
   have hfilter : J.filter (fun i => i ∈ U) = U := by
     ext i
     exact (Finset.mem_filter.trans ⟨And.right, fun h => ⟨subset h, h⟩⟩)

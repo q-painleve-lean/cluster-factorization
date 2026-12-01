@@ -18,12 +18,6 @@ namespace ClusterFactorization
 
 namespace Fan
 
-private theorem rayScalar_injective (f : Fan) (i : Fin f.rays.size) :
-    Function.Injective (fun a : ℤ => a • f.rays[i]) := by
-  intro a b h
-  have h' := congrArg (fun u => rayDet u f.rays[finRotate _ i]) h
-  simpa only [rayDet_smul_left, f.smoothCycle.det_succ i, mul_one] using h'
-
 private theorem shear_wall_relation (f g : Fan) (v : ℤ × ℤ)
     (h : g.rays = f.rays.map (shearRay v)) (i : Fin f.rays.size) :
     let e : Fin f.rays.size ≃ Fin g.rays.size := finCongr (by rw [h, Array.size_map])

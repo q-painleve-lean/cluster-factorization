@@ -1387,6 +1387,8 @@ private theorem Presentation.positiveCone_fromLattice (p : Presentation) (valid 
   let F := p.fromLattice valid
   have square (y) : p.pairing (F y) (F y) = B y y := p.fromLattice_pairing valid y y
   have cross (y) : p.pairing (F y) (F x) = B y x := p.fromLattice_pairing valid y x
+  rw [Boundary.ValidatedPresentation.positiveCone, LinearMap.BilinForm.mem_positiveCone,
+    LinearMap.BilinForm.positiveOrientation_def]
   change p.positiveCone (F x) ↔ 0 < B x x ∧ ∃ y ∈ C.numericalMonoid, 0 < B y y ∧ 0 < B y x
   constructor
   · rintro ⟨_, positive, y, member, squared, orientation⟩
@@ -1411,6 +1413,8 @@ private theorem Presentation.positiveExceptional_fromLattice (p : Presentation) 
   have canonical : p.pairing p.canonical (F x) = C.gram.toBilin' (-s.boundarySum) x := by
     rw [← p.fromLattice_canonical valid]
     exact p.fromLattice_pairing valid _ x
+  rw [Boundary.ValidatedPresentation.positiveNumericalExceptionals,
+    LinearMap.BilinForm.mem_positiveNumericalExceptionals]
   change p.numericalMonoid (F x) ∧ p.pairing (F x) (F x) = -1 ∧ p.pairing p.canonical (F x) = -1 ↔
     C.gram.toBilin' x x = -1 ∧ C.gram.toBilin' (-s.boundarySum) x = -1 ∧ x ∈ C.numericalMonoid
   rw [square, canonical, p.numericalMonoid_fromLattice valid]
@@ -1535,7 +1539,7 @@ private def SignedIsometry.latticeRaw : RawInput :=
   let reindex := LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (g.latticeRank hs ht))
   let square := (g.toLatticeMap hs ht).comp reindex.symm.toLinearMap
   let mark := g.latticeMarking hs
-  ⟨S.shape.toRaw, T.shape.toRaw, matrixRows (LinearMap.cachedMatrix square).toMatrix,
+  ⟨S.shape.toRaw, T.shape.toRaw, (LinearMap.cachedMatrix square).toMatrix.toRows,
     mark.orientation.sign, mark.shift.val⟩
 
 private structure Translation (input : StructuralInput) : Prop where
@@ -1577,7 +1581,7 @@ private theorem SignedIsometry.translation_exists :
     rw [hL]
     rfl
   change RawInput.mk S.shape.toRaw T.shape.toRaw
-    (matrixRows (LinearMap.cachedMatrix (reindex.symm.trans L).toLinearMap).toMatrix)
+    (LinearMap.cachedMatrix (reindex.symm.trans L).toLinearMap).toMatrix.toRows
     mark.orientation.sign mark.shift.val = g.latticeRaw hs ht
   rw [matrix]
   rfl

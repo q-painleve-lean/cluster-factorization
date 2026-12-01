@@ -100,6 +100,14 @@ def reduce (f : Fan) (r : ℕ) : f.Generators r →ₗ[ℤ] f.Coordinates r wher
     cases i <;> simp [mul_sub]
     ring
 
+/-- Reduction commutes with transport of the fan and its ray indices. -/
+theorem reduce_cast {p q : Fan} (h : p = q) (r : ℕ)
+    (a : Fin p.rays.size → ℤ) (e : Fin r → ℤ) :
+    (h ▸ p.reduce r (Sum.elim a e) : q.Coordinates r) =
+      q.reduce r (Sum.elim (fun i => a (finCongr (congrArg (fun f : Fan => f.rays.size) h).symm i)) e) := by
+  cases h
+  rfl
+
 @[simp] theorem reduce_label_apply (f : Fan) (r : ℕ) (x : f.Generators r) (i : Fin r) :
     f.reduce r x (.inr i) = x (.inr i) := by
   rfl

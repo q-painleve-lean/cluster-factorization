@@ -8,7 +8,7 @@ module
 
 public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Structure
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.PositiveCone
-import ClusterFactorization.Logic.Equiv.Set
+import Mathlib.Logic.Equiv.Set
 
 /-! # Mathematical admissibility of a structurally certified pullback -/
 
@@ -35,20 +35,18 @@ theorem StructuralInput.admissible_of_mem (input : StructuralInput)
     (cone : ∀ x, x ∈ input.target.positiveCone ↔ input.pullbackEquiv x ∈ input.source.positiveCone)
     (exceptional : ∀ x, x ∈ input.target.positiveNumericalExceptionals ↔
       input.pullbackEquiv x ∈ input.source.positiveNumericalExceptionals) : input.Admissible := by
-  exact ⟨input.pullbackEquiv.toEquiv.image_eq_of_mem_iff cone,
-    input.pullbackEquiv.toEquiv.image_eq_of_mem_iff exceptional⟩
+  exact ⟨(input.pullbackEquiv.toEquiv.eq_preimage_iff_image_eq _ _).mp (Set.ext cone),
+    (input.pullbackEquiv.toEquiv.eq_preimage_iff_image_eq _ _).mp (Set.ext exceptional)⟩
 
 /-- A structural pullback that identifies the two numerical monoids is admissible. -/
 theorem StructuralInput.admissible_of_numericalMonoid (input : StructuralInput)
     (numerical : ∀ x, x ∈ input.target.contracted.numericalMonoid ↔
       input.pullbackEquiv x ∈ input.source.contracted.numericalMonoid) : input.Admissible := by
   let g := input.pullbackEquiv
-  let s := input.source.contracted
-  let t := input.target.contracted
   apply input.admissible_of_mem
   · intro x
-    change (0 < t.gram.toBilin' x x ∧ LinearMap.BilinForm.positiveOrientation t.gram.toBilin' t.numericalMonoid x) ↔
-      (0 < s.gram.toBilin' (g x) (g x) ∧ LinearMap.BilinForm.positiveOrientation s.gram.toBilin' s.numericalMonoid (g x))
+    simp only [Boundary.ValidatedPresentation.positiveCone, LinearMap.BilinForm.mem_positiveCone,
+      LinearMap.BilinForm.positiveOrientation_def]
     rw [input.preserves_pairing]
     refine and_congr_right (fun _ => ?_)
     constructor
@@ -63,10 +61,8 @@ theorem StructuralInput.admissible_of_numericalMonoid (input : StructuralInput)
       · rw [← input.preserves_pairing, back]
         exact pair
   · intro x
-    change (t.gram.toBilin' x x = -1 ∧ t.gram.toBilin' (-input.target.boundarySum) x = -1 ∧
-      x ∈ t.numericalMonoid) ↔
-      (s.gram.toBilin' (g x) (g x) = -1 ∧ s.gram.toBilin' (-input.source.boundarySum) (g x) = -1 ∧
-        g x ∈ s.numericalMonoid)
+    simp only [Boundary.ValidatedPresentation.positiveNumericalExceptionals,
+      LinearMap.BilinForm.mem_positiveNumericalExceptionals]
     have canonical : g (-input.target.boundarySum) = -input.source.boundarySum := by
       rw [map_neg, input.preserves_boundarySum]
     rw [← canonical, input.preserves_pairing, input.preserves_pairing, numerical]
@@ -86,8 +82,9 @@ theorem StructuralInput.Admissible.preserves_positiveOrientation {input : Struct
   let t := target.contracted
   let g := input.pullbackEquiv
   obtain ⟨a, amem, asquare, _⟩ := t.exists_numericalClass_positiveSquare
-  have acone : a ∈ LinearMap.BilinForm.positiveCone t.gram.toBilin' (t.numericalMonoid) :=
-    ⟨asquare, a, amem, asquare, asquare⟩
+  have acone : a ∈ LinearMap.BilinForm.positiveCone t.gram.toBilin' (t.numericalMonoid) := by
+    rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.positiveOrientation_def]
+    exact ⟨asquare, a, amem, asquare, asquare⟩
   have gcone : g a ∈ source.positiveCone := by
     change input.pullbackEquiv a ∈ input.source.positiveCone
     rw [← admissible.1]

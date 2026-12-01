@@ -10,6 +10,7 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Input.Matrix
 public import ClusterFactorization.Combinatorics.Graph.Cycle.Marking
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Presentation
 public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.Coordinates.Restriction
+public import ClusterFactorization.LinearAlgebra.Matrix.Rows
 import ClusterFactorization.LinearAlgebra.Pi
 
 /-! # Finite data and structural certification of a signed boundary isometry -/
@@ -38,34 +39,34 @@ def RawInput.decodePullback (raw : RawInput) (n d : ℕ) :
     Except RawInput.DecodeError (BoundaryMarking n × Matrix (Fin d) (Fin d) ℤ) := do
   let some orientation := Orientation.ofSign raw.orientation | throw .badOrientation
   if bound : raw.shift < n then
-    let some matrix := readMatrix (d := d) raw.pullback | throw .wrongMatrixSize
+    let some matrix := Matrix.ofRows? (m := d) (n := d) raw.pullback | throw .wrongMatrixSize
     return (⟨orientation, ⟨raw.shift, bound⟩⟩, matrix)
   else throw .shiftOutOfRange
 
 theorem RawInput.decodePullback_rows {n d : ℕ} (source target : RawPresentation)
     (marking : BoundaryMarking n) (matrix : Matrix (Fin d) (Fin d) ℤ) :
-    (⟨source, target, matrixRows matrix, marking.orientation.sign, marking.shift.val⟩ : RawInput).decodePullback n d =
+    (⟨source, target, matrix.toRows, marking.orientation.sign, marking.shift.val⟩ : RawInput).decodePullback n d =
       .ok (marking, matrix) := by
-  simp only [decodePullback, Orientation.ofSign_sign, dite_eq_left marking.shift.isLt, readMatrix_rows]
+  simp only [decodePullback, Orientation.ofSign_sign, dite_eq_left marking.shift.isLt, Matrix.ofRows?_toRows]
   cases marking
   rfl
 
 theorem RawInput.decodePullback_serializes {raw : RawInput} {n d : ℕ}
     {marking : BoundaryMarking n} {matrix : Matrix (Fin d) (Fin d) ℤ}
     (checked : raw.decodePullback n d = .ok (marking, matrix)) :
-    matrixRows matrix = raw.pullback ∧ marking.orientation.sign = raw.orientation ∧ marking.shift.val = raw.shift := by
+    matrix.toRows = raw.pullback ∧ marking.orientation.sign = raw.orientation ∧ marking.shift.val = raw.shift := by
   unfold decodePullback at checked
   cases direction : Orientation.ofSign raw.orientation with
   | none => simp [direction] at checked
   | some orientation =>
     simp only [direction] at checked
     split at checked
-    · cases entries : readMatrix (d := d) raw.pullback with
+    · cases entries : Matrix.ofRows? (m := d) (n := d) raw.pullback with
       | none => simp [entries] at checked
       | some A =>
         simp only [entries] at checked
         cases checked
-        exact ⟨readMatrix_serializes entries, Orientation.sign_of_ofSign direction, rfl⟩
+        exact ⟨Matrix.toRows_ofRows? entries, Orientation.sign_of_ofSign direction, rfl⟩
     · cases checked
 
 /-- Two validated presentations and an exact signed isometry between their specified lattices. -/
@@ -878,7 +879,7 @@ theorem StructuralInput.validateAuxiliaryMove_of_reindexing {q : PresentationSha
 
 /-- Reconstruct the raw endpoints, row-major matrix and directed marking. -/
 def StructuralInput.toRaw (input : StructuralInput) : RawInput :=
-  ⟨input.source.shape.toRaw, input.target.shape.toRaw, matrixRows input.matrix,
+  ⟨input.source.shape.toRaw, input.target.shape.toRaw, input.matrix.toRows,
     input.marking.orientation.sign, input.marking.shift.val⟩
 
 /-- A serialized structural certificate is recovered by the finite validator. -/

@@ -16,18 +16,6 @@ public section
 
 namespace ClusterFactorization.Fan
 
-private theorem rays_cast {p q : Fan} (h : p = q) (i : Fin p.rays.size) :
-    q.rays[finCongr (congrArg (fun f : Fan => f.rays.size) h) i] = p.rays[i] := by
-  cases h
-  rfl
-
-private theorem reduce_cast {p q : Fan} (h : p = q) (r : ℕ)
-    (a : Fin p.rays.size → ℤ) (e : Fin r → ℤ) :
-    (h ▸ p.reduce r (Sum.elim a e) : q.Coordinates r) =
-      q.reduce r (Sum.elim (fun i => a (finCongr (congrArg (fun f : Fan => f.rays.size) h).symm i)) e) := by
-  cases h
-  rfl
-
 private theorem coefficients_on_lift_inserted (f : Fan) (j k : Fin f.rays.size) (h : k ≠ j)
     (a : Fin f.rays.size → ℤ) (m n : ℤ) :
     let g := f.starSubdivide j

@@ -532,6 +532,75 @@ theorem rebaseCorner_inverseSectionIncidence :
   rw [idx, Fan.StarPath.rayIncidence_cons_zero]
   exact side.sectionInverseEndpoint_eq_zero neighbor
 
+private def rebaseCorner_index :
+    Fin source.edges.length ≃ Fin (side.rebaseCorner neighbor marking first edge).view.path.edges.length :=
+  first.headIndex.trans
+    ((finCongr first.length_eq).trans (finCongr (side.rebaseCorner_length neighbor marking first edge).symm))
+
+private theorem rebaseCorner_index_head :
+    side.rebaseCorner_index neighbor marking first edge i =
+      side.rebaseCorner_inverseIndex neighbor marking first edge := by
+  simp only [rebaseCorner_index, rebaseCorner_inverseIndex, Equiv.trans_apply, first.headIndex_selected]
+
+private theorem rebaseCorner_index_tail (j : Fin first.remaining.edges.length) :
+    side.rebaseCorner_index neighbor marking first edge (first.remainingIndex j) =
+      finCongr (side.rebaseCorner_length neighbor marking first edge).symm
+        (finCongr first.length_eq j.succ) := by
+  simp only [rebaseCorner_index, Equiv.trans_apply, first.headIndex_remaining]
+
+open Classical in
+private theorem rebaseCorner_section_filter (r : ℕ) (labels : Fin r → Fin actual.rays.size) :
+    let next := side.rebaseCorner neighbor marking first edge
+    let u := marking.rays side.ray
+    let v := next.marking.rays (side.ray : Fin 4)
+    let e := (side.rebaseCorner_index neighbor marking first edge).sumCongr (Equiv.refl (Fin r))
+    let J := Finset.univ.filter (Sum.elim (fun j => source.rayIncidence u j ≠ 0)
+      (fun j => labels j = source.rayPosition u))
+    let J' := Finset.univ.filter (Sum.elim (fun j => next.view.path.rayIncidence v j ≠ 0)
+      (fun j => labels j = next.view.frame.rays (next.view.path.rayPosition v)))
+    J' = (J.erase (.inl i)).map e.toEmbedding := by
+  intro next u v e J J'
+  apply Finset.ext
+  intro c
+  obtain ⟨c, rfl⟩ := e.surjective c
+  rw [Finset.mem_map_equiv, Equiv.symm_apply_apply, Finset.mem_erase]
+  simp only [J, J', Finset.mem_filter, Finset.mem_univ, true_and]
+  -- Labels follow the continued section. Its inverse corner has zero incidence.
+  cases c with
+  | inr j =>
+    simp only [e, Equiv.sumCongr_apply, Sum.map_inr, Equiv.refl_apply, Sum.elim_inr, u, v, next]
+    rw [side.rebaseCorner_rayPosition neighbor marking first edge side.ray (side.section_ne_cornerFiber neighbor)]
+    exact ⟨fun h => ⟨Sum.inr_ne_inl, h⟩, And.right⟩
+  | inl j =>
+    simp only [e, Equiv.sumCongr_apply, Sum.map_inl, Sum.elim_inl, u, v, next]
+    by_cases hj : j = i
+    · subst j
+      rw [rebaseCorner_index_head]
+      have h := side.rebaseCorner_inverseSectionIncidence neighbor marking first edge
+      dsimp only at h
+      simp only [h, ne_eq, not_true_eq_false, false_and]
+    · obtain ⟨j, rfl⟩ := first.exists_remainingIndex hj
+      rw [rebaseCorner_index_tail]
+      have h := side.rebaseCorner_remainingRayIncidence neighbor marking first edge side.ray
+        (side.section_ne_cornerFiber neighbor) j
+      dsimp only at h
+      simp only [h, ne_eq, Sum.inl.injEq, hj, not_false_eq_true, true_and]
+
+private theorem rebaseCorner_section_values (r : ℕ) (L : actual.Coordinates r →ₗ[ℤ] ℤ)
+    (j : Fin source.edges.length ⊕ Fin r) (hj : j ≠ .inl i) :
+    let next := side.rebaseCorner neighbor marking first edge
+    let e := (side.rebaseCorner_index neighbor marking first edge).sumCongr (Equiv.refl (Fin r))
+    Sum.elim (fun k => L (next.view.frame.coordinates r (next.view.path.cornerExceptional r k)))
+      (fun k => L (Pi.single (.inr k) 1)) (e j) =
+    Sum.elim (fun k => L (source.cornerExceptional r k)) (fun k => L (Pi.single (.inr k) 1)) j := by
+  cases j with
+  | inr j => rfl
+  | inl j =>
+    have other : j ≠ i := fun h => hj (congrArg Sum.inl h)
+    obtain ⟨j, rfl⟩ := first.exists_remainingIndex other
+    simp only [Equiv.sumCongr_apply, Sum.map_inl, Sum.elim_inl, rebaseCorner_index_tail]
+    exact congrArg L (side.rebaseCorner_oldCorner neighbor marking first edge r j)
+
 open Classical in
 /-- At a corner pivot the continued section loses precisely the selected
 multiplicity. All its other corners and labels are represented with their old weights. -/
@@ -565,62 +634,15 @@ theorem rebaseCorner_sectionMultiplicities (r : ℕ)
     (fun j => L (Pi.single (.inr j) 1))
   let J := Finset.univ.filter a
   let J' := Finset.univ.filter b
-  let toIndex (j : Fin (first.remaining.edges.length + 1)) :=
-    finCongr (side.rebaseCorner_length neighbor marking first edge).symm (finCongr first.length_eq j)
-  let e₀ := first.headIndex.trans
-    ((finCongr first.length_eq).trans (finCongr (side.rebaseCorner_length neighbor marking first edge).symm))
-  let e := e₀.sumCongr (Equiv.refl (Fin r))
-  have he₀_sel : e₀ i = toIndex 0 := by
-    change toIndex (first.headIndex i) = toIndex 0
-    rw [first.headIndex_selected]
-  have he₀_other (j : Fin first.remaining.edges.length) : e₀ (first.remainingIndex j) = toIndex j.succ := by
-    change toIndex (first.headIndex (first.remainingIndex j)) = toIndex j.succ
-    rw [first.headIndex_remaining]
-  have hchosen : Sum.inl i ∈ J := by
-    have h : a (.inl i) := selected
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
-  have sets : J' = (J.erase (.inl i)).map e.toEmbedding := by
-    apply Finset.ext
-    intro c
-    obtain ⟨c, rfl⟩ := e.surjective c
-    rw [Finset.mem_map_equiv, Equiv.symm_apply_apply, Finset.mem_erase]
-    simp only [J, J', Finset.mem_filter, Finset.mem_univ, true_and]
-    cases c with
-    | inr j =>
-      change labels j = next.view.frame.rays (next.view.path.rayPosition v) ↔ _ ∧ labels j = source.rayPosition u
-      have eq := side.rebaseCorner_rayPosition neighbor marking first edge side.ray
-        (side.section_ne_cornerFiber neighbor)
-      change next.view.frame.rays (next.view.path.rayPosition v) = source.rayPosition u at eq
-      rw [eq]
-      simp
-    | inl j =>
-      by_cases hj : j = i
-      · subst j
-        change next.view.path.rayIncidence v (e₀ i) ≠ 0 ↔ _ ∧ _
-        rw [he₀_sel]
-        have hz := side.rebaseCorner_inverseSectionIncidence neighbor marking first edge
-        change next.view.path.rayIncidence v (toIndex 0) = 0 at hz
-        simp only [hz, ne_eq, not_true_eq_false, false_and]
-      · obtain ⟨j, rfl⟩ := first.exists_remainingIndex hj
-        change next.view.path.rayIncidence v (e₀ (first.remainingIndex j)) ≠ 0 ↔ _ ∧
-          source.rayIncidence u (first.remainingIndex j) ≠ 0
-        rw [he₀_other]
-        have h := side.rebaseCorner_remainingRayIncidence neighbor marking first edge side.ray
-          (side.section_ne_cornerFiber neighbor) j
-        change next.view.path.rayIncidence v (toIndex j.succ) =
-          source.rayIncidence u (first.remainingIndex j) at h
-        simp only [h, ne_eq, Sum.inl.injEq, hj, not_false_eq_true, true_and]
+  let e := (side.rebaseCorner_index neighbor marking first edge).sumCongr (Equiv.refl (Fin r))
+  have hchosen : Sum.inl i ∈ J := Finset.mem_filter.mpr ⟨Finset.mem_univ _, selected⟩
+  have sets : J' = (J.erase (.inl i)).map e.toEmbedding :=
+    side.rebaseCorner_section_filter neighbor marking first edge r labels
   have vals : ∀ j ∈ (J.erase (.inl i)).val, N (e j) = M j := by
     intro j h
-    cases j with
-    | inr j => rfl
-    | inl j =>
-      have other : j ≠ i := fun eq =>
-        (Finset.mem_erase.mp (Finset.mem_def.mpr h)).1 (congrArg Sum.inl eq)
-      obtain ⟨j, rfl⟩ := first.exists_remainingIndex other
-      change L (next.view.frame.coordinates r (next.view.path.cornerExceptional r (e₀ (first.remainingIndex j)))) = _
-      rw [he₀_other]
-      exact congrArg L (side.rebaseCorner_oldCorner neighbor marking first edge r j)
+    exact side.rebaseCorner_section_values neighbor marking first edge r L j
+      (Finset.mem_erase.mp (Finset.mem_def.mpr h)).1
+  -- Transport the surviving centers and then erase the selected weight.
   change J'.val.map N = (J.val.map M).erase (M (.inl i))
   rw [sets, Finset.map_val, Multiset.map_map]
   exact (Multiset.map_congr rfl vals).trans (by

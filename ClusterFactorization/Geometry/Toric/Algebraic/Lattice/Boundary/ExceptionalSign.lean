@@ -124,8 +124,9 @@ theorem Boundary.ValidatedPresentation.auxiliary_orientation (p : ValidatedPrese
   let a := s.embedding A
   have a_mem : a ∈ p.shape.numericalMonoid := (s.mem_numericalMonoid_iff_embedding A).mp A_mem
   have a_pos : 0 < Q a a := (s.pairing A A).symm ▸ A_pos
-  have aCone : A ∈ LinearMap.BilinForm.positiveCone B (s.numericalMonoid) :=
-    (LinearMap.BilinForm.mem_positiveCone B s.numericalMonoid A).mpr ⟨A_pos, A, A_mem, A_pos, A_pos⟩
+  have aCone : A ∈ LinearMap.BilinForm.positiveCone B (s.numericalMonoid) := by
+    rw [LinearMap.BilinForm.mem_positiveCone, LinearMap.BilinForm.positiveOrientation_def]
+    exact ⟨A_pos, A, A_mem, A_pos, A_pos⟩
   have x_nonnegative : 0 ≤ B x x := nonnegative.trans (s.auxiliarySquare_le_projected z)
   obtain ⟨h, h_mem, h_square, nonnegative_h, _⟩ := p.shape.exists_numericalClass_positiveSquare
   have strict_a : 0 < Q h a := by

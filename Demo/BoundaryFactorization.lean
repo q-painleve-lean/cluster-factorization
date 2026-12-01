@@ -88,14 +88,14 @@ private def showResult (title : String) (input : StructuralInput) (admissible : 
   let recovered := checked.val
   unless recovered.source.shape.toRaw == input.source.shape.toRaw &&
       recovered.target.shape.toRaw == input.target.shape.toRaw &&
-      matrixRows recovered.matrix == matrixRows input.matrix &&
+      recovered.matrix.toRows == input.matrix.toRows &&
       decide (recovered.marking.orientation = input.marking.orientation) &&
       recovered.marking.shift.val == input.marking.shift.val do
     throw "Independent replay did not recover the input."
   let info := s!"rank {recovered.source.rank} · sign {recovered.marking.orientation.sign} · shift {recovered.marking.shift.val} · {result.val.length} moves"
   let diagrams := #[rayDiagram recovered.source "Source fan", rayDiagram recovered.target "Replayed target fan"]
   let moveList := result.val.toArray.map fun move => jsx%{<li>{.text (moveName move)}</li>}
-  let matrix := (matrixRows recovered.matrix).map fun row =>
+  let matrix := recovered.matrix.toRows.map fun row =>
     ProofWidgets.Html.element "tr" #[] (row.map fun x => jsx%{<td>{.text (toString x)}</td>})
   return jsx%{
     <section>

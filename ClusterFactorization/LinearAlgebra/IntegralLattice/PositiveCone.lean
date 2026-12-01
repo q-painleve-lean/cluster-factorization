@@ -19,21 +19,24 @@ variable {M : Type*} [AddCommGroup M] [Module ℤ M]
 
 /-- A lattice vector has positive orientation if it meets an numerically nonnegative
 positive-square class positively. -/
-@[expose] def positiveOrientation (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) : Prop :=
+def positiveOrientation (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) : Prop :=
   ∃ A ∈ E, 0 < B A A ∧ 0 < B A x
 
+theorem positiveOrientation_def (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) :
+    positiveOrientation B E x ↔ ∃ A ∈ E, 0 < B A A ∧ 0 < B A x := Iff.rfl
+
 /-- The integral points of the positive cone component selected by the numerical monoid. -/
-@[expose] def positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) : Set M :=
+def positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) : Set M :=
   {x | 0 < B x x ∧ positiveOrientation B E x}
 
-theorem mem_positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) :
+@[simp] theorem mem_positiveCone (B : LinearMap.BilinForm ℤ M) (E : AddSubmonoid M) (x : M) :
     x ∈ positiveCone B E ↔ 0 < B x x ∧ positiveOrientation B E x := Iff.rfl
 
 /-- The numerical exceptional classes lying in the numerical monoid. -/
-@[expose] def positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M) : Set M :=
+def positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M) : Set M :=
   {x | B x x = -1 ∧ B K x = -1 ∧ x ∈ E}
 
-theorem mem_positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M)
+@[simp] theorem mem_positiveNumericalExceptionals (B : LinearMap.BilinForm ℤ M) (K : M) (E : AddSubmonoid M)
     (x : M) : x ∈ positiveNumericalExceptionals B K E ↔ B x x = -1 ∧ B K x = -1 ∧ x ∈ E :=
   Iff.rfl
 
