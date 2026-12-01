@@ -192,7 +192,6 @@ private theorem labelFamily_eq (base : Fan) (n : ℕ) (r : ℕ) (i : Fin r) (h :
   | inl j => simp
   | inr j => simp only [Sum.elim_inr, Pi.single_apply, Sum.inr.injEq, ← h, Fin.val_inj]
 
-set_option maxHeartbeats 600000 in
 private theorem degreeDecreases_of_basePairing
     {p source : PresentationShape} {axis : Fin planeFan.rays.size}
     {path : Fan.StarPath (planeFan.starSubdivide (planeOppositeEdge axis)) source.fan}

@@ -120,7 +120,6 @@ abbrev PlaneRefinement (actual : Fan) := Fan.FramedPath planeFan actual
   p.frame.coordinates r (p.path.pullback r (planeClass r 1 (fun _ => 0)))
 
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The normalized line degree is its intersection in the actual frame. -/
 theorem PlaneRefinement.degree_inFrame (p : PresentationShape) (r : PlaneRefinement p.fan)
     (x : p.LatticeCoordinates) :

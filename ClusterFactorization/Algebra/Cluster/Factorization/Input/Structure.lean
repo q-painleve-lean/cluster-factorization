@@ -422,17 +422,6 @@ def StructuralInput.AuxiliaryRestriction.comp {source : Boundary.ValidatedPresen
     (heq_of_eq identity).trans (BoundaryMarking.heq_of_fields
       (congrArg (fun p : Boundary.ValidatedPresentation => p.shape.n) first.restriction.source_eq) rfl rfl)
   refine ⟨action, first.restriction.source_eq, second.restriction.target_shape, mark, fun x => ?_⟩
-  have rankCast {a b : Boundary.ValidatedPresentation} (same : a = b) (u : Fin a.rank → ℤ) :
-      (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg Boundary.ValidatedPresentation.rank same))) u =
-        (same ▸ u : Fin b.rank → ℤ) := by
-    subst b
-    rfl
-  have shapeCast {a b : PresentationShape} (same : a = b) {d : ℕ} (C : Boundary.Coordinates a d)
-      (u : Fin d → ℤ) :
-      (LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) same)
-        (C.embedding u) = (same ▸ C : Boundary.Coordinates b d).embedding u := by
-    subst b
-    rfl
   let C := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) first.restriction.target_shape
   let y : Fin first.input.target.rank → ℤ := second.restriction.source_eq ▸ second.input.pullbackEquiv x
   let castSource (z : Fin first.input.source.rank → ℤ) : Fin source.rank → ℤ := first.restriction.source_eq ▸ z
@@ -442,12 +431,13 @@ def StructuralInput.AuxiliaryRestriction.comp {source : Boundary.ValidatedPresen
     source.contracted.embedding (castSource (action.pullbackEquiv x))
   have act : action.pullbackEquiv x = first.input.pullbackEquiv y := by
     exact (LinearEquiv.congr_fun (first.input.comp_pullbackEquiv second.input second.restriction.source_eq) x).trans
-      (congrArg first.input.pullbackEquiv (rankCast second.restriction.source_eq _))
+      (congrArg first.input.pullbackEquiv (Boundary.ValidatedPresentation.rankPiCongr_apply second.restriction.source_eq _))
   calc
     _ = L (C (first.input.target.contracted.embedding y)) := congrArg (L ∘ C) (second.restriction.embedding_apply x)
     _ = L ((Eq.rec (motive := fun p _ => Boundary.Coordinates p first.input.target.rank)
           first.input.target.contracted first.restriction.target_shape).embedding y) :=
-      congrArg L (shapeCast first.restriction.target_shape _ y)
+      congrArg L ((PresentationShape.latticeCoordinates_cast_apply first.restriction.target_shape _).trans
+        (Boundary.Coordinates.embedding_castShape first.restriction.target_shape _ y).symm)
     _ = source.contracted.embedding (castSource (first.input.pullbackEquiv y)) := first.restriction.embedding_apply y
     _ = _ := congrArg (source.contracted.embedding ∘ castSource) act.symm
 

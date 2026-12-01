@@ -13,6 +13,7 @@ public import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Presentation
 
 import ClusterFactorization.Geometry.Toric.Algebraic.Lattice.Boundary.NumericalTransport
 import Mathlib.Logic.Equiv.Fintype
+import ClusterFactorization.Control.Except
 
 /-! # Frame, label, and orientation changes of a decorated fan -/
 
@@ -39,14 +40,14 @@ def reframeRankTen (p : PresentationShape) (A : Matrix (Fin 2) (Fin 2) ℤ) :
     | .ok fan => do
       let source ← p.rankTenCoordinatesWithShape.mapError (.invalidPullback ∘ .source)
       let frame := p.fan.frameChangeOfMap fan A unit (Fan.validate_rays hf)
-      return (p.frameStep frame source).input
+      return (p.frameRankTenStep frame source).input
   else .error .badFrameDeterminant
 
 /-- A known unimodular image of a checked presentation replays as its certified frame step. -/
 theorem reframeRankTen_eq (source : RankTenBoundaryCoordinates) (f : Fan) (A : Matrix (Fin 2) (Fin 2) ℤ)
     (unit : A.det = 1) (rays : f.rays = source.shape.fan.rays.map (Fan.frameRay A)) :
     source.shape.reframeRankTen A =
-      .ok (source.shape.frameStep (source.shape.fan.frameChangeOfMap f A unit rays) ⟨source, rfl⟩).input := by
+      .ok (source.shape.frameRankTenStep (source.shape.fan.frameChangeOfMap f A unit rays) ⟨source, rfl⟩).input := by
   have success : Fan.validate (source.shape.fan.rays.map (Fan.frameRay A)) = .ok f := by
     rw [← rays]
     exact Fan.validate_complete f.smoothCycle
@@ -150,7 +151,7 @@ theorem relabel_rayOfVertex (p : PresentationShape) (σ : Equiv.Perm (Fin p.labe
   exact h.trans (p.rayOfVertex_val i).symm
 
 /-- Renumber the labels of a checked presentation and compute its exact minimal action. -/
-def relabelStep (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
+def relabelRankTenStep (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size))
     (source : { c : RankTenBoundaryCoordinates // c.shape = p }) : RankTenInput.AuxiliaryStep (q := p.relabelShape σ) (p.relabelPullback σ) source := by
   have count : (p.relabelShape σ).labels.size = p.labels.size := Array.size_ofFn
   have dim := congrArg (p.fan.rays.size - 2 + ·) count
@@ -191,7 +192,7 @@ def relabelRankTen (p : PresentationShape) (permutation : Array ℕ) :
     Except EquivalenceError RankTenInput := do
   let σ ← p.decodeLabelPermutation permutation
   let source ← p.rankTenCoordinatesWithShape.mapError (.invalidPullback ∘ .source)
-  return (p.relabelStep σ source).input
+  return (p.relabelRankTenStep σ source).input
 
 private theorem decodeLabelPermutation_ofFn (p : PresentationShape) (σ : Equiv.Perm (Fin p.labels.size)) :
     p.decodeLabelPermutation (Array.ofFn fun i => (σ i).val) = .ok σ := by
@@ -215,7 +216,7 @@ private theorem decodeLabelPermutation_ofFn (p : PresentationShape) (σ : Equiv.
 /-- The validator replays a known label permutation as the certified auxiliary step. -/
 theorem relabelRankTen_eq (source : RankTenBoundaryCoordinates) (σ : Equiv.Perm (Fin source.shape.labels.size)) :
     source.shape.relabelRankTen (Array.ofFn fun i => (σ i).val) =
-      .ok (source.shape.relabelStep σ ⟨source, rfl⟩).input := by
+      .ok (source.shape.relabelRankTenStep σ ⟨source, rfl⟩).input := by
   unfold relabelRankTen
   simp only [decodeLabelPermutation_ofFn, bind, Except.bind, source.rankTenCoordinatesWithShape_eq,
     Except.mapError, pure, Except.pure]
@@ -366,11 +367,11 @@ def reverseOrientationRankTen (p : PresentationShape) : Except EquivalenceError 
 def rotateRaysRankTen (p : PresentationShape) (shift : Fin p.fan.rays.size) :
     Except EquivalenceError RankTenInput := do
   let source ← p.rankTenCoordinatesWithShape.mapError (.invalidPullback ∘ .source)
-  return (p.frameStep (p.fan.rotateRaysFrame shift) source).input
+  return (p.frameRankTenStep (p.fan.rotateRaysFrame shift) source).input
 
 theorem rotateRaysRankTen_eq (source : RankTenBoundaryCoordinates) (shift : Fin source.shape.fan.rays.size) :
     source.shape.rotateRaysRankTen shift =
-      .ok (source.shape.frameStep (source.shape.fan.rotateRaysFrame shift) ⟨source, rfl⟩).input := by
+      .ok (source.shape.frameRankTenStep (source.shape.fan.rotateRaysFrame shift) ⟨source, rfl⟩).input := by
   unfold rotateRaysRankTen
   rw [source.rankTenCoordinatesWithShape_eq]
   rfl
@@ -466,7 +467,7 @@ theorem reverseOrientationRankTen_marking {p : PresentationShape} {result : Rank
   · rename_i error failed
     rw [Fan.validate_complete p.fan.reflectedRays_smooth] at failed
     cases failed
-  · exact (RankTenInput.validateMarkedStep_spec (except_of_mapError_ok checked)).marking_eq
+  · exact (RankTenInput.validateMarkedStep_spec (Except.eq_ok_of_mapError_eq_ok checked)).marking_eq
 
 /-- Reversing the boundary again undoes the checked reflection, including its lattice action. -/
 theorem reverseOrientationRankTen_inverse {p : PresentationShape} {result : RankTenInput}
@@ -488,7 +489,7 @@ theorem reverseOrientationRankTen_inverse {p : PresentationShape} {result : Rank
     let pullback := p.reflectedPullback f size rays
     let undo := L.symm.toLinearMap
     have tested : RankTenInput.validateMarkedStep p q rfl marker pullback = .ok result :=
-      except_of_mapError_ok checked
+      Except.eq_ok_of_mapError_eq_ok checked
     let spec := RankTenInput.validateMarkedStep_spec tested
     have hp : result.symm.target.shape = p :=
       (congrArg RankTenBoundaryCoordinates.shape result.symm_target).trans spec.source_shape
@@ -538,7 +539,7 @@ theorem rotateBoundaryRankTen_marking {p : PresentationShape} {shift : Fin p.n} 
     HEq result.marking (⟨.preserving, shift⟩ : BoundaryMarking p.n) := by
   dsimp only [rotateBoundaryRankTen] at checked
   split at checked
-  · exact (RankTenInput.validateMarkedStep_spec (except_of_mapError_ok checked)).marking_eq
+  · exact (RankTenInput.validateMarkedStep_spec (Except.eq_ok_of_mapError_eq_ok checked)).marking_eq
   · cases checked
 
 /-- A checked boundary rotation is inverted by the opposite shift in the ordinary interpreter. -/
@@ -557,7 +558,7 @@ theorem rotateBoundaryRankTen_inverse {p : PresentationShape} {shift : Fin p.n} 
     rw [decoded] at checked
     let q := p.rotatedPresentation r
     have tested : (RankTenInput.validateMarkedStep p q rfl (⟨.preserving, shift⟩ : BoundaryMarking p.n)
-        LinearMap.id) = .ok result := except_of_mapError_ok checked
+        LinearMap.id) = .ok result := Except.eq_ok_of_mapError_eq_ok checked
     let spec := RankTenInput.validateMarkedStep_spec tested
     let undo : Fin result.target.shape.n := finCongr (congrArg PresentationShape.n spec.target_shape).symm (-shift)
     have opposite : HEq result.symm.marking (⟨.preserving, -shift⟩ : BoundaryMarking q.n) := by

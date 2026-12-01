@@ -106,7 +106,6 @@ theorem starSplitting_pairing (p : PresentationShape) (edge : Fin p.cycle.vertic
   change (f.gram p.labels.size).toBilin' (e (e.symm (s x))) (e (e.symm (s y))) = _
   rw [e.apply_symm_apply, e.apply_symm_apply, Fan.starCoordinatesEquiv_pairing]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The new strict boundary at the inserted ray is the new corner direction. -/
 theorem starSplitting_inserted_boundary (p : PresentationShape) (edge : Fin p.cycle.vertices.length) :
     p.starSplitting edge (0, 1) =
@@ -126,10 +125,10 @@ theorem starSplitting_inserted_boundary (p : PresentationShape) (edge : Fin p.cy
   apply e.injective
   change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (0, 1))) =
     e (f.toricBoundary q.labels.size inserted)
-  rw [e.apply_symm_apply, Fan.starCoordinatesEquiv_exceptional, reindexLabels_toric]
-  rfl
+  exact (e.apply_symm_apply _).trans
+    ((p.fan.starCoordinatesEquiv_exceptional j p.labels.size).trans
+      (reindexLabels_toric f (p.starSubdivide_labelCount edge) inserted).symm)
 
-set_option backward.isDefEq.respectTransparency false in
 /-- A strict boundary on an old ray has its old class and the negative of its incidence
 with the new corner in the decorated star splitting. -/
 theorem starSplitting_old_boundary (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
@@ -174,7 +173,7 @@ theorem starSplitting_old_boundary (p : PresentationShape) (edge : Fin p.cycle.v
   apply e.injective
   change e (e.symm (p.fan.starCoordinatesEquiv j p.labels.size (_, _))) =
     e (q.boundaryClass (lift u))
-  rw [e.apply_symm_apply]
+  refine (e.apply_symm_apply _).trans ?_
   change _ = e.toLinearMap (f.toricBoundary q.labels.size (lift u) -
     ∑ i with q.labels[i] = lift u, q.exceptional i)
   rw [map_sub, labels]

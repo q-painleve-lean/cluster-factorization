@@ -26,7 +26,7 @@ namespace ClusterFactorization.PresentationShape
 
 
 /-- A star subdivision of a checked presentation, with its restriction to the standard lattice. -/
-structure StarStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length) where
+structure RankTenStarStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length) where
   input : RankTenInput
   source_eq : input.source = source
   target_shape : input.target.shape = source.shape.starSubdivide edge
@@ -42,7 +42,7 @@ private def starMinimalOfCoordinates (source : RankTenBoundaryCoordinates) (edge
       let t : Boundary.Coordinates (p.starSubdivide edge) 10 := target.property ▸ target.val.contracted
       s.boundaryClasses.map (Prod.map id (p.starInclusion edge)) = t.boundaryClasses ∧
         s.exceptional.map (Prod.map id (p.starInclusion edge)) ++ [(p.cycle.vertices.length, p.starSplitting edge (0, 1))] =
-          t.exceptional) : StarStep source edge := by
+          t.exceptional) : RankTenStarStep source edge := by
   let p := source.shape
   let s := source.contracted
   let t : Boundary.Coordinates (p.starSubdivide edge) 10 := target.property ▸ target.val.contracted
@@ -106,7 +106,7 @@ private theorem starCoordinates_transport (p : PresentationShape) (edge : Fin p.
   exact ⟨boundary, exceptionals⟩
 
 /-- Subdivide a presentation with standard coordinates and transport its minimal pullback. -/
-def starStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length) : StarStep source edge := by
+def starRankTenStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycle.vertices.length) : RankTenStarStep source edge := by
   let p := source.shape
   have transported := p.starCoordinates_transport edge ⟨source, rfl⟩
   exact match ht : (p.starSubdivide edge).rankTenCoordinatesWithShape with
@@ -123,7 +123,7 @@ def starStep (source : RankTenBoundaryCoordinates) (edge : Fin source.shape.cycl
 def validateStarRankTen (p : PresentationShape) (edge : Fin p.cycle.vertices.length) : Except RankTenInputError RankTenInput :=
   match p.rankTenCoordinatesWithShape with
   | .error e => .error (.source e)
-  | .ok source => .ok (starStep source.val (source.property.symm ▸ edge)).input
+  | .ok source => .ok (starRankTenStep source.val (source.property.symm ▸ edge)).input
 
 /-- A star subdivision of a presentation with standard coordinates always has a minimal pullback. -/
 theorem validateStarRankTen_succeeds (p : PresentationShape) (edge : Fin p.cycle.vertices.length)
@@ -142,10 +142,10 @@ theorem UnstarResult.validatePullback_of_star (source : RankTenBoundaryCoordinat
     (edge : Fin source.shape.cycle.vertices.length)
     (r : UnstarResult (source.shape.starSubdivide edge)
       (source.shape.fan.starSubdivideInserted (source.shape.rayOfVertex edge))) (restores : r.shape = source.shape) :
-    r.validatePullback = .ok (starStep source edge).input.symm := by
+    r.validatePullback = .ok (starRankTenStep source edge).input.symm := by
   let p := source.shape
   let q := p.starSubdivide edge
-  let step := starStep source edge
+  let step := starRankTenStep source edge
   let forward := step.input
   let inverse := forward.symm
   have hn : inverse.source = forward.target := forward.symm_source
@@ -232,7 +232,6 @@ def starStructuralStep (source : Boundary.ValidatedPresentation)
     rw [show step.pullbackEquiv = R.val from StructuralInput.ofLinearEquiv_pullbackEquiv]
     exact embeds x
 
-set_option backward.isDefEq.respectTransparency false in
 /-- When a subdivision is erased, the independently checked action is the
 inverse of its forward action in the specified bases. -/
 theorem StructuralStarStep.validateInverse {source : Boundary.ValidatedPresentation}
@@ -255,8 +254,8 @@ theorem StructuralStarStep.validateInverse {source : Boundary.ValidatedPresentat
   have mark := forward.symm_hasIdentityMarking s.marking_eq
   change forward.symm.marking = _ at mark
   change StructuralInput.validateAuxiliaryMove forward.target r.shape _ _ L = .ok ⟨forward.symm, rfl, h⟩
-  rw [← mark]
-  apply forward.symm.validateAuxiliaryMove_eq_ok h
+  refine (congrArg (fun m => StructuralInput.validateAuxiliaryMove forward.target r.shape _ m L) mark.symm).trans ?_
+  refine forward.symm.validateAuxiliaryMove_eq_ok h _ L ?_
   intro x
   apply (LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) s.target_shape).injective
   have cast_output {p q r : PresentationShape} (same : q = r)

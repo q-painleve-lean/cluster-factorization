@@ -9,6 +9,7 @@ import ClusterFactorization.Combinatorics.Graph.Cycle.Erasure
 import Mathlib.LinearAlgebra.Matrix.BilinearForm
 import Mathlib.Logic.Equiv.Fin.Rotate
 import Mathlib.Data.List.Rotate
+import ClusterFactorization.Control.Except
 
 /-!
 # Challenge: surjectivity of the signed boundary evaluation
@@ -3486,13 +3487,13 @@ private theorem encodeMove_replay (S : ValidatedPresentation) (m : ClusterFactor
     exact replay_before_single _ _ (mutation_step S i r)
   | reframe matrix =>
     rw [ClusterFactorization.Move.interpretStructural_reframe] at checked
-    exact replay_before_single out _ (reframe_step S matrix out (except_of_mapError_ok checked))
+    exact replay_before_single out _ (reframe_step S matrix out (Except.eq_ok_of_mapError_eq_ok checked))
   | relabel order =>
     rw [ClusterFactorization.Move.interpretStructural_relabel_order] at checked
-    exact replay_before_single out _ (relabel_step S order out (except_of_mapError_ok checked))
+    exact replay_before_single out _ (relabel_step S order out (Except.eq_ok_of_mapError_eq_ok checked))
   | reverseOrientation =>
     rw [ClusterFactorization.Move.interpretStructural_reverseOrientation] at checked
-    exact replay_before_single out _ (reverseOrientation_step S out (except_of_mapError_ok checked))
+    exact replay_before_single out _ (reverseOrientation_step S out (Except.eq_ok_of_mapError_eq_ok checked))
   | rotateBoundary shift =>
     obtain ⟨i, rfl, rotated⟩ := ClusterFactorization.Move.interpretStructural_rotateBoundary_spec S shift out checked
     exact replay_before_single out _ (rotateBoundary_step S i out rotated)
@@ -3501,7 +3502,7 @@ private theorem encodeMove_replay (S : ValidatedPresentation) (m : ClusterFactor
     exact replay_before_single _ _ (rotateRays_step S i)
   | reorderHistory order =>
     rw [ClusterFactorization.Move.interpretStructural_reorderHistory] at checked
-    exact replay_before_single out _ (reorderHistory_step S order out (except_of_mapError_ok checked))
+    exact replay_before_single out _ (reorderHistory_step S order out (Except.eq_ok_of_mapError_eq_ok checked))
 
 end
 

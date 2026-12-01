@@ -23,6 +23,12 @@ namespace ClusterFactorization.PresentationShape
 /-- The auxiliary lattice coordinates of a presentation, before boundary contraction. -/
 abbrev LatticeCoordinates (p : PresentationShape) := p.fan.Coordinates p.labels.size
 
+/-- The linear equivalence along equality acts by transport of the auxiliary coordinates. -/
+theorem latticeCoordinates_cast_apply {p q : PresentationShape} (h : p = q) (x : p.LatticeCoordinates) :
+    (LinearEquiv.cast (R := ℤ) (M := LatticeCoordinates) h) x = (h ▸ x : q.LatticeCoordinates) := by
+  cases h
+  rfl
+
 /-- The exceptional class of an interior label in the auxiliary lattice. -/
 @[expose] def exceptional (p : PresentationShape) (i : Fin p.labels.size) : p.LatticeCoordinates :=
   Pi.single (.inr i) 1
@@ -30,6 +36,13 @@ abbrev LatticeCoordinates (p : PresentationShape) := p.fan.Coordinates p.labels.
 /-- The strict boundary class at a ray, subtracting the labels on that ray. -/
 @[expose] def boundaryClass (p : PresentationShape) (j : Fin p.fan.rays.size) : p.LatticeCoordinates :=
   p.fan.toricBoundary p.labels.size j - ∑ i with p.labels[i] = j, p.exceptional i
+
+/-- Transporting a marked boundary class transports its vertex index. -/
+theorem boundaryClass_rayOfVertex_cast {p q : PresentationShape} (h : p = q) (i : Fin p.cycle.vertices.length) :
+    (h ▸ p.boundaryClass (p.rayOfVertex i) : q.LatticeCoordinates) =
+      q.boundaryClass (q.rayOfVertex (finCongr (congrArg (fun s : PresentationShape => s.cycle.vertices.length) h) i)) := by
+  cases h
+  rfl
 
 /-- Coefficients of a strict boundary class on the free toric and exceptional generators. -/
 def boundaryCoefficients (p : PresentationShape) (u : Fin p.fan.rays.size) :

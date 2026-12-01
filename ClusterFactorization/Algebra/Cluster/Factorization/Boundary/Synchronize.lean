@@ -541,19 +541,12 @@ theorem AlignedSynchronization.pullback_boundary {input : StructuralInput} (sync
       p.boundaryClass (p.rayOfVertex (finCongr sync.cycleSize i)) :=
   (sync.extend marking).boundary
 
-private theorem cast_boundary {p q : PresentationShape} (same : p = q) (i : Fin p.cycle.vertices.length) :
-    (same ▸ p.boundaryClass (p.rayOfVertex i) : q.LatticeCoordinates) =
-      q.boundaryClass (q.rayOfVertex (finCongr (congrArg (fun a : PresentationShape => a.cycle.vertices.length) same) i)) := by
-  subst q
-  rfl
-
 private theorem cast_rank_back {p q : ValidatedPresentation} (same : p = q) (x : Fin q.rank → ℤ) :
     (same ▸ (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank same).symm)) x :
       Fin q.rank → ℤ) = x := by
   subst q
   rfl
 
-set_option backward.isDefEq.respectTransparency false in
 /-- A source word transports the synchronized auxiliary map by its certified inverse action. -/
 theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (sync : AlignedSynchronization input)
     (marking : input.HasIdentityMarking) {q : PresentationShape}
@@ -578,13 +571,8 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
   let cast := LinearEquiv.cast (R := ℤ) (M := fun p : PresentationShape => p.LatticeCoordinates) shape
   let A := (L.toLinearMap.comp cast.toLinearMap).comp (out.pullback marking).toLinearMap
   let B := (sync.pullback marking).toLinearMap
-  have cast_apply {p q : PresentationShape} (same : p = q) (z : p.LatticeCoordinates) :
-      (LinearEquiv.cast (R := ℤ) (M := fun a : PresentationShape => a.LatticeCoordinates) same) z =
-        (same ▸ z : q.LatticeCoordinates) := by
-    subst q
-    rfl
   have transport (z : out.source.action.val.target.shape.LatticeCoordinates) :
-      cast z = (shape ▸ z : q.LatticeCoordinates) := cast_apply shape z
+      cast z = (shape ▸ z : q.LatticeCoordinates) := PresentationShape.latticeCoordinates_cast_apply shape z
   change L (shape ▸ out.pullback marking x : q.LatticeCoordinates) = sync.pullback marking x
   rw [← transport]
   change A x = B x
@@ -603,7 +591,9 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
     change sync.pullback marking (target.contracted.embedding y) = endpoint.contracted.embedding (g.pullbackEquiv y) at old
     rw [new, old]
     have embed := step.restriction.embedding_apply (next.pullbackEquiv y)
-    rw [Coordinates.embedding_castShape] at embed
+    have castEmbedding := Coordinates.embedding_castShape step.restriction.target_shape
+      step.input.target.contracted (next.pullbackEquiv y)
+    have restricted := (congrArg L castEmbedding.symm).trans embed
     have update := synchronizedResidual_appendSource input sync.source.action sync.target.action step.input step.restriction.source_eq y
     have acted :
         Eq.rec (motive := fun p _ => Fin p.rank → ℤ)
@@ -612,7 +602,7 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
       change step.input.pullbackEquiv (next.pullbackEquiv y) = _ at update
       rw [update]
       exact cast_rank_back step.restriction.source_eq (g.pullbackEquiv y)
-    exact embed.trans (congrArg endpoint.contracted.embedding acted)
+    exact restricted.trans (congrArg endpoint.contracted.embedding acted)
   · intro u
     let i := target.shape.rayOfVertex.symm u
     have ray : target.shape.rayOfVertex i = u := target.shape.rayOfVertex.apply_symm_apply u
@@ -622,7 +612,7 @@ theorem AlignedSynchronization.applySource_pullback {input : StructuralInput} (s
       (cast (out.pullback marking (target.shape.boundaryClass u))) =
       sync.pullback marking (target.shape.boundaryClass u)
     rw [transport, ← ray]
-    have boundary := cast_boundary shape (finCongr out.cycleSize i)
+    have boundary := PresentationShape.boundaryClass_rayOfVertex_cast shape (finCongr out.cycleSize i)
     have index : finCongr (congrArg (fun a : PresentationShape => a.cycle.vertices.length) shape)
         (finCongr out.cycleSize i) =
         finCongr cycle.symm (finCongr sync.cycleSize i) := Fin.ext rfl

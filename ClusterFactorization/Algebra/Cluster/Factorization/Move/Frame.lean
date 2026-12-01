@@ -19,16 +19,11 @@ public section
 namespace ClusterFactorization.PresentationShape
 
 /-- Restrict a fan frame change without recomputing the source certificate. -/
-def frameStep (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
+def frameRankTenStep (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (source : { c : RankTenBoundaryCoordinates // c.shape = p }) :
     RankTenInput.AuxiliaryStep (p.inFramePullback e) source := by
-  have rays : f.rays.size = p.fan.rays.size := by
-    simpa only [Fintype.card_fin] using Fintype.card_congr e.rays
-  have dimension : f.rays.size - 2 + (p.inFrame e).labels.size =
-      p.fan.rays.size - 2 + p.labels.size :=
-    congrArg₂ (fun a b : ℕ => a - 2 + b) rays (p.inFrame_labelCount e)
   exact RankTenInput.ofMarkedAuxiliary (p.inFramePullback e) (p.inFramePullback_pairing e)
-    dimension rfl rfl rfl (p.inFramePullback_marked e) source
+    (p.inFrame_coordinateCount e) rfl rfl rfl (p.inFramePullback_marked e) source
 
 /-- Restrict a frame change on any validated contracted lattice. -/
 def frameStructuralStep (source : Boundary.ValidatedPresentation) {f : Fan}
@@ -36,11 +31,8 @@ def frameStructuralStep (source : Boundary.ValidatedPresentation) {f : Fan}
     StructuralInput.AuxiliaryRestriction source (source.shape.inFrame e) (source.shape.inFramePullback e)
       ⟨.preserving, ⟨0, source.shape.history.base_pos⟩⟩ := by
   let p := source.shape
-  have rays : f.rays.size = p.fan.rays.size := by
-    simpa only [Fintype.card_fin] using Fintype.card_congr e.rays
-  have dimension := congrArg₂ (fun a b : ℕ => a - 2 + b) rays (p.inFrame_labelCount e)
   exact StructuralInput.ofMarkedAuxiliary source (p.inFrame_hasRankTwoCharges e source.chargesRankTwo)
-    (p.inFramePullback e) (p.inFramePullback_pairing e) dimension rfl rfl rfl (p.inFramePullback_marked e)
+    (p.inFramePullback e) (p.inFramePullback_pairing e) (p.inFrame_coordinateCount e) rfl rfl rfl (p.inFramePullback_marked e)
 
 theorem frameStructuralStep_admissible (source : Boundary.ValidatedPresentation) {f : Fan}
     (e : Fan.FrameChange f source.shape.fan) : (frameStructuralStep source e).input.Admissible :=

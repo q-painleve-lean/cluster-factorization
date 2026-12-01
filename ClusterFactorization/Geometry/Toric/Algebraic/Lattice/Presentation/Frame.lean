@@ -64,6 +64,13 @@ theorem inFrame_contractionRays (p : PresentationShape) {f : Fan} (e : Fan.Frame
 @[simp] theorem inFrame_labelCount (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan) :
     (p.inFrame e).labels.size = p.labels.size := Array.size_map
 
+/-- A frame change preserves the number of auxiliary coordinates. -/
+theorem inFrame_coordinateCount (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan) :
+    f.rays.size - 2 + (p.inFrame e).labels.size = p.fan.rays.size - 2 + p.labels.size := by
+  have rays : f.rays.size = p.fan.rays.size := by
+    simpa only [Fintype.card_fin] using Fintype.card_congr e.rays
+  exact congrArg₂ (fun m n : ℕ => m - 2 + n) rays (p.inFrame_labelCount e)
+
 @[simp] theorem inFrame_label (p : PresentationShape) {f : Fan} (e : Fan.FrameChange f p.fan)
     (i : Fin (p.inFrame e).labels.size) :
     e.rays ((p.inFrame e).labels[i.val]'i.isLt) = p.labels[finCongr (p.inFrame_labelCount e) i] := by

@@ -12,6 +12,8 @@ public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Equivalenc
 public import ClusterFactorization.Algebra.Cluster.Factorization.Move.History
 public import ClusterFactorization.Algebra.Cluster.Factorization.Move.Mutation
 
+import ClusterFactorization.Control.Except
+
 /-!
 # Independent replay of basic moves
 
@@ -192,7 +194,7 @@ theorem Move.interpretStructural_rotateBoundary_spec (S : Boundary.ValidatedPres
   dsimp only at checked
   split at checked
   · rename_i bound
-    exact ⟨⟨shift, bound⟩, rfl, except_of_mapError_ok checked⟩
+    exact ⟨⟨shift, bound⟩, rfl, Except.eq_ok_of_mapError_eq_ok checked⟩
   · cases checked
 
 theorem Move.interpretStructural_reverseOrientation (start : Boundary.ValidatedPresentation) :

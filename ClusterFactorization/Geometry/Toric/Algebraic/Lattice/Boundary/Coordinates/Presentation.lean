@@ -71,6 +71,13 @@ def _root_.ClusterFactorization.RawPresentation.validate (raw : RawPresentation)
   let shape ← raw.validateShape.mapError .shape
   return (← shape.validate).val
 
+/-- Reindex basis coordinates along equality of validated presentations. -/
+theorem ValidatedPresentation.rankPiCongr_apply {p q : ValidatedPresentation} (h : p = q) (x : Fin p.rank → ℤ) :
+    (LinearEquiv.piCongrLeft' ℤ (fun _ => ℤ) (finCongr (congrArg ValidatedPresentation.rank h))) x =
+      (h ▸ x : Fin q.rank → ℤ) := by
+  cases h
+  rfl
+
 /-- Validating the shape recovers its computed basis. -/
 theorem ValidatedPresentation.shape_validate (p : ValidatedPresentation) :
     p.shape.validate = .ok ⟨p, rfl⟩ := by

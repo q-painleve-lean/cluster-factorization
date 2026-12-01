@@ -26,14 +26,6 @@ open Matrix
 
 namespace ClusterFactorization
 
-/-- Changing an error type does not change a successful result. -/
-theorem except_of_mapError_ok {E F A : Type*} {value : Except E A} {f : E → F} {result : A}
-    (mapped : value.mapError f = .ok result) : value = .ok result := by
-  cases value with
-  | error => cases mapped
-  | ok v =>
-    exact congrArg Except.ok (Except.ok.inj mapped)
-
 /-- A verified integral isometry with its specified action on the directed boundary. -/
 structure RankTenInput where
   source : RankTenBoundaryCoordinates
